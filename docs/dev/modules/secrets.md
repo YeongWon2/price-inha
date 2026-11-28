@@ -48,16 +48,7 @@
 - 끝남: 근거: docs/dev/decisions.md 2026-11-21 2번(공급자는 이름과 자기 키 칸을 선언) · 3번(네이버 뉴스 키 칸 둘) · 4번(Voya… — 커밋 457ac3a(red) · f7d6f04(green) · 전문: `git show 1a73576:docs/dev/modules/secrets.md`
 
 ## 9차 작업 (2026-11-26 조정자, server 39차 N2 보고 — 공급자 키 지우기)
-
-근거: 결정 24(메신저). server 39차의 `DELETE /api/messenger/telegram`은 등록한 봇 토큰을 지워야 하는데, 이 모듈에는 공급자 키를 **지우는** 공개 길이 없다(등록 · 읽기뿐). server가 비밀 파일을 직접 고치면 A13 · `ARCH-SECRET-FILES`를 어긴다. 사용자가 넣은 비밀값을 지울 길이 없는 것은 그 자체로도 모자란 것이다.
-
-1. `SecretStore::remove_provider(keys: ProviderKeys) -> Result<bool, SecretsError>`: 그 공급자의 칸을 모두 비밀 파일에서 지운다. 있어서 지웠으면 `true`, 없었으면 `false`(오류 아님). 지금의 등록과 같은 방식으로 원자적으로 쓰고(임시 파일 → 옮기기) 권한 0600을 지킨다. 다른 공급자 · 다른 키 종류의 줄은 건드리지 않는다.
-2. 지운 뒤 `read_provider`는 `None`이고 상태(`slot_status` 등 지금 공급자 상태를 내는 곳)는 "없음"이다.
-3. **가리기는 남긴다**: 지운 값도 이 프로세스가 끝날 때까지 가리기 대상에 그대로 둔다(지운 직후에도 기록 · 화면에 그 글자가 나오면 안 된다 — 지금 "실패한 등록의 값도 계속 가린다"와 같은 규칙).
-4. 지우는 중 실패하면 파일은 그대로다(반쯤 지워지지 않는다).
-
-- 원본 동작 근거: 원본에 없음(우리 것) — 결정 24, A13. 원본 OpenClaw · Hermes도 채널을 지우는 명령이 있다(`docs/research/onboarding-messenger.md` 2.4).
-- 시험으로 확인할 것: 등록한 공급자 키를 지우면 `true` · 읽기 `None` · 상태 없음 / 없는 것을 지우면 `false` / 다른 공급자 · 증권 · AI 키는 그대로 읽힌다 / 지운 뒤 파일 권한 0600 · 파일에 그 값이 없다 / 지운 값이 여전히 가려진다 / 다시 등록하면 읽힌다.
+- 끝남: 근거: 결정 24(메신저). server 39차의 DELETE /api/messenger/telegram은 등록한 봇 토큰을 지워야 하는데, 이 모듈에는 공급자… — 커밋 1a19634(red) · 8d94fc2(green) · 전문: `git show 27d5610:docs/dev/modules/secrets.md`
 
 ## 10차 작업 (2026-11-28 조정자, server 48차 남은 것 · 보안 검토 5 — 종류 · 칸 지우기)
 
