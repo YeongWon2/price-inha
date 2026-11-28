@@ -142,7 +142,7 @@ async fn check_one(inner: &Inner, target: Target) -> Outcome {
     }
 }
 
-/// 결과를 표시에 남긴다: 통과 · 없음 → 지움, 거절 → 지울 수 있으면 지우고(`removed`) 아니면 `held`,
+/// 결과를 표시에 남긴다: 통과 · 없음 → 지움, 거절 → 보관소에서 지우고(`removed`) 지우기가 실패하면 `held`,
 /// 확인할 수 없음 → 그대로(확인 대기).
 fn settle_one(inner: &Inner, item: &str, target: Option<Target>, outcome: Outcome) {
     let state = match outcome {
@@ -171,15 +171,19 @@ fn settle_one(inner: &Inner, item: &str, target: Option<Target>, outcome: Outcom
     }
 }
 
-/// 거절된 키를 지운다. 비밀 보관소에 지우는 길이 있는 것은 공급자 키뿐이다(`remove_provider`).
+/// 거절된 키를 비밀 보관소에서 지운다(49차): 종류 `remove` · 칸 `remove_slot` · 공급자 `remove_provider`.
+/// 지웠으면(또는 이미 없었으면) `removed`, 지우기가 실패했거나 칸을 모르면 남긴 채 쓰지 않는 `held`.
 fn remove(inner: &Inner, target: Option<Target>) -> &'static str {
-    let Some(Target::Provider(keys)) = target else {
-        return UNVERIFIED_HELD;
+    let removed = match target {
+        Some(Target::Kind(kind)) => inner.secrets.remove(kind),
+        Some(Target::Slot(slot)) => inner.secrets.remove_slot(slot),
+        Some(Target::Provider(keys)) => inner.secrets.remove_provider(keys),
+        None => return UNVERIFIED_HELD,
     };
-    match inner.secrets.remove_provider(keys) {
+    match removed {
         Ok(_) => UNVERIFIED_REMOVED,
         Err(error) => {
-            tracing::warn!(%error, "거절된 공급자 키를 지우지 못해 쓰지 않고 둡니다");
+            tracing::warn!(%error, "거절된 키를 지우지 못해 쓰지 않고 둡니다");
             UNVERIFIED_HELD
         }
     }

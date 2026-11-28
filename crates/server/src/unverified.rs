@@ -7,7 +7,7 @@
 //! 뉴스 키([`check::HeldKeys`]), 백업 토큰이 "없음"으로 본다).
 //!
 //! 표시 상태: [`UNVERIFIED_PENDING`](확인 대기) · [`UNVERIFIED_REMOVED`](거절 → 지움) · [`UNVERIFIED_HELD`]
-//! (거절 → 지우는 길이 없어 남긴 채 쓰지 않음). 실제판에서 확인을 지나 다시 등록하면 그 칸의 표시를 지운다.
+//! (거절 → 지우기가 실패해 남긴 채 쓰지 않음, 49차). 실제판에서 확인을 지나 다시 등록하면 그 칸의 표시를 지운다.
 
 pub(crate) mod check;
 
@@ -26,7 +26,7 @@ pub const UNVERIFIED_KEYS_FILE: &str = "unverified-keys.json";
 pub const UNVERIFIED_PENDING: &str = "pending";
 /// 표시 상태: 바깥이 거절해 그 키를 지웠다(다시 등록할 때까지 안내한다).
 pub const UNVERIFIED_REMOVED: &str = "removed";
-/// 표시 상태: 바깥이 거절했으나 비밀 보관소에 그 칸을 지우는 길이 없어 남긴 채 쓰지 않는다.
+/// 표시 상태: 바깥이 거절했으나 비밀 보관소에서 그 칸을 지우지 못해(쓰기 실패 등) 남긴 채 쓰지 않는다.
 pub const UNVERIFIED_HELD: &str = "held";
 
 /// 표시 파일을 읽고 고쳐 쓰는 사이에 다른 쓰기가 끼지 않게 한다(한 프로세스 안).
