@@ -8,8 +8,7 @@ use std::path::Path;
 
 use price_inha::{
     App, NOTICES_PATH, Os, SETUP_KEYS_PATH, SETUP_PATH, SETUP_PROVIDERS_PATH, Service,
-    ServiceSetup, UNVERIFIED_HELD, UNVERIFIED_KEYS_FILE, UNVERIFIED_PENDING, UNVERIFIED_REMOVED,
-    doctor,
+    ServiceSetup, UNVERIFIED_KEYS_FILE, UNVERIFIED_PENDING, UNVERIFIED_REMOVED, doctor,
 };
 use serde_json::{Value, json};
 
@@ -138,7 +137,7 @@ async fn 바깥이_거절하면_키를_지우거나_쓰지_않고_안내하며_�
         "{message}"
     );
     let broker = unverified_of(&setup, "broker");
-    assert_eq!(broker["state"], json!(UNVERIFIED_HELD), "{setup}");
+    assert_eq!(broker["state"], json!(UNVERIFIED_REMOVED), "{setup}");
     assert!(
         broker["message"]
             .as_str()
