@@ -97,7 +97,10 @@ fn mode(path: &Path) -> u32 {
 
 /// 종류와 칸과 공급자를 모두 등록한다.
 async fn register_all(store: &SecretStore) {
-    store.register(KeyKind::Broker, broker(), &Pass).await.unwrap();
+    store
+        .register(KeyKind::Broker, broker(), &Pass)
+        .await
+        .unwrap();
     store
         .register(KeyKind::AiApiKey, one("api_key", AI_KEY), &Pass)
         .await
@@ -117,7 +120,11 @@ async fn register_all(store: &SecretStore) {
             .unwrap();
     }
     store
-        .register_slot(KeySlot::BackupGithubToken, one("token", BACKUP_TOKEN), &Pass)
+        .register_slot(
+            KeySlot::BackupGithubToken,
+            one("token", BACKUP_TOKEN),
+            &Pass,
+        )
         .await
         .unwrap();
     store
@@ -289,7 +296,12 @@ async fn 등록한_칸을_지우면_참이고_그_칸만_없음이다() {
     assert!(store.remove_slot(KeySlot::BackupGithubToken).unwrap());
 
     assert!(store.read_slot(KeySlot::Dart).unwrap().is_none());
-    assert!(store.read_slot(KeySlot::BackupGithubToken).unwrap().is_none());
+    assert!(
+        store
+            .read_slot(KeySlot::BackupGithubToken)
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(
         store.slot_status().unwrap(),
         vec![
@@ -335,7 +347,10 @@ fn 파일이_없을_때_지우면_거짓이고_파일을_만들지_않는다() {
     assert!(!store.remove(KeyKind::Broker).unwrap());
     assert!(!store.remove_slot(KeySlot::Fred).unwrap());
 
-    assert!(!env_path(tmp.path()).exists(), "지울 것이 없으면 쓰지 않는다");
+    assert!(
+        !env_path(tmp.path()).exists(),
+        "지울 것이 없으면 쓰지 않는다"
+    );
 }
 
 // 검증: C3
@@ -395,7 +410,9 @@ async fn 지운_뒤에도_키_파일은_0600이고_설명과_모르는_줄은_�
             let bytes = fs::read(&path).unwrap();
             for gone in [BROKER_SECRET, FRED_KEY] {
                 assert!(
-                    !bytes.windows(gone.len()).any(|window| window == gone.as_bytes()),
+                    !bytes
+                        .windows(gone.len())
+                        .any(|window| window == gone.as_bytes()),
                     "{name}에 지운 값이 남았다"
                 );
             }
@@ -464,7 +481,10 @@ async fn 지운_뒤_다시_등록하면_읽힌다() {
     assert!(store.remove(KeyKind::Broker).unwrap());
     assert!(store.remove_slot(KeySlot::Dart).unwrap());
 
-    store.register(KeyKind::Broker, broker(), &Pass).await.unwrap();
+    store
+        .register(KeyKind::Broker, broker(), &Pass)
+        .await
+        .unwrap();
     store
         .register_slot(KeySlot::Dart, one("api_key", DART_KEY), &Pass)
         .await
