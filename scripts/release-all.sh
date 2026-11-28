@@ -79,6 +79,8 @@ if [ "$cur" != "$ver" ]; then
     cargo update -w -q
     git add Cargo.toml Cargo.lock
     git commit -q -m "chore: 판 $ver"
+    # 루트 Cargo.toml 이 바뀌면 검사 규칙 지문이 바뀌어 자체 시험을 다시 돌려야 push 전 검사가 통과한다(pipeline.md 9장).
+    nice -n 10 python3.14 scripts/selftest.py >/dev/null || die "검사기 자체 시험이 통과하지 않는다"
     git push -q origin main
   fi
 else echo "이미 $ver"; fi
