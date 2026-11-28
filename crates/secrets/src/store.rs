@@ -235,8 +235,43 @@ impl SecretStore {
     /// 지운 뒤 [`SecretStore::read`]는 `None`, [`SecretStore::status`]는 등록 안 됨.
     /// **가리기는 남긴다**: 지운 값도 이 보관소가 살아 있는 동안 [`SecretStore::redact`]의 대상이다.
     pub fn remove(&self, kind: KeyKind) -> Result<bool, SecretsError> {
-        let _ = kind;
-        Ok(false)
+        self.remove_entry(kind.into())
+    }
+
+    /// 묶음 하나의 줄을 모두 키 파일에서 지운다. [`SecretStore::remove`] · [`SecretStore::remove_slot`] ·
+    /// [`SecretStore::remove_provider`]가 함께 쓴다. 지웠으면 `true`, 그 묶음의 줄이 없었으면 `false`.
+    pub(crate) fn remove_entry(&self, entry: Entry) -> Result<bool, SecretsError> {
+        let file = entry.file_name();
+        // 등록과 같은 잠금: 읽고 고쳐 쓰는 사이에 다른 등록 · 읽기가 끼지 않는다.
+        let _guard = self.lock_files();
+        let Some(text) = fsio::read_private(&self.dir.join(file), file)? else {
+            return Ok(false);
+        };
+        let names = entry.env_names();
+        let lines = envfile::lines_named(&text, &names);
+        if lines.is_empty() {
+            return Ok(false);
+        }
+        // 파일에서 지우기 **전에** 지울 값을 가리기 대상에 올린다. 지운 뒤에도 계속 가린다
+        // (연 뒤 바깥에서 적힌 값이라 아직 대상이 아니었어도).
+        let mut found = Credentials::new();
+        for (name, value) in lines {
+            let field = names
+                .iter()
+                .position(|ours| ours.as_ref() == name)
+                .and_then(|at| entry.fields().get(at));
+            if let (Some(field), Some(value)) = (field, value)
+                && value.chars().count() >= MIN_SECRET_CHARS
+            {
+                found = found.with(field, value.as_str());
+            }
+        }
+        self.targets_mut(|targets| targets.set_current(entry, &found));
+        // 값 없는 묶음으로 바꿔 쓰면 그 묶음의 줄만 빠지고 다른 줄은 그대로다.
+        let kept = envfile::replace_kind(&text, entry, &Credentials::new());
+        fsio::prepare_dir(&self.dir)?;
+        fsio::write_atomic(&self.dir, file, kept.as_bytes())?;
+        Ok(true)
     }
 
     /// 묶음 하나를 읽고, 내준 값을 지금 값으로 가리기 대상에 올린다.
