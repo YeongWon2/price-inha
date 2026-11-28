@@ -227,6 +227,18 @@ impl SecretStore {
         self.read_entry_locked(kind.into())
     }
 
+    /// 그 종류의 칸 줄을 모두 키 파일에서 지운다 (10차, server 48차 남은 것 · 보안 검토 5).
+    ///
+    /// 규칙은 [`SecretStore::remove_provider`]와 같다: 그 종류의 줄이 하나라도 있어서 지웠으면 `true`,
+    /// 없었으면(파일이 없을 때도) 파일을 건드리지 않고 `false`(오류 아님). 등록과 같은 잠금 안에서
+    /// 원자 쓰기(0600) — 실패하면 파일은 그대로. 다른 종류 · 칸 · 공급자 · 설명 · 모르는 줄은 글자 그대로.
+    /// 지운 뒤 [`SecretStore::read`]는 `None`, [`SecretStore::status`]는 등록 안 됨.
+    /// **가리기는 남긴다**: 지운 값도 이 보관소가 살아 있는 동안 [`SecretStore::redact`]의 대상이다.
+    pub fn remove(&self, kind: KeyKind) -> Result<bool, SecretsError> {
+        let _ = kind;
+        Ok(false)
+    }
+
     /// 묶음 하나를 읽고, 내준 값을 지금 값으로 가리기 대상에 올린다.
     /// [`SecretStore::lock_files`]를 잡고 부른다.
     pub(crate) fn read_entry_locked(

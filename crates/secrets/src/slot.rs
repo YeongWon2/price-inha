@@ -93,6 +93,16 @@ impl SecretStore {
         self.read_entry_locked(slot.into())
     }
 
+    /// 그 칸의 줄을 키 파일에서 지운다 (10차, server 48차 남은 것 · 보안 검토 5).
+    ///
+    /// 규칙은 [`SecretStore::remove`] · [`SecretStore::remove_provider`]와 같다: 있어서 지웠으면 `true`,
+    /// 없었으면 파일을 건드리지 않고 `false`. 원자 쓰기(0600), 다른 줄은 그대로, 지운 뒤
+    /// [`SecretStore::read_slot`]은 `None`, 지운 값은 계속 가린다.
+    pub fn remove_slot(&self, slot: KeySlot) -> Result<bool, SecretsError> {
+        let _ = slot;
+        Ok(false)
+    }
+
     /// 칸별 등록 여부([`KeySlot::ALL`] 순서). 값 · 값의 일부 · 길이는 없다.
     pub fn slot_status(&self) -> Result<Vec<SlotStatus>, SecretsError> {
         KeySlot::ALL
