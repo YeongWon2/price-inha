@@ -218,6 +218,17 @@ if [ "$code" -eq 0 ] && has "windows-x86_64.zip" && has "price-inha.exe" && has 
   && has "gh release create" && has "install.ps1" && [ "$before" = "$after" ]; then
   ok "release.sh --target x86_64-pc-windows-gnu --dry-run 은 .zip 계획과 올리기 안내만 보인다"
 else bad "release.sh --target 윈도 --dry-run (종료 $code)"; show; fi
+# 18 release-all.sh --dry-run(2026-11-28 "릴리즈도 cli로 자동화해"): 여섯 단계 계획 · 다섯 대상 · 태그 · 올리기 안내만, 아무것도 바꾸지 않음
+before=$(git rev-parse HEAD; git tag --list 'v9.9.9'; shasum Cargo.toml)
+out=$(bash scripts/release-all.sh 9.9.9 --dry-run 2>&1); code=$?
+after=$(git rev-parse HEAD; git tag --list 'v9.9.9'; shasum Cargo.toml)
+if [ "$code" -eq 0 ] && has "1. 확인" && has "4. 다섯 대상 빌드" && has "x86_64-pc-windows-gnu" && has "aarch64-unknown-linux-gnu" \
+  && has "[dry-run] git tag v9.9.9" && has "[dry-run] gh release create v9.9.9" && has "6. 공개 주소로 받아 확인" && [ "$before" = "$after" ]; then
+  ok "release-all.sh --dry-run 은 여섯 단계와 다섯 대상 계획만 보이고 아무것도 바꾸지 않는다"
+else bad "release-all.sh --dry-run (종료 $code)"; show; fi
+out=$(bash scripts/release-all.sh 1.2 --dry-run 2>&1); code=$?
+if [ "$code" -ne 0 ] && has "숫자.숫자.숫자"; then ok "release-all.sh 는 모양이 틀린 판을 거절한다"
+else bad "release-all.sh 틀린 판 (종료 $code)"; show; fi
 out=$(bash scripts/release.sh --target sparc-unknown-none --dry-run 2>&1); code=$?
 if [ "$code" -ne 0 ] && has "모르는 대상"; then ok "release.sh 는 모르는 대상을 거절한다"
 else bad "release.sh 모르는 대상 (종료 $code)"; show; fi

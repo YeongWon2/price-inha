@@ -5,14 +5,18 @@
 #   scripts/release.sh                                   지금 컴퓨터의 대상으로 짓고 dist/ 에 묶음과 .sha256 을 만든다
 #   scripts/release.sh --target x86_64-pc-windows-gnu    윈도 x86_64 로 짓고 .zip(price-inha.exe)으로 묶는다
 #   scripts/release.sh [--target <대상>] --dry-run       무엇을 할지만 보인다(빌드 · 쓰기 없음)
+#   scripts/release.sh --verified [--target <대상>]      릴리스 앞 검사를 이미 돌렸다(scripts/release-all.sh 가 한 번 돌리고 넘긴다)
+# 판 올리기 · 다섯 대상 빌드 · 태그 · 올리기 · 받아서 확인을 한 번에: scripts/release-all.sh <판>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 dry=0
 target=""
+verified=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dry-run) dry=1 ;;
+    --verified) verified=1 ;;
     --target) [ "$#" -ge 2 ] || { echo "--target 에는 값이 필요하다" >&2; exit 2; }; target=$2; shift ;;
     --target=*) target=${1#*=} ;;
     -h | --help) sed -n '2,7p' "$0"; exit 0 ;;
@@ -104,7 +108,9 @@ if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "- 참고:
 # (보안 검토 1 · 4) 정식 판 태그(v숫자.숫자.숫자)만 직전 릴리스로 본다(rc · 다른 이름 태그는 뺀다). 고른 태그가 지금
 # 커밋과 같으면 바뀐 것이 없어 보이므로 전체로 돈다. 캐시는 쓰지 않는다(통과 기록은 손으로 적을 수 있다).
 prev=$(git tag --list 'v*' --sort=-v:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$tag" | head -1 || true)
-if [ -n "$prev" ] && [ "$(git rev-parse "$prev^{commit}" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
+if [ "$verified" -eq 1 ]; then
+  echo "- 릴리스 앞 검사: 이미 돌림(--verified — release-all.sh 가 한 번 돌렸다)"
+elif [ -n "$prev" ] && [ "$(git rev-parse "$prev^{commit}" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
   echo "- 릴리스 앞 검사: 직전 태그 $prev 가 지금 커밋과 같아 전체(캐시 없이)"
   run bash scripts/verify.sh --full --no-cache
 elif [ -n "$prev" ]; then
