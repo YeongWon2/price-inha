@@ -253,20 +253,21 @@ impl SecretStore {
             return Ok(false);
         }
         // 파일에서 지우기 **전에** 지울 값을 가리기 대상에 올린다. 지운 뒤에도 계속 가린다
-        // (연 뒤 바깥에서 적힌 값이라 아직 대상이 아니었어도).
-        let mut found = Credentials::new();
-        for (name, value) in lines {
-            let field = names
-                .iter()
-                .position(|ours| ours.as_ref() == name)
-                .and_then(|at| entry.fields().get(at));
-            if let (Some(field), Some(value)) = (field, value)
-                && value.chars().count() >= MIN_SECRET_CHARS
-            {
-                found = found.with(field, value.as_str());
+        // (연 뒤 바깥에서 적힌 값이라 아직 대상이 아니었어도). 한 칸에 줄이 여럿이면(옛 값과 새 값)
+        // 줄 **하나하나**를 차례로 지금 값으로 올려, 앞의 값은 앞 값으로 밀려 계속 가린다.
+        self.targets_mut(|targets| {
+            for (name, value) in lines {
+                let field = names
+                    .iter()
+                    .position(|ours| ours.as_ref() == name)
+                    .and_then(|at| entry.fields().get(at));
+                if let (Some(field), Some(value)) = (field, value)
+                    && value.chars().count() >= MIN_SECRET_CHARS
+                {
+                    targets.set_current(entry, &Credentials::new().with(field, value.as_str()));
+                }
             }
-        }
-        self.targets_mut(|targets| targets.set_current(entry, &found));
+        });
         // 값 없는 묶음으로 바꿔 쓰면 그 묶음의 줄만 빠지고 다른 줄은 그대로다.
         let kept = envfile::replace_kind(&text, entry, &Credentials::new());
         fsio::prepare_dir(&self.dir)?;
