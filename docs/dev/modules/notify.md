@@ -75,3 +75,29 @@ server 11차에서 화면을 `crates/server/web`(Vite)으로 옮겼고, server�
 |---|---|---|
 | 새 시험 `tests/round5/`(release_twice) | 유지 | 작업 폴더에서 red 커밋으로 먼저 쓰고 green 커밋으로 통과 |
 | 그 밖의 notify 시험 | 유지 | 동작이 바뀌지 않는다 |
+
+## 7차 작업 (2026-12-05 조정자, 윈도 실기 — 사용자 "window에서 다 수정해서 배포해도돼. 맥이랑 동일하게 동작되어도돼")
+
+윈도 실기(status.md H4)에서 v0.1.2 서버가 켜지자마자 꺼진다: `알림 오류: 키 파일 오류: 비밀 폴더를 열지 못했다: permission denied`. `src/vapid.rs`의 `lock_folder`가 폴더를 `fs::File::open`으로 여는데, 윈도는 폴더를 이렇게 열 수 없다(잠금 자체는 이미 Unix에서만 건다). 윈도에서 notify 시험 9개가 실패한다.
+
+1. 윈도에서 `VapidKey::load_or_create`가 맥과 같게 동작한다: 처음이면 만들고, 다시 열면 같은 키, 빈 파일 · 남은 임시 파일 · 키가 아닌 파일 · 링크 처리도 같다. 폴더 잠금(여러 프로세스 동시 처음 켜기)은 Unix만이다 — 윈도에서는 같은 프로세스 안의 여러 스레드가 동시에 처음 켜도 모두 같은 키를 받아야 한다(지금 시험 `hardening::여러_스레드가_같은_폴더에서_동시에_처음_켜도_모두_같은_키를_받는다`).
+2. 시험이 윈도에서도 컴파일 경고 없이 돈다: `tests/suite/hardening.rs`의 Unix 전용 시험만 쓰는 import가 윈도에서 "안 쓰는 import"로 clippy(테스트) 실패한다.
+3. `send_fail::서버가_없는_주소로_보내면_실패로_알리고_구독은_남긴다`: 윈도에서는 닫힌 포트로의 연결 거절이 약 2초 걸려(추정 — N1이 확인) 2초 시한에 걸려 `TimedOut`이 된다. 이 시험이 보려는 것(서버가 없으면 실패로 알리고 구독은 남긴다)이 윈도에서도 같은 결과(`Failed`)로 확인되게 한다. 구현의 시한 · 결과 분류를 바꾸지 않는다.
+
+- 원본 동작 근거: 원본에 없음(플랫폼 이식 — 같은 동작을 윈도에서도).
+- 시험으로 확인할 것: 윈도 PC에서 `scripts/verify.sh`의 notify 범위가 통과한다. 맥 · 리눅스에서의 동작(폴더 잠금 포함)은 그대로다.
+- 하지 않는 것: 다른 크레이트, 새 바깥 의존.
+
+### 대조
+
+| 시험 · 문서 경로 | 판정 | 근거 |
+|---|---|---|
+| `crates/notify/tests/suite/hardening.rs` (Unix 전용 시험만 쓰는 import) | 고침 | 지시서 7차 2번: 윈도에서 안 쓰는 import로 clippy(테스트) 실패 — import를 Unix 시험 쪽으로 옮기거나 cfg로 가린다. 시험 함수는 지우지 않는다 |
+| `crates/notify/tests/suite/hardening.rs::여러_스레드가_같은_폴더에서_동시에_처음_켜도_모두_같은_키를_받는다` | 유지 | 지시서 7차 1번이 이 시험을 윈도에서도 그대로 통과해야 할 기준으로 든다 |
+| `crates/notify/tests/suite/hardening.rs::키_파일이_링크이면_따라가지_않고_멈추며_가리킨_파일을_건드리지_않는다` | 유지 | 이미 `cfg(unix)`. 지시서 7차 "맥 · 리눅스 동작은 그대로" |
+| `crates/notify/tests/suite/send_fail.rs::서버가_없는_주소로_보내면_실패로_알리고_구독은_남긴다` | 고침 | 지시서 7차 3번: 윈도의 연결 거절 지연으로 2초 시한에 걸려 `TimedOut`이 됨 — 시험 쪽 준비(예: 시한)를 고쳐 윈도에서도 `Failed`로 확인한다. 기대값(`Failed` · 구독 남음 · 이벤트 남음)과 구현의 시한 · 분류는 바꾸지 않는다 |
+| `crates/notify/tests/suite/vapid.rs` | 유지 | 지시서 7차 1번이 같은 동작(처음 만들기 · 같은 키 · 빈 파일 · 임시 파일 · 키 아닌 파일)을 윈도에서도 요구한다. 링크 · 0600 시험은 이미 `cfg(unix)` |
+| `crates/notify/tests/suite/` 나머지(`common` · `crypto` · `feature` · `kind` · `link` · `notices` · `old_screen` · `quiet` · `quiet_send` · `redact` · `release` · `send` · `ssrf` · `subs` · `main`) | 유지 | 이번 차수와 무관(윈도 이식만, 동작 바뀜 없음) |
+| `crates/notify/tests/round5/` | 유지 | 이번 차수와 무관 |
+| `docs/dev/modules/notify.md` 1차 3번(VAPID 키 0600 · 비밀 폴더) | 유지 | 지시서 7차는 같은 동작을 윈도에서도 하게 할 뿐, 규칙을 바꾸지 않는다 |
+| `docs/dev/status.md` H4(윈도 실기) | 열어 둠 | 이 노드는 notify.md만 고친다. 7차가 끝난 뒤 조정자가 상태를 고칠지 정한다 |
