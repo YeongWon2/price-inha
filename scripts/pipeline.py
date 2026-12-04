@@ -321,7 +321,7 @@ def unlisted_deletions(m, base):
     tdirs = [x + "/tests" for x in dirs(m)]
     _, names = run(["git", "-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--name-only", base, "--", *tdirs])
     old = test_inventory({f: run(["git", "show", f"{base}:{f}"])[1] for f in names.split("\0") if f})
-    now = test_inventory({str(f.relative_to(ROOT)): f.read_text(encoding="utf-8", errors="replace")
+    now = test_inventory({f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8", errors="replace")
                           for x in tdirs for f in sorted((ROOT / x).rglob("*")) if f.is_file()})
     tables = reconcile_tables((ROOT / brief_path(m)).read_text(encoding="utf-8"))
     listed = [r[0] for r in (tables[-1] if tables else []) if len(r) > 1 and r[1].replace(" ", "") == "지움"]
