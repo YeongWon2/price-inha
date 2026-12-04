@@ -17,6 +17,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+if sys.platform == "win32":  # 윈도 파이썬은 CRLF 로 쓴다: bash 가 읽는 출력은 LF 로
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from affected import RISK  # noqa: E402 — 돈 · 안전 모듈 목록은 한곳(affected.py)에
@@ -48,7 +51,7 @@ def failures(out):
         s = line.strip()
         m = re.match(r"^Running (unittests )?(\S+)", s)
         if m:
-            path = m.group(2)
+            path = m.group(2).replace("\\", "/")  # 윈도의 cargo 는 tests\x.rs 로 찍는다
             if m.group(1):
                 cur = ["--lib"] if path.endswith("lib.rs") else ["--bins"]
             else:
@@ -150,7 +153,7 @@ def main():
             print(f"✗ 3 테스트: {m}{scope} — 고치기: 아래 실패한 시험을 본다. 잠긴 시험은 고치지 않고 src 를 고친다")
             print(msg)
     if out_file:
-        out_file.write_text("".join(f"{m}\n" for m in ok_mods), encoding="utf-8")
+        out_file.write_text("".join(f"{m}\n" for m in ok_mods), encoding="utf-8", newline="\n")
     sys.exit(fail)
 
 

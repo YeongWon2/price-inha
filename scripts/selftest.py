@@ -15,6 +15,9 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+if sys.platform == "win32":  # 윈도 파이썬은 CRLF 로 쓴다: bash 가 읽는 출력은 LF 로
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = tomllib.loads((ROOT / "docs/dev/architecture.toml").read_text(encoding="utf-8"))
@@ -485,7 +488,7 @@ def main():
              ["✓ 3 테스트: store", "✓ 1 모양"], should_fail=False)
 
         # --- 흔들림 (2026-11-28): 실패한 시험 하나만 혼자 한 번 다시 돌린다
-        flag = tmp / "flaky-once"
+        flag = (tmp / "flaky-once").as_posix()  # Rust 글자 · bash 명령에 넣는다: 역슬래시를 쓰지 않는다
         ct = [py, "scripts/cargo_tests.py", "market"]
         case(fx, "흔들림: 한 번 떨어진 시험은 혼자 다시 돌려 통과하면 통과로 치고 기록한다",
              lambda: append(fx, "crates/market/tests/t.rs",
@@ -493,7 +496,7 @@ def main():
                             '    if !p.exists() {\n        std::fs::write(p, "1").unwrap();\n        panic!("처음엔 실패");\n    }\n}'),
              ["bash", "-c", f"rm -f {flag}; {' '.join(ct)} && cat .pipeline/flaky.json"],
              ["흔들림: flaky_once — 혼자 다시 돌려 통과", '"count": 1'], should_fail=False)
-        okf = tmp / "ok-mods"
+        okf = (tmp / "ok-mods").as_posix()
         case(fx, "흔들림: 흔들림으로 통과한 모듈은 캐시에 적을 통과 목록에 넣지 않는다(보안 검토 3)",
              lambda: append(fx, "crates/market/tests/t.rs",
                             f'#[test]\nfn flaky_twice() {{\n    let p = std::path::Path::new("{flag}2");\n'

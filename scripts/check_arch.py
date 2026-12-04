@@ -8,6 +8,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+if sys.platform == "win32":  # 윈도 파이썬은 CRLF 로 쓴다: bash 가 읽는 출력은 LF 로
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
 
 try:
     import tomllib
