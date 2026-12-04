@@ -57,6 +57,9 @@ results = []
 def sh(cmd, cwd, env=None):
     e = dict(os.environ, PI_SELFTEST="1", CARGO_TERM_COLOR="never")
     e.update(env or {})
+    if os.name == "nt" and shutil.which(cmd[0]):
+        # 윈도의 npm 은 npm.cmd 라 셸 없이 이름만으로는 찾지 못한다.
+        cmd = [shutil.which(cmd[0]), *cmd[1:]]
     p = subprocess.run(cmd, cwd=cwd, env=e, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout + p.stderr
 
