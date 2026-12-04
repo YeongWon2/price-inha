@@ -207,7 +207,7 @@ def lint_cases(tmp):
 
 
 def main():
-    py = sys.executable
+    py = Path(sys.executable).as_posix()  # bash 명령 글자에 넣는다: 윈도의 역슬래시는 bash 가 지운다
     arch = [py, "scripts/check_arch.py"]
     verify = ["bash", "scripts/verify.sh"]
     tmp = Path(tempfile.mkdtemp(prefix="pi-selftest-"))
