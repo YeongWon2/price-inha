@@ -170,7 +170,9 @@ async fn 서버가_없는_주소로_보내면_실패로_알리고_구독은_남�
         let url = format!("http://{}", listener.local_addr().unwrap());
         url::Url::parse(&url).unwrap()
     };
-    let notifier = crate::common::build_notifier(&env.store, &env.clock, dead, None, 2_000);
+    // 윈도는 닫힌 포트로의 연결 거절이 약 2초 걸린다(SYN 재시도). 시한을 넉넉히 둬
+    // 시간 초과가 아니라 연결 실패로 끝나는 것을 본다.
+    let notifier = crate::common::build_notifier(&env.store, &env.clock, dead, None, 10_000);
     let delivery = notifier
         .notify(notice(NoticeKind::Stall, T0))
         .await

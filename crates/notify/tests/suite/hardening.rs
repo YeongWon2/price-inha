@@ -1,10 +1,9 @@
 //! 굳히기(notify 4차): 내부망 판정에 Teredo · site-local, 키 파일이 링크일 때, 동시에 처음 켜기.
 
-use std::fs;
 use std::net::IpAddr;
 use std::sync::{Arc, Barrier};
 
-use pi_notify::{Error, VAPID_KEY_FILE, VapidKey, is_internal_ip};
+use pi_notify::{VapidKey, is_internal_ip};
 
 fn ip(text: &str) -> IpAddr {
     text.parse().unwrap()
@@ -41,7 +40,10 @@ fn teredo와_인접한_공개_주소는_내부망이_아니다() {
 #[cfg(unix)]
 #[test]
 fn 키_파일이_링크이면_따라가지_않고_멈추며_가리킨_파일을_건드리지_않는다() {
+    use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    use pi_notify::{Error, VAPID_KEY_FILE};
 
     let dir = tempfile::tempdir().unwrap();
     let secret_dir = dir.path().join("secrets");
