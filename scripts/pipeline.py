@@ -22,6 +22,7 @@
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -869,10 +870,20 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     # 병렬 에이전트가 동시에 불러도 상태가 어긋나지 않게 한 번에 하나만 돈다.
-    import fcntl
     STATE_FILE.parent.mkdir(exist_ok=True)
     guard = open(STATE_FILE.parent / "lock", "w")
-    fcntl.flock(guard, fcntl.LOCK_EX)
+    if os.name == "nt":
+        # 윈도에는 fcntl이 없다: 첫 바이트를 잠근다(풀릴 때까지 기다린다).
+        import msvcrt
+        while True:
+            try:
+                msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
+                break
+            except OSError:
+                continue
+    else:
+        import fcntl
+        fcntl.flock(guard, fcntl.LOCK_EX)
     st = load()
     for m in GRAPH["modules"]:
         mod(st, m)

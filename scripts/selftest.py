@@ -24,6 +24,15 @@ MODULES = [Path(rule["dir"]).name for rule in RULES["crates"].values()]
 TEST_CRATE = {m: f"pi_{m}" for m in MODULES}
 TEST_CRATE["server"] = None
 
+
+def link_dir(link: Path, target: Path):
+    """폴더 링크. 윈도는 개발자 모드 없이 symlink 를 만들 수 없어 디렉터리 정션으로 대신한다."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target)
+
 # 금지 모양마다 "어긴 코드 한 줄"과 넣을 파일. architecture.toml 에 모양을 더하면 여기에도 더해야 한다.
 PATTERN_SAMPLES = {
     "ARCH-MONEY-FLOAT": ("crates/market/src/lib.rs", "/// 값.\npub const PRICE: f64 = 1.0;"),
@@ -150,7 +159,7 @@ def lint_cases(tmp):
     for f in ["package.json", "tsconfig.json", "eslint.config.js"]:
         shutil.copy(web / f, w / f)
     shutil.copytree(web / "src", w / "src")
-    (w / "node_modules").symlink_to(web / "node_modules")
+    link_dir(w / "node_modules", web / "node_modules")
     for d, f in [("tests/web", "ok.test.ts"), ("tests/e2e", "ok.spec.ts")]:
         (base / d).mkdir(parents=True)
         (base / d / f).write_text("export {};\n")
