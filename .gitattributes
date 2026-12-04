@@ -1,0 +1,2 @@
+# 모든 OS에서 맥과 같은 LF로 꺼낸다(윈도 core.autocrlf=true 면 CRLF 로 꺼내 화면 빌드 해시가 달라진다).
+* text=auto eol=lf
