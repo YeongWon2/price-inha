@@ -245,23 +245,31 @@ use support::{mode_of, set_mode};
 
 // ───────────────────────── 보관 폴더 (만드는 것 1) ─────────────────────────
 
+/// 그 플랫폼의 절대 경로를 만든다: 맥 · 리눅스는 `/<rest>`(예전 그대로), 윈도는 `C:/<rest>`.
+fn platform_abs(rest: &str) -> PathBuf {
+    #[cfg(windows)]
+    let root = "C:/";
+    #[cfg(not(windows))]
+    let root = "/";
+    PathBuf::from(format!("{root}{rest}"))
+}
+
 // 검증: D3
 #[test]
 fn 환경_변수_값이_있으면_그_경로가_보관_폴더다() {
-    let dir = resolve_dir(
-        Some(OsStr::new("/시험/다른-보관-폴더")),
-        Some(Path::new("/시험/홈")),
-    )
-    .unwrap();
-    assert_eq!(dir, PathBuf::from("/시험/다른-보관-폴더"));
+    let store_dir = platform_abs("시험/다른-보관-폴더");
+    let home = platform_abs("시험/홈");
+    let dir = resolve_dir(Some(store_dir.as_os_str()), Some(&home)).unwrap();
+    assert_eq!(dir, store_dir);
     assert_eq!(HOME_ENV, "PRICE_INHA_HOME");
 }
 
 // 검증: D3
 #[test]
 fn 환경_변수가_없으면_홈_폴더_아래_기본_폴더다() {
-    let dir = resolve_dir(None, Some(Path::new("/시험/홈"))).unwrap();
-    assert_eq!(dir, Path::new("/시험/홈").join(".price-inha"));
+    let home = platform_abs("시험/홈");
+    let dir = resolve_dir(None, Some(&home)).unwrap();
+    assert_eq!(dir, home.join(".price-inha"));
     assert_eq!(DEFAULT_DIR_NAME, ".price-inha");
 }
 

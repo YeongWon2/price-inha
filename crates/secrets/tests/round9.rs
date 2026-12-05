@@ -14,9 +14,11 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+#[cfg(unix)]
+use pi_secrets::BACKUP_EXCLUDED_FILES;
 use pi_secrets::{
-    BACKUP_EXCLUDED_FILES, Credentials, ENV_FILE, KeyKind, KeySlot, KeyStatus, ProviderKeys,
-    ProviderStatus, REDACTED, SecretStore, SecretsError, Verifier, VerifyFailure,
+    Credentials, ENV_FILE, KeyKind, KeySlot, KeyStatus, ProviderKeys, ProviderStatus, REDACTED,
+    SecretStore, SecretsError, Verifier, VerifyFailure,
 };
 use tempfile::tempdir;
 
@@ -103,6 +105,7 @@ fn registered(store: &SecretStore, keys: ProviderKeys) -> bool {
 }
 
 /// 보관 폴더에서 `needle` 바이트가 든 파일 이름들.
+#[cfg(unix)]
 fn files_containing(dir: &Path, needle: &str) -> Vec<String> {
     fs::read_dir(dir)
         .unwrap()

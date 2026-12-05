@@ -455,12 +455,22 @@ fn 환경_변수도_홈_폴더도_빈_글자면_거부한다() {
     assert!(matches!(result, Err(SecretsError::HomeNotFound)));
 }
 
+/// 그 플랫폼의 절대 경로를 만든다: 맥 · 리눅스는 `/<rest>`(예전 그대로), 윈도는 `C:/<rest>`.
+fn platform_abs(rest: &str) -> PathBuf {
+    #[cfg(windows)]
+    let root = "C:/";
+    #[cfg(not(windows))]
+    let root = "/";
+    PathBuf::from(format!("{root}{rest}"))
+}
+
 // 검증: D3
 #[test]
 fn 절대_경로인_환경_변수는_홈_폴더가_이상해도_그대로_받는다() {
     // 이미 통과하는 것이 정상이다: 2차 규칙이 멀쩡한 절대 경로까지 막지 않는지 붙잡아 둔다.
-    let dir = resolve_dir(Some(OsStr::new("/시험/보관")), Some(Path::new(""))).unwrap();
-    assert_eq!(dir, PathBuf::from("/시험/보관"));
+    let store_dir = platform_abs("시험/보관");
+    let dir = resolve_dir(Some(store_dir.as_os_str()), Some(Path::new(""))).unwrap();
+    assert_eq!(dir, store_dir);
 }
 
 // 검증: D3

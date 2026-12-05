@@ -9,6 +9,7 @@
 //! - 비밀 값은 진짜 키처럼 보이지 않는 글자만 쓴다.
 
 use std::fs;
+#[cfg(unix)]
 use std::path::Path;
 
 use pi_secrets::{

@@ -16,9 +16,11 @@ use std::sync::Mutex;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+#[cfg(unix)]
+use pi_secrets::{BACKUP_EXCLUDED_FILES, ENV_FILE, LEGACY_AUTH_FILE};
 use pi_secrets::{
-    BACKUP_EXCLUDED_FILES, Credentials, ENV_FILE, KeyKind, KeySlot, LEGACY_AUTH_FILE, REDACTED,
-    SecretStore, SecretString, SecretsError, SlotRegistered, SlotStatus, Verifier, VerifyFailure,
+    Credentials, KeyKind, KeySlot, REDACTED, SecretStore, SecretString, SecretsError,
+    SlotRegistered, SlotStatus, Verifier, VerifyFailure,
 };
 use tempfile::tempdir;
 
