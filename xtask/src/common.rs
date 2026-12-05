@@ -16,9 +16,12 @@ pub fn say_err(line: &str) {
     let _ = writeln!(err, "{line}");
 }
 
-/// 저장소 뿌리. 지금 폴더가 든 git 저장소의 맨 위(옛 스크립트가 자기 위치에서 뿌리를 찾던 것과 같은 몫 —
+/// 저장소 뿌리. 환경 변수 `XTASK_ROOT`가 있으면 그것(시험 · 하위 프로세스), 없으면 지금 폴더가 든 git 저장소의 맨 위(옛 스크립트가 자기 위치에서 뿌리를 찾던 것과 같은 몫 —
 /// 다른 worktree · 시험용 가짜 저장소에서 같은 실행 파일을 돌려도 그 저장소를 본다). git 밖이면 이 크레이트의 부모.
 pub fn root() -> PathBuf {
+    if let Some(r) = std::env::var_os("XTASK_ROOT").filter(|v| !v.is_empty()) {
+        return PathBuf::from(r);
+    }
     let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let fallback = here.parent().map(PathBuf::from).unwrap_or(here);
     let top = Command::new("git")
