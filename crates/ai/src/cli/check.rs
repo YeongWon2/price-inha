@@ -414,18 +414,28 @@ mod tests {
         assert_eq!(parse_version(b""), None);
     }
 
-    fn sleeper() -> Child {
-        Command::new("/bin/sleep")
-            .arg("30")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .kill_on_drop(true)
-            .spawn()
-            .unwrap()
+    /// 30초쯤 머무는 프로그램과 인자(유닉스 `/bin/sleep 30`, 윈도 `ping -n 31 127.0.0.1` — 1초 간격 31번).
+    fn long_program() -> (&'static str, &'static [&'static str]) {
+        if cfg!(windows) {
+            ("ping", &["-n", "31", "127.0.0.1"])
+        } else {
+            ("/bin/sleep", &["30"])
+        }
     }
 
+    fn sleeper() -> Child {
+        let (program, args) = long_program();
+        let mut cmd = Command::new(program);
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // 자기 묶음으로(유닉스: 새 프로세스 그룹, 윈도: 새 프로세스 묶음 — 구현과 같은 띄우기).
+        super::super::os::own_group(&mut cmd);
+        cmd.kill_on_drop(true).spawn().unwrap()
+    }
+
+    #[cfg(unix)]
     fn gone(pid: u32) -> bool {
         let out = std::process::Command::new("/bin/ps")
             .args(["-o", "stat=", "-p", &pid.to_string()])
@@ -433,6 +443,16 @@ mod tests {
             .unwrap();
         let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
         !out.status.success() || stat.is_empty() || stat.starts_with('Z')
+    }
+
+    /// 윈도: 운영체제 프로세스 목록에 그 번호가 없으면 참(윈도에는 좀비가 없다).
+    #[cfg(windows)]
+    fn gone(pid: u32) -> bool {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .output()
+            .unwrap();
+        !String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
     }
 
     #[tokio::test]

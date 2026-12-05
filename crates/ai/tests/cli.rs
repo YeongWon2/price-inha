@@ -9,7 +9,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -36,6 +35,26 @@ const OUTPUT_MARK: &str = "SIHEOM-CHULRYEOK-0001";
 
 /// 셸이 스스로 만드는 환경 이름. 부모에게서 물려받은 것으로 보지 않는다.
 const SHELL_MADE_ENV: [&str; 5] = ["PWD", "OLDPWD", "SHLVL", "_", "__CF_USER_TEXT_ENCODING"];
+
+/// 윈도의 가짜 앞단(`cmd.exe` · MSYS `sh.exe`)이 스스로 만드는 환경 이름. `cmd.exe`: `COMSPEC` · `PATHEXT` ·
+/// `PROMPT`, MSYS: `HOME` · `TERM` · `SYSTEMROOT` · `WINDIR`(빈 환경으로 띄워 확인했다).
+const WINDOWS_SHELL_MADE_ENV: [&str; 7] = [
+    "COMSPEC",
+    "PATHEXT",
+    "PROMPT",
+    "HOME",
+    "TERM",
+    "SYSTEMROOT",
+    "WINDIR",
+];
+
+/// 셸이 스스로 만든 환경인가. 윈도에서는 위 이름들과, `cmd.exe`가 드라이브마다 만드는 숨은 작업 폴더 값
+/// (`=C:` — MSYS가 `!C:`로 보여 준다)도 그렇다.
+fn shell_made(k: &str) -> bool {
+    SHELL_MADE_ENV.contains(&k)
+        || (cfg!(windows)
+            && (k.starts_with('!') || WINDOWS_SHELL_MADE_ENV.contains(&k.to_uppercase().as_str())))
+}
 
 /// 어떤 경우에도 인자에 없어야 하는 것.
 const FORBIDDEN_ARGS: [&str; 10] = [
@@ -132,7 +151,7 @@ impl Fake {
     fn new(behave: Behave) -> Self {
         let dir = tempfile::tempdir().unwrap();
         // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다.
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = real_path(dir.path());
         let log = root.join("log");
         let work = root.join("work");
         let login = root.join("login");
@@ -141,9 +160,7 @@ impl Fake {
         }
         fs::write(log.join("out"), &behave.stdout).unwrap();
         fs::write(log.join("err"), &behave.stderr).unwrap();
-        let bin = root.join("claude");
-        fs::write(&bin, script(&log, &behave)).unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let bin = install_fake(&root, "claude", &script(&log, &behave));
         Self {
             _root: dir,
             root,
@@ -195,7 +212,7 @@ impl Fake {
 
 /// 가짜 실행 파일의 셸 글. 부모 환경이 없어도 돌도록 명령은 절대 경로로 부른다.
 fn script(log: &Path, b: &Behave) -> String {
-    let log = log.display();
+    let log = sh_path(log);
     format!(
         r#"#!/bin/sh
 L='{log}'
@@ -242,6 +259,152 @@ exit {exit}
 /// 손자 프로세스를 띄워 그 번호를 남기는 셸 줄.
 const SPAWN_GRANDCHILD: &str =
     "/bin/sleep 5 </dev/null >/dev/null 2>&1 &\necho $! > \"$L/grandchild\"";
+
+/// 셸 글에 넣는 경로(윈도: 빗금으로).
+fn sh_path(path: &Path) -> String {
+    let text = path.display().to_string();
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text
+    }
+}
+
+// ---------- 운영체제마다 다른 준비 (결정 37) ----------
+//
+// 유닉스: 가짜는 셸 글을 그대로 담은 실행 파일이다.
+// 윈도: 같은 셸 글을 `<이름>.sh`에 두고, Git for Windows의 MSYS `sh.exe`로 그 글을 돌리는 `<이름>.cmd`를
+// 가짜로 준다(검사 스크립트가 쓰는 bash와 같은 꾸러미). 셸 글 안의 `/bin/...` · `/usr/bin/...`은 MSYS 안의
+// 같은 도구다. 다른 점만 글에서 바꾼다: 번호는 시험이 운영체제 번호로 살아 있는지 보도록 MSYS의
+// `/proc/<번호>/winpid`를 셸 안에서 읽어 쓰고(`$$`는 처음에 읽어 둔 `$PI_PID`로), 작업 폴더는 윈도 경로
+// (`pwd -W`)로 적는다. 기대는 바꾸지 않는다.
+
+/// 이 컴퓨터의 실제 경로(윈도: `\\?\` 앞머리를 뗀 긴 경로 — `cmd.exe`는 그 앞머리의 작업 폴더를 받지 못한다).
+fn real_path(path: &Path) -> PathBuf {
+    let real = fs::canonicalize(path).unwrap();
+    if cfg!(windows) {
+        let text = real.display().to_string();
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    real
+}
+
+/// `dir`에 `name`이라는 가짜 실행 파일을 두고 그 경로를 돌려준다.
+#[cfg(unix)]
+fn install_fake(dir: &Path, name: &str, script: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.join(name);
+    fs::write(&bin, script).unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
+/// `dir`에 `name`이라는 가짜 실행 파일(`.cmd`)을 두고 그 경로를 돌려준다.
+#[cfg(windows)]
+fn install_fake(dir: &Path, name: &str, script: &str) -> PathBuf {
+    let body = dir.join(format!("{name}.sh"));
+    let fifo = dir
+        .join(format!("{name}.fifo"))
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    fs::write(&body, windows_script(script, &fifo)).unwrap();
+    let bin = dir.join(format!("{name}.cmd"));
+    let sh = msys_bin().join("sh.exe");
+    fs::write(
+        &bin,
+        format!(
+            "@\"{}\" \"{}\" %*\r\n@exit /b %ERRORLEVEL%\r\n",
+            sh.display(),
+            body.display()
+        ),
+    )
+    .unwrap();
+    bin
+}
+
+/// 윈도에서 셸 글의 다른 점만 바꾼다.
+///
+/// MSYS에서 바깥 명령은 fork 뒤 exec로 새 윈도 프로세스가 되는데, 그 부모(fork한 사본)는 곧 사라져 윈도의
+/// 프로세스 나무에서 끊긴다(`taskkill /T`가 찾지 못한다 — 실제 CLI의 자식은 나무에 이어진다). 그래서 오래
+/// 머무는 `/bin/sleep`만 셸 안에서 기다리는 `pi_sleep`(아무도 쓰지 않는 FIFO를 시한 있게 읽기)으로 바꿔
+/// 가짜와 그 자식이 나무에 남게 한다. `exec /bin/sleep N`은 같은 뜻의 `pi_sleep N; exit 0`이 된다.
+/// `pi_sleep`은 끝 시각(`EPOCHREALTIME`)까지 되풀이해 읽는다: 읽기가 일찍 돌아와도(바쁠 때 FIFO 열기 실패 등)
+/// 정한 시간보다 먼저 끝나지 않는다.
+#[cfg(windows)]
+fn windows_script(script: &str, fifo: &str) -> String {
+    let (shebang, rest) = script.split_once('\n').unwrap_or((script, ""));
+    let prelude = format!(
+        "read -r PI_PID < /proc/$$/winpid\nPI_FIFO='{fifo}'\n[ -p \"$PI_FIFO\" ] || /bin/mkfifo \"$PI_FIFO\" 2>/dev/null\n\
+         pi_sleep() {{\n\
+         pi_s=${{1%.*}}; pi_f=0; case $1 in *.*) pi_f=${{1#*.}} ;; esac\n\
+         pi_f=${{pi_f}}000000; pi_f=${{pi_f:0:6}}\n\
+         pi_end=$((${{EPOCHREALTIME/./}} + pi_s * 1000000 + 10#$pi_f))\n\
+         while pi_now=${{EPOCHREALTIME/./}}; [ \"$pi_now\" -lt \"$pi_end\" ]; do\n\
+         pi_left=$((pi_end - pi_now)); printf -v pi_us '%06d' $((pi_left % 1000000))\n\
+         read -r -t \"$((pi_left / 1000000)).$pi_us\" _ 2>/dev/null <> \"$PI_FIFO\"\n\
+         done\n\
+         return 0\n\
+         }}\n"
+    );
+    let rest = rest
+        .replace("$$", "$PI_PID")
+        .replace("echo $! >", "read -r pi_w < /proc/$!/winpid; echo $pi_w >")
+        .replace("/bin/pwd -P", "pwd -W");
+    let rest = replace_exec_sleep(&rest).replace("/bin/sleep ", "pi_sleep ");
+    format!("{shebang}\n{prelude}{rest}")
+}
+
+/// `exec /bin/sleep N`(줄 끝까지)을 `pi_sleep N; exit 0`으로.
+#[cfg(windows)]
+fn replace_exec_sleep(text: &str) -> String {
+    text.split('\n')
+        .map(|line| match line.split_once("exec /bin/sleep ") {
+            Some((head, tail)) => format!("{head}pi_sleep {tail}; exit 0"),
+            None => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// MSYS 도구 폴더(`sh.exe`와 `msys-2.0.dll`이 함께 있는 곳). `PATH`에서 찾고, 없으면 Git for Windows의 기본 자리.
+#[cfg(windows)]
+fn msys_bin() -> PathBuf {
+    let found = std::env::var_os("PATH").and_then(|path| {
+        std::env::split_paths(&path)
+            .find(|d| d.join("sh.exe").is_file() && d.join("msys-2.0.dll").is_file())
+    });
+    let dir = found.unwrap_or_else(|| PathBuf::from(r"C:\Program Files\Git\usr\bin"));
+    assert!(
+        dir.join("sh.exe").is_file(),
+        "윈도 시험에는 Git for Windows의 sh.exe가 있어야 한다"
+    );
+    dir
+}
+
+/// 프로세스가 살아 있는가(좀비는 죽은 것으로 본다).
+#[cfg(unix)]
+fn alive(pid: u32) -> bool {
+    let out = Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    let stat = String::from_utf8_lossy(&out.stdout);
+    let stat = stat.trim();
+    out.status.success() && !stat.is_empty() && !stat.starts_with('Z')
+}
+
+/// 프로세스가 살아 있는가(윈도: 운영체제 프로세스 목록에 그 번호가 있는가).
+#[cfg(windows)]
+fn alive(pid: u32) -> bool {
+    let out = Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+}
 
 // ---------- 출력 줄 ----------
 
@@ -385,20 +548,11 @@ fn env_map(text: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// 프로세스가 살아 있는가(좀비는 죽은 것으로 본다).
-fn alive(pid: u32) -> bool {
-    let out = Command::new("/bin/ps")
-        .args(["-o", "stat=", "-p", &pid.to_string()])
-        .output()
-        .unwrap();
-    let stat = String::from_utf8_lossy(&out.stdout);
-    let stat = stat.trim();
-    out.status.success() && !stat.is_empty() && !stat.starts_with('Z')
-}
-
 /// 3초 안에 죽으면 참.
 async fn dies_soon(pid: u32) -> bool {
-    for _ in 0..60 {
+    // 시각으로 잰다: 윈도의 `alive`(`tasklist`)는 한 번에 수십 ms가 걸려 횟수로 세면 3초를 넘는다.
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(3) {
         if !alive(pid) {
             return true;
         }
@@ -635,13 +789,15 @@ async fn 시스템_글은_작업_폴더_안의_0600_파일로_주고_끝나면_�
         f.read("sysfile"),
         format!("너는 시험 담당이다 {SYSTEM_MARK}")
     );
+    // 권한 비트(0600)는 유닉스에만 있다. 윈도에는 그 비트가 없고 작업 폴더가 사용자 프로필 아래에 있다.
+    #[cfg(unix)]
     assert!(
         f.read("sysfile_ls").starts_with("-rw-------"),
         "권한: {}",
         f.read("sysfile_ls")
     );
     let path = PathBuf::from(f.read("sysfile_paths").trim());
-    let parent = fs::canonicalize(path.parent().unwrap()).unwrap();
+    let parent = real_path(path.parent().unwrap());
     assert_eq!(parent, f.work);
     assert!(!path.exists(), "시스템 글 파일이 남았다");
     assert!(f.work_entries().is_empty(), "작업 폴더가 비지 않았다");
@@ -713,15 +869,13 @@ async fn 부모_환경을_물려주지_않고_base_env만_준다() {
     ];
     for k in child.keys() {
         assert!(
-            base.contains_key(k)
-                || injected.contains(&k.as_str())
-                || SHELL_MADE_ENV.contains(&k.as_str()),
+            base.contains_key(k) || injected.contains(&k.as_str()) || shell_made(k),
             "넣지 않은 환경 {k}가 있다"
         );
     }
     let mut parent_only = 0;
     for (k, _) in std::env::vars() {
-        if base.contains_key(&k) || SHELL_MADE_ENV.contains(&k.as_str()) {
+        if base.contains_key(&k) || shell_made(&k) {
             continue;
         }
         parent_only += 1;
@@ -1174,14 +1328,37 @@ async fn 실행_파일이_없으면_아무것도_띄우지_않고_설정_안_됨
 async fn 띄우기_실패와_신호로_죽음은_연결_실패다() {
     // 실행할 수 없는 파일
     let f = Fake::new(Behave::ok());
-    fs::set_permissions(&f.bin, fs::Permissions::from_mode(0o644)).unwrap();
-    assert_eq!(call_fake(&f).await.unwrap_err(), AiError::Connection);
+    let mut cfg = config(&f);
+    cfg.command = Some(unrunnable(&f));
+    assert_eq!(
+        call(cfg, simple_request()).await.unwrap_err(),
+        AiError::Connection
+    );
 
-    // 신호로 죽음
-    let mut b = Behave::with_stdout(String::new());
-    b.before = "kill -9 $$".to_string();
-    let f = Fake::new(b);
-    assert_eq!(call_fake(&f).await.unwrap_err(), AiError::Connection);
+    // 신호로 죽음(윈도에는 신호로 죽는 끝이 없다 — 끝 코드가 늘 있다)
+    #[cfg(unix)]
+    {
+        let mut b = Behave::with_stdout(String::new());
+        b.before = "kill -9 $$".to_string();
+        let f = Fake::new(b);
+        assert_eq!(call_fake(&f).await.unwrap_err(), AiError::Connection);
+    }
+}
+
+/// 있지만 실행할 수 없는 파일(유닉스: 실행 비트를 뺀 가짜, 윈도: 실행 파일 모양이 아닌 `.exe`).
+#[cfg(unix)]
+fn unrunnable(f: &Fake) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(&f.bin, fs::Permissions::from_mode(0o644)).unwrap();
+    f.bin.clone()
+}
+
+/// 있지만 실행할 수 없는 파일(윈도: 실행 파일 모양이 아닌 `.exe`).
+#[cfg(windows)]
+fn unrunnable(f: &Fake) -> PathBuf {
+    let bin = f.root.join("claude-broken.exe");
+    fs::write(&bin, "실행 파일이 아니다").unwrap();
+    bin
 }
 
 // ---------- 다시 시도하지 않는다 ----------
@@ -1241,22 +1418,26 @@ async fn 시간_제한을_넘기면_시간_초과이고_가짜와_그_자식이_
 // 검증: A11
 #[tokio::test]
 async fn 끝낼_때는_그룹에_sigterm을_먼저_보내고_유예_뒤_sigkill로_끝낸다() {
-    // SIGTERM을 받으면 표시를 남기고 끝나는 가짜.
-    let mut b = Behave::with_stdout(String::new());
-    b.before = "trap 'echo term > \"$L/got_term\"; exit 0' TERM".to_string();
-    b.after = "/bin/sleep 5".to_string();
-    let f = Fake::new(b);
-    let mut cfg = config(&f);
-    cfg.timeout = Duration::from_millis(1500);
-    cfg.kill_grace = Duration::from_secs(2);
-    assert_eq!(
-        call(cfg, simple_request()).await.unwrap_err(),
-        AiError::Timeout
-    );
-    assert!(
-        appears_soon(&f.log.join("got_term")).await,
-        "SIGTERM을 받지 않았다"
-    );
+    // SIGTERM을 받으면 표시를 남기고 끝나는 가짜. 윈도에는 신호가 없다 — 그 자리의 첫 단계는 `taskkill /T`
+    // (강제 없이)이고, 창 없는 콘솔 프로세스는 그것으로 끝나지 않아 유예 뒤 `taskkill /T /F`로 끝난다(아래 둘째 경우).
+    #[cfg(unix)]
+    {
+        let mut b = Behave::with_stdout(String::new());
+        b.before = "trap 'echo term > \"$L/got_term\"; exit 0' TERM".to_string();
+        b.after = "/bin/sleep 5".to_string();
+        let f = Fake::new(b);
+        let mut cfg = config(&f);
+        cfg.timeout = Duration::from_millis(1500);
+        cfg.kill_grace = Duration::from_secs(2);
+        assert_eq!(
+            call(cfg, simple_request()).await.unwrap_err(),
+            AiError::Timeout
+        );
+        assert!(
+            appears_soon(&f.log.join("got_term")).await,
+            "SIGTERM을 받지 않았다"
+        );
+    }
 
     // SIGTERM을 무시하는 가짜와 그 자식도 유예 뒤에는 죽는다.
     let mut b = Behave::with_stdout(String::new());
@@ -1371,12 +1552,19 @@ async fn 동시에_산_자식은_기본_상한_2를_넘지_않는다() {
 // 검증: A11
 #[tokio::test]
 async fn 줄에서_기다린_시간도_전체_제한에_든다() {
+    // 한 호출은 `work`만큼 자고, 제한은 한 호출(띄우는 품 포함)보다 길고 두 호출보다 짧다. 윈도의 가짜는
+    // `cmd.exe` · MSYS를 거쳐 띄우는 품이 커서(여럿이 함께 돌 때 1초를 넘기도 한다) 두 값을 함께 늘린다.
+    let (work, limit) = if cfg!(windows) {
+        ("3", 5000)
+    } else {
+        ("1.5", 2500)
+    };
     let mut b = Behave::ok();
-    b.before = "/bin/sleep 1.5".to_string();
+    b.before = format!("/bin/sleep {work}");
     let f = Fake::new(b);
     let mut cfg = config(&f);
     cfg.max_concurrency = 1;
-    cfg.timeout = Duration::from_millis(2500);
+    cfg.timeout = Duration::from_millis(limit);
     let provider = Arc::new(ClaudeCliProvider::new(cfg));
 
     let a = Arc::clone(&provider);
@@ -1642,9 +1830,15 @@ async fn 확인이_제한을_넘기면_시간_초과이고_로그인_확인은_�
         CliStatus::TimedOut
     );
 
-    // 로그인 확인이 늦다. 기다리기만 그만두고 프로세스는 끝까지 돈다.
+    // 로그인 확인이 늦다. 기다리기만 그만두고 프로세스는 끝까지 돈다. 윈도의 가짜는 띄우는 품이 커서
+    // (버전 확인을 띄우는 데만 수백 ms) 늦는 시간과 "곧 돌아옴"의 한계를 함께 늘린다.
+    let (slow, prompt) = if cfg!(windows) {
+        ("2.5", Duration::from_millis(2000))
+    } else {
+        ("1", Duration::from_millis(800))
+    };
     let slow_auth = format!(
-        "/bin/sleep 1\necho done > \"$L/auth_done\"\n{}",
+        "/bin/sleep {slow}\necho done > \"$L/auth_done\"\n{}",
         auth_says(&logged_in_json("claude.ai", "max"), 0)
     );
     let f = check_fake(&version_says("2.1.316"), &slow_auth);
@@ -1655,10 +1849,7 @@ async fn 확인이_제한을_넘기면_시간_초과이고_로그인_확인은_�
         ClaudeCliProvider::new(cfg).check().await,
         CliStatus::TimedOut
     );
-    assert!(
-        started.elapsed() < Duration::from_millis(800),
-        "기다리기를 그만두지 않았다"
-    );
+    assert!(started.elapsed() < prompt, "기다리기를 그만두지 않았다");
     assert!(
         appears_soon(&f.log.join("auth_done")).await,
         "로그인 확인 프로세스를 죽였다"

@@ -6,8 +6,7 @@
 //! 8차 1번(남은 손주를 기다리다 취소될 때)은 공개 API로 그 틈을 일으킬 수 없어 `src` 안 단위 테스트 몫이다.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -62,13 +61,128 @@ struct Fake {
     work: PathBuf,
 }
 
+// ---------- 운영체제마다 다른 준비 (결정 37) ----------
+//
+// 유닉스: 가짜는 셸 글을 그대로 담은 실행 파일이다.
+// 윈도: 같은 셸 글을 `<이름>.sh`에 두고, Git for Windows의 MSYS `sh.exe`로 그 글을 돌리는 `<이름>.cmd`를
+// 가짜로 준다(검사 스크립트가 쓰는 bash와 같은 꾸러미). 셸 글 안의 `/bin/...` · `/usr/bin/...`은 MSYS 안의
+// 같은 도구다. 다른 점만 글에서 바꾼다: 번호는 시험이 운영체제 번호로 살아 있는지 보도록 MSYS의
+// `/proc/<번호>/winpid`를 셸 안에서 읽어 쓰고(`$$`는 처음에 읽어 둔 `$PI_PID`로), 작업 폴더는 윈도 경로
+// (`pwd -W`)로 적는다. 기대는 바꾸지 않는다.
+
+/// 이 컴퓨터의 실제 경로(윈도: `\\?\` 앞머리를 뗀 긴 경로 — `cmd.exe`는 그 앞머리의 작업 폴더를 받지 못한다).
+fn real_path(path: &Path) -> PathBuf {
+    let real = fs::canonicalize(path).unwrap();
+    if cfg!(windows) {
+        let text = real.display().to_string();
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    real
+}
+
+/// `dir`에 `name`이라는 가짜 실행 파일을 두고 그 경로를 돌려준다.
+#[cfg(unix)]
+fn install_fake(dir: &Path, name: &str, script: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = dir.join(name);
+    fs::write(&bin, script).unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
+/// `dir`에 `name`이라는 가짜 실행 파일(`.cmd`)을 두고 그 경로를 돌려준다.
+#[cfg(windows)]
+fn install_fake(dir: &Path, name: &str, script: &str) -> PathBuf {
+    let body = dir.join(format!("{name}.sh"));
+    let fifo = dir
+        .join(format!("{name}.fifo"))
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    fs::write(&body, windows_script(script, &fifo)).unwrap();
+    let bin = dir.join(format!("{name}.cmd"));
+    let sh = msys_bin().join("sh.exe");
+    fs::write(
+        &bin,
+        format!(
+            "@\"{}\" \"{}\" %*\r\n@exit /b %ERRORLEVEL%\r\n",
+            sh.display(),
+            body.display()
+        ),
+    )
+    .unwrap();
+    bin
+}
+
+/// 윈도에서 셸 글의 다른 점만 바꾼다.
+///
+/// MSYS에서 바깥 명령은 fork 뒤 exec로 새 윈도 프로세스가 되는데, 그 부모(fork한 사본)는 곧 사라져 윈도의
+/// 프로세스 나무에서 끊긴다(`taskkill /T`가 찾지 못한다 — 실제 CLI의 자식은 나무에 이어진다). 그래서 오래
+/// 머무는 `/bin/sleep`만 셸 안에서 기다리는 `pi_sleep`(아무도 쓰지 않는 FIFO를 시한 있게 읽기)으로 바꿔
+/// 가짜와 그 자식이 나무에 남게 한다. `exec /bin/sleep N`은 같은 뜻의 `pi_sleep N; exit 0`이 된다.
+/// `pi_sleep`은 끝 시각(`EPOCHREALTIME`)까지 되풀이해 읽는다: 읽기가 일찍 돌아와도(바쁠 때 FIFO 열기 실패 등)
+/// 정한 시간보다 먼저 끝나지 않는다.
+#[cfg(windows)]
+fn windows_script(script: &str, fifo: &str) -> String {
+    let (shebang, rest) = script.split_once('\n').unwrap_or((script, ""));
+    let prelude = format!(
+        "read -r PI_PID < /proc/$$/winpid\nPI_FIFO='{fifo}'\n[ -p \"$PI_FIFO\" ] || /bin/mkfifo \"$PI_FIFO\" 2>/dev/null\n\
+         pi_sleep() {{\n\
+         pi_s=${{1%.*}}; pi_f=0; case $1 in *.*) pi_f=${{1#*.}} ;; esac\n\
+         pi_f=${{pi_f}}000000; pi_f=${{pi_f:0:6}}\n\
+         pi_end=$((${{EPOCHREALTIME/./}} + pi_s * 1000000 + 10#$pi_f))\n\
+         while pi_now=${{EPOCHREALTIME/./}}; [ \"$pi_now\" -lt \"$pi_end\" ]; do\n\
+         pi_left=$((pi_end - pi_now)); printf -v pi_us '%06d' $((pi_left % 1000000))\n\
+         read -r -t \"$((pi_left / 1000000)).$pi_us\" _ 2>/dev/null <> \"$PI_FIFO\"\n\
+         done\n\
+         return 0\n\
+         }}\n"
+    );
+    let rest = rest
+        .replace("$$", "$PI_PID")
+        .replace("echo $! >", "read -r pi_w < /proc/$!/winpid; echo $pi_w >")
+        .replace("/bin/pwd -P", "pwd -W");
+    let rest = replace_exec_sleep(&rest).replace("/bin/sleep ", "pi_sleep ");
+    format!("{shebang}\n{prelude}{rest}")
+}
+
+/// `exec /bin/sleep N`(줄 끝까지)을 `pi_sleep N; exit 0`으로.
+#[cfg(windows)]
+fn replace_exec_sleep(text: &str) -> String {
+    text.split('\n')
+        .map(|line| match line.split_once("exec /bin/sleep ") {
+            Some((head, tail)) => format!("{head}pi_sleep {tail}; exit 0"),
+            None => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// MSYS 도구 폴더(`sh.exe`와 `msys-2.0.dll`이 함께 있는 곳). `PATH`에서 찾고, 없으면 Git for Windows의 기본 자리.
+#[cfg(windows)]
+fn msys_bin() -> PathBuf {
+    let found = std::env::var_os("PATH").and_then(|path| {
+        std::env::split_paths(&path)
+            .find(|d| d.join("sh.exe").is_file() && d.join("msys-2.0.dll").is_file())
+    });
+    let dir = found.unwrap_or_else(|| PathBuf::from(r"C:\Program Files\Git\usr\bin"));
+    assert!(
+        dir.join("sh.exe").is_file(),
+        "윈도 시험에는 Git for Windows의 sh.exe가 있어야 한다"
+    );
+    dir
+}
+
+// ---------- 가짜 CLI ----------
+
 impl Fake {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = real_path(dir.path());
         let work = root.join("work");
         fs::create_dir(&work).unwrap();
-        let bin = root.join("claude");
         let result = json!({
             "type": "result",
             "subtype": "success",
@@ -79,12 +193,11 @@ impl Fake {
             "permission_denials": [],
             "usage": {"input_tokens": 3, "output_tokens": 4},
         });
-        fs::write(
-            &bin,
-            format!("#!/bin/sh\n/bin/cat > /dev/null\nprintf '%s\\n' '{result}'\nexit 0\n"),
-        )
-        .unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let bin = install_fake(
+            &root,
+            "claude",
+            &format!("#!/bin/sh\n/bin/cat > /dev/null\nprintf '%s\\n' '{result}'\nexit 0\n"),
+        );
         Self {
             _root: dir,
             bin,

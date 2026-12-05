@@ -444,16 +444,25 @@ mod tests {
     /// 신호 명령 자리에 둘, 없는 경로.
     const NO_KILL: &str = "/nonexistent/pi-ai-no-kill";
 
+    /// 30초쯤 머무는 프로그램과 인자(유닉스 `/bin/sleep 30`, 윈도 `ping -n 31 127.0.0.1` — 1초 간격 31번).
+    fn long_program() -> (&'static str, &'static [&'static str]) {
+        if cfg!(windows) {
+            ("ping", &["-n", "31", "127.0.0.1"])
+        } else {
+            ("/bin/sleep", &["30"])
+        }
+    }
+
     fn sleeper() -> Child {
-        Command::new("/bin/sleep")
-            .arg("30")
+        let (program, args) = long_program();
+        let mut cmd = Command::new(program);
+        cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .kill_on_drop(false)
-            .spawn()
-            .unwrap()
+            .stderr(Stdio::null());
+        // 자기 묶음으로(유닉스: 새 프로세스 그룹, 윈도: 새 프로세스 묶음 — 구현과 같은 띄우기).
+        super::super::os::own_group(&mut cmd);
+        cmd.kill_on_drop(false).spawn().unwrap()
     }
 
     /// 시험이 끝날 때(실패해도) 남은 자식을 치운다(`kill_on_drop`이 물러서기를 가리지 않게 따로 둔다).
@@ -464,9 +473,13 @@ mod tests {
             if gone(self.0) {
                 return;
             }
-            let _ = std::process::Command::new(KILL_COMMAND)
-                .args(["-KILL", &self.0.to_string()])
-                .output();
+            let pid = self.0.to_string();
+            let args: Vec<&str> = if cfg!(windows) {
+                vec!["/PID", &pid, "/T", "/F"]
+            } else {
+                vec!["-KILL", &pid]
+            };
+            let _ = std::process::Command::new(KILL_COMMAND).args(args).output();
         }
     }
 
@@ -477,6 +490,7 @@ mod tests {
         guard
     }
 
+    #[cfg(unix)]
     fn gone(pid: u32) -> bool {
         let out = std::process::Command::new("/bin/ps")
             .args(["-o", "stat=", "-p", &pid.to_string()])
@@ -484,6 +498,16 @@ mod tests {
             .unwrap();
         let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
         !out.status.success() || stat.is_empty() || stat.starts_with('Z')
+    }
+
+    /// 윈도: 운영체제 프로세스 목록에 그 번호가 없으면 참(윈도에는 좀비가 없다).
+    #[cfg(windows)]
+    fn gone(pid: u32) -> bool {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .output()
+            .unwrap();
+        !String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
     }
 
     async fn gone_within(pid: u32, limit: Duration) -> bool {
@@ -523,7 +547,12 @@ mod tests {
         );
     }
 
+    // 아래 시험들은 유닉스만이다(결정 37 공통 원칙): 프로세스 그룹 · `kill -0 -- -그룹` · TERM을 무시하는 손주 ·
+    // 거둔 뒤 그룹에 다시 보내기를 본다. 윈도에는 신호와 그룹이 없고, 거둔 뒤 그 번호에는 아무것도 보내지 않으며
+    // (`os.rs`의 `SIGNAL_AFTER_REAP`), 살아 있는지 묻는 신호(`0`)도 없다(`kill_args_for`가 `None`).
+
     /// 그룹이 모두 끝났는가(`kill -0 -- -그룹`이 실패하면 참).
+    #[cfg(unix)]
     fn group_gone(pgid: u32) -> bool {
         !std::process::Command::new(KILL_COMMAND)
             .args(["-0", "--", &format!("-{pgid}")])
@@ -533,8 +562,10 @@ mod tests {
     }
 
     /// 시험이 끝날 때(실패해도) 남은 그룹을 치운다.
+    #[cfg(unix)]
     struct GroupCleanup(u32);
 
+    #[cfg(unix)]
     impl Drop for GroupCleanup {
         fn drop(&mut self) {
             let _ = std::process::Command::new(KILL_COMMAND)
@@ -545,6 +576,7 @@ mod tests {
     }
 
     /// `/bin/sh -c script`를 새 그룹으로 띄운다.
+    #[cfg(unix)]
     fn shell(script: &str) -> Child {
         Command::new("/bin/sh")
             .args(["-c", script])
@@ -557,6 +589,7 @@ mod tests {
             .unwrap()
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn 끝내기에서_자식을_거두면_남은_손주를_지켜보기_전에_명부가_그룹_번호를_잊는다() {
         // 자식(sh)은 TERM에 끝나고, 손주(sleep)는 TERM을 무시해 유예 끝까지 남는다.
@@ -588,6 +621,7 @@ mod tests {
         assert!(group_gone(pgid), "유예 뒤 SIGKILL로 손주가 끝나지 않았다");
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn 끝내기에서_term은_가고_kill_명령만_실패하면_버릴_때_kill을_다시_보낸다() {
         // 처음 한 번의 -KILL만 실패하고 나머지는 진짜 kill로 넘기는 신호 명령.
@@ -634,6 +668,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn 남은_손주를_지켜보다_끝내기가_취소돼도_버릴_때_손주를_끝낸다() {
         // 자식(sh)은 TERM에 끝나고, 손주(sleep)는 TERM을 무시해 유예 끝까지 남는다.

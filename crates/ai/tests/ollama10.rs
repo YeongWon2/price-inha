@@ -127,6 +127,18 @@ async fn closed_base_url() -> String {
     format!("http://127.0.0.1:{port}")
 }
 
+/// 닫힌 포트에 거는 공급자. 윈도는 닫힌 루프백 포트의 연결 거절이 약 2초 걸려(재시도마다) 시험의 연결 ·
+/// 요청 시한에 먼저 걸리므로, 윈도에서만 두 시한을 넉넉히 늘린다(기대 — 연결 실패 — 는 그대로, 결정 37).
+fn closed_port_provider(base_url: &str) -> OllamaEmbeddingProvider {
+    let mut config = config_for(base_url);
+    let mut limits = fast_limits();
+    if cfg!(windows) {
+        config.timeout = Duration::from_secs(30);
+        limits.connect_timeout = Duration::from_secs(10);
+    }
+    OllamaEmbeddingProvider::with_limits(config, limits).unwrap()
+}
+
 /// 연결을 받아 요청 머리를 조금 읽은 뒤 답 없이 끊는 서버. 받은 연결 수를 센다.
 async fn dropping_server() -> (String, Arc<AtomicUsize>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -613,7 +625,7 @@ async fn 응답_크기_상한을_넘으면_읽지_못한_응답이다() {
 async fn ollama가_꺼져_있으면_연결_실패다() {
     let base_url = closed_base_url().await;
 
-    let err = provider(config_for(&base_url))
+    let err = closed_port_provider(&base_url)
         .embed(request(&["가"]))
         .await
         .unwrap_err();
@@ -814,7 +826,7 @@ async fn check는_빈_목록이면_모델_없음이다() {
 async fn check는_ollama가_꺼져_있으면_연결_실패다() {
     let base_url = closed_base_url().await;
 
-    let err = provider(config_for(&base_url))
+    let err = closed_port_provider(&base_url)
         .check("bge-m3")
         .await
         .unwrap_err();
