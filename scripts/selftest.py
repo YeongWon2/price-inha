@@ -22,7 +22,7 @@ if sys.platform == "win32":  # 윈도 파이썬은 CRLF 로 쓴다: bash 가 읽
 ROOT = Path(__file__).resolve().parent.parent
 RULES = tomllib.loads((ROOT / "docs/dev/architecture.toml").read_text(encoding="utf-8"))
 # 규칙 파일에 있는 크레이트의 모듈(폴더 이름). crates/server 는 server 모듈이다.
-MODULES = [Path(rule["dir"]).name for rule in RULES["crates"].values()]
+MODULES = [Path(rule["dir"]).name for rule in RULES["crates"].values() if not rule.get("tool")]  # 결정 38: 하네스 크레이트는 모듈이 아니다
 # 테스트에서 부르는 크레이트 이름. server(price-inha)는 실행 파일뿐이라 부를 라이브러리가 없다.
 TEST_CRATE = {m: f"pi_{m}" for m in MODULES}
 TEST_CRATE["server"] = None

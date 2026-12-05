@@ -166,7 +166,7 @@ for pat in RULES.get("patterns", []):
 st = RULES.get("structure", {})
 for name, rule in crates.items():
     d = rule["dir"]
-    is_bin = name == "price-inha"
+    is_bin = name == "price-inha" or rule.get("tool", False)  # 결정 38: 하네스(xtask)는 개발 도구 실행 파일
     if st.get("lib_crates_have_no_main") and not is_bin and (ROOT / d / "src/main.rs").exists():
         report("ARCH-ONE-BIN", f"{d}/src/main.rs", "실행 파일은 price-inha 하나다",
                "main.rs 를 지우고 필요한 것은 lib 의 공개 함수로 둔다")

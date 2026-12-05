@@ -252,3 +252,8 @@
     - 하네스(`scripts/`)는 윈도(Git Bash + 파이썬 3.14)에서도 돈다. 저장소는 `.gitattributes`로 모든 OS에서 LF로 꺼낸다. 자체 시험 123/123을 윈도에서도 통과한다.
     - 윈도에서 시험이 깨지는 모듈(notify · ai · backup · secrets · server)을 실행기로 다시 열어 맞춘다. 맥 · 리눅스 동작은 바꾸지 않는다.
     - **이식 차수의 예외**: 실행기 순서상 notify 7차의 G2는 server가 green이어야 하고 server는 notify가 green이어야 다시 열 수 있어 윈도에서 순환한다. 같은 순환이 이식 차수마다 생긴다. server 50차 전까지 이식 차수(notify 7차 · secrets 11차 · ai 12차 · backup 8차)의 G2에서만, 아직 윈도 이식이 끝나지 않은 모듈(그때 남은 server · ai · backup · secrets)을 작업 중(`--wip`)으로 보고 범위에서 뺀다(처음엔 notify 한 번 — 사용자 "이 PC에서 예외 허용", 넓힘 — 사용자 "추천대로해"). 실행기 코드에 우회 장치를 두지 않는다. 빠진 시험은 이어지는 각 모듈의 G2가, 마지막 server G2가 예외 없이 전부를 본다.
+38. **(2026-12-06 사용자 "rust로 다 전부바꿔" · 새 의존 "toml·regex 허락" · 규칙 파일 "이번만 AI가 고침")** 하네스를 Python · bash에서 Rust로 옮긴다.
+    - 하네스(`scripts/*.py` · `scripts/*.sh` — 실행기 · G1 · G2 · 영향 범위 · 시험 나눠 돌리기 · 아키텍처 검사 · 공급망 · 릴리스 · 야간 · 설치 스크립트 시험)를 루트의 `xtask/` 크레이트 하나로 옮긴다. 부르는 법은 `cargo xtask <명령>`(`.cargo/config.toml` 별칭). 화면(web) · 사용자 컴퓨터에서 도는 설치 스크립트(`install.sh` · `install.ps1`)는 그대로 둔다. git 훅(`.githooks/pre-push`)은 `cargo xtask pre-push`를 부르는 몇 줄로 줄인다.
+    - 까닭: 윈도에서 Git Bash · 파이썬 차이(CRLF · 경로 · fcntl · symlink)로 하네스가 깨졌다(결정 37). 제품과 같은 언어 · 같은 도구(cargo)로 맞추면 윈도 · 맥 · 리눅스가 같은 코드로 돈다.
+    - 새 바깥 의존 `toml` · `regex`는 `xtask` 전용(사용자 승인 2026-12-06). 제품 실행 파일에는 들어가지 않는다. 판은 공급망 발행일 규칙(14일)을 따른다.
+    - 이번 한 번, AGENTS.md 7번(규칙 · 검사 스크립트는 고치지 않는다)의 예외로 조정자가 검사 코드와 `architecture.toml`(`xtask` 항목)을 고친다(사용자 "이번만 AI가 고침"). 판정은 바꾸지 않는다: 옛 자체 시험(`scripts/selftest.py` 123개)을 `xtask` 시험으로 옮겨 모두 통과하고, 같은 트리에서 옛 하네스와 새 하네스가 같은 판정을 내는 것을 윈도 · 맥에서 확인한 뒤에만 옛 파일을 지운다.
