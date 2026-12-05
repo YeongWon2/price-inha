@@ -23,11 +23,35 @@ pub mod web;
 use graph::{Class, classify, closure, existing_modules, file_refs, forward_graph};
 use sys::Ctx;
 
+/// 모듈 차례(옛 scripts/lib.sh 의 `ALL_MODULES`). 새 모듈은 여기와 graph.toml 에 더한다.
+pub const MODULE_ORDER: [&str; 20] = [
+    "store",
+    "secrets",
+    "ai",
+    "market",
+    "paper",
+    "gate",
+    "server",
+    "template",
+    "rules",
+    "approval",
+    "exec",
+    "data",
+    "trigger",
+    "agent",
+    "journal",
+    "knowledge",
+    "backup",
+    "office",
+    "notify",
+    "channel",
+];
 /// 바뀌면 전체를 도는 곳(앞부분이 같으면).
-pub const ALL_PREFIXES: [&str; 9] = [
+pub const ALL_PREFIXES: [&str; 10] = [
     "Cargo.toml",
     "clippy.toml",
     "scripts/",
+    "xtask/",
     ".github/",
     ".cargo/",
     "docs/dev/architecture.toml",
@@ -53,8 +77,9 @@ pub const ROOT_INPUTS: [&str; 6] = [
     ".cargo",
 ];
 /// 모든 지문에 넣는 규칙 · 검사 파일.
-pub const RULE_INPUTS: [&str; 4] = [
+pub const RULE_INPUTS: [&str; 5] = [
     "scripts",
+    "xtask",
     "docs/dev/architecture.toml",
     "docs/dev/graph.toml",
     "deny.toml",

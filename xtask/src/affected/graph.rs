@@ -12,15 +12,9 @@ use super::{ALL_PREFIXES, NO_CODE_FILES, NO_CODE_PREFIXES};
 /// 모듈 → 모듈들.
 pub type Graph = HashMap<String, BTreeSet<String>>;
 
-/// scripts/lib.sh 의 `ALL_MODULES` 차례.
-pub fn module_order(root: &Path) -> Result<Vec<String>, String> {
-    let path = root.join("scripts/lib.sh");
-    let t = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let rx = Regex::new(r#"(?m)^ALL_MODULES="([^"]*)""#).map_err(|e| e.to_string())?;
-    let caps = rx
-        .captures(&t)
-        .ok_or("scripts/lib.sh 에 ALL_MODULES 가 없다")?;
-    Ok(caps[1].split_whitespace().map(String::from).collect())
+/// 모듈 차례(옛 scripts/lib.sh 의 `ALL_MODULES` — 결정 38 로 `MODULE_ORDER` 한곳에 둔다).
+pub fn module_order(_root: &Path) -> Result<Vec<String>, String> {
+    Ok(super::MODULE_ORDER.iter().map(|m| m.to_string()).collect())
 }
 
 /// 차례 가운데 크레이트(crates/<모듈>/Cargo.toml)가 있는 모듈.
