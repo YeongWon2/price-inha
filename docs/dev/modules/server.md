@@ -289,3 +289,15 @@ D2 D11 C2 C15 E3 M6 V6 V31 V32 N6 N8 E38 C3 C16 E4 V46 V51 D1
 | 이미 `#[cfg(unix)]`로 나뉜 시험(`round11/phone.rs` · `round16/common.rs` · `round16/doctor.rs` · `round17/carry.rs` · `round19/main.rs`의 `memory` · `round61/archive.rs` · `round65/log_file.rs`) | 유지 | 윈도에서 컴파일 · 실행이 통과한다. 윈도의 그 자리 동작은 권한 비트를 걸지도 보지도 않는 것(58차) |
 | 그 밖의 server 시험(윈도에서 통과한 나머지 대상 · `tests/web/` 화면 시험) | 유지 | 이번 차수와 무관 — 윈도에서 그대로 통과하거나 플랫폼 장치를 쓰지 않는다 |
 | `docs/dev/modules/server.md` 앞 차수의 권한 규칙(0600 · 0700) · 58차 윈도 규칙 | 유지 | 결정 37 — 맥 · 리눅스 동작과 기대는 바꾸지 않는다 |
+
+### 대조
+
+(동작 잠금으로 다시 엶) 첫 N1이 준비만 고치자 윈도에서 server 시험이 모두 통과해 red가 성립하지 않았다(src를 바꾸지 않는 이식 차수). 그래서 이 차수를 동작 잠금 모드(`reopen --lock`, G1은 "지금 구현에서 모두 통과")로 다시 열었다. 위 표는 그대로 따르고, 컴파일이 된 뒤 드러난 줄(50차 3번)을 더한다.
+
+| 시험 · 문서 경로 | 판정 | 근거 |
+|---|---|---|
+| 위 `### 대조` 표의 모든 줄 | 유지 | 판정 그대로 — 모드만 동작 잠금으로 바뀐다 |
+| `crates/server/src/settings.rs` 시험 모듈 · `tests/server.rs` · `tests/round4/mod.rs` · `tests/setup/mod.rs`의 드라이브 없는 `/h` · `/tmp/pi-home` · `/srv/pi` · `/home/tester` | 고침 | 50차 3번 — 윈도에서 절대 경로가 아니다. OS마다 나뉜 상수로(unix 값은 그대로) |
+| `crates/server/tests/round39/common.rs`의 `Broken::Wide`(0644 증표)와 그것을 쓰는 impostor 시험 | 고침 | 50차 3번 · 58차 — 윈도에는 권한 비트가 없고 증표 권한을 보지 않는다. `Wide`만 `#[cfg(unix)]`, Missing · Other는 윈도에서도 본다 |
+| `crates/server/tests/server.rs::증권사에_연결되지_않으면_닿지_않는다고_알린다` | 고침 | 50차 3번 — 윈도의 닫힌 루프백 포트 연결 거절이 약 2초 걸린다. 윈도에서만 지켜보는 시간을 늘린다(기대는 같다) |
+| `crates/server/tests/round18/wake.rs::새_공시와_새_뉴스가_…_두_번_깨우지_않는다` (위 표의 열어 둠) | 유지 | 전체 실행 두 번 모두 통과 — 재현되지 않아 준비를 고치지 않는다 |
