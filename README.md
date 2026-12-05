@@ -307,12 +307,12 @@ price-inha doctor --json   # 기계가 읽는 JSON
 |---|---|
 | `crates/` | Rust 워크스페이스. 모듈마다 한 crate(`server` · `paper` · `rules` · `agent` · `market` · `store` …), 화면은 `crates/server/web`(Vite) |
 | `docs/` | 기획 · 스펙 · 원칙 · 구현 파이프라인 |
-| `scripts/` | 기계 검사 · 릴리스 |
+| `xtask/` | 하네스 — 기계 검사 · 실행기 · 릴리스(`cargo xtask <명령>`) |
 
 ```bash
 cargo test --workspace            # 테스트
-bash scripts/verify.sh            # 기계 검사 전체 (모양 · clippy · 테스트 · 구조 · 비밀 글자)
-bash scripts/verify.sh server     # 한 모듈만
+cargo xtask verify            # 기계 검사 전체 (모양 · clippy · 테스트 · 구조 · 비밀 글자)
+cargo xtask verify server     # 한 모듈만
 ```
 
 명세를 먼저 쓰고, 테스트를 먼저 쓰고(red), 그 테스트를 통과하도록 구현합니다(green). 테스트는 실제 증권사 · AI를 부르지 않고 로컬 가짜 서버만 씁니다. 기여하기 전에 [구현 파이프라인](docs/dev/pipeline.md)을 읽어 주세요. 문서 지도는 [AGENTS.md](AGENTS.md)입니다.

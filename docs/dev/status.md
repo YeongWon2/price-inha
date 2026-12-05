@@ -10,8 +10,8 @@
 | 기능 구현(키 없이 만들 수 있는 것) | **끝** | 모듈 지시서의 차수가 모두 검토를 통과했습니다(`docs/dev/modules/`). |
 | 최신 릴리스 | **v0.1.2** — 맥(애플 실리콘 · 인텔) · 윈도 · 리눅스(x86_64 · arm64) 다섯 묶음 | GitHub 릴리스 `v0.1.2`. 공개 주소로 받아 SHA를 확인했습니다. |
 | 체험판 | **끝** — `price-inha demo`. 실제판과 같은 조립에 시세 · AI만 가짜(20분 하루) | 결정 36 |
-| 릴리스 자동화 | **끝** — `scripts/release-all.sh <판>` 한 명령 | `docs/dev/pipeline.md` 5장 |
-| 하네스 | **끝** — 영향 범위 시험, 캐시, 흔들림 한 번 재시도(돈 · 안전 모듈 제외), 문서 정리(`pipeline.py tidy`). 자체 시험 123/123 | `docs/dev/pipeline.md` |
+| 릴리스 자동화 | **끝** — `cargo xtask release-all <판>` 한 명령 | `docs/dev/pipeline.md` 5장 |
+| 하네스 | **끝** — 영향 범위 시험, 캐시, 흔들림 한 번 재시도(돈 · 안전 모듈 제외), 문서 정리(`cargo xtask pipeline tidy`). Rust `xtask` 크레이트(`cargo xtask <명령>`, 결정 38), 자체 시험은 `cargo test -p xtask` | `docs/dev/pipeline.md` |
 | 개인 위키 | 방법론 반영 끝. 새 규칙 9개 사용자 확인 끝(2026-12-01) | 개인 위키 `2.LLM_WIKI` |
 
 남은 일은 모두 키 · 기기 · 권한이 필요한 것입니다(2장). 코드로 할 수 있는 일은 남아 있지 않습니다.
