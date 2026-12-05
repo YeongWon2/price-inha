@@ -67,7 +67,7 @@ pub(crate) fn status(cx: &mut Ctx) -> Res {
         cx.g.names()
             .into_iter()
             .filter(|m| cx.stage(m) == "red_ok")
-            .map(|m| format!("pipeline.py lock {m}"))
+            .map(|m| format!("cargo xtask pipeline lock {m}"))
             .collect();
     todo.extend(runnable(cx)?.into_iter().map(|(n, m)| format!("{n} {m}")));
     let all = if todo.is_empty() {
@@ -85,15 +85,6 @@ pub(crate) fn next(cx: &mut Ctx) -> Res {
         out(&format!("{n} {m}"));
     }
     Ok(())
-}
-
-/// 프롬프트 틀이 적는 옛 명령 이름 → 새 이름(이것만 옛 실행기와 출력이 다르다).
-fn new_names(text: &str) -> String {
-    text.replace("python3.14 scripts/pipeline.py", "cargo xtask pipeline")
-        .replace("bash scripts/verify.sh", "cargo xtask verify")
-        .replace("scripts/verify.sh", "cargo xtask verify")
-        .replace("bash scripts/red.sh", "cargo xtask red")
-        .replace("scripts/red.sh", "cargo xtask red")
 }
 
 /// 그 노드에 줄 프롬프트.
@@ -115,7 +106,7 @@ pub(crate) fn prompt(cx: &mut Ctx, a: &[String]) -> Res {
         .replace("{module}", &m)
         .replace("{dirs}", &d)
         .replace("{brief}", &brief_path(&m));
-    out(&new_names(&body));
+    out(&body);
     out(&format!("\n저장소: `{}`", cx.root.display()));
     Ok(())
 }
@@ -124,7 +115,7 @@ pub(crate) fn prompt(cx: &mut Ctx, a: &[String]) -> Res {
 fn start_ok(cx: &mut Ctx, node: &str, m: &str, s: &str, want: &str, lock: bool) -> Res {
     if s == "escalated" {
         return stop(format!(
-            "아직 안 된다: {m} 은 사람에게 넘어갔다. 사람이 pipeline.py resume {m} 을 해야 한다"
+            "아직 안 된다: {m} 은 사람에게 넘어갔다. 사람이 cargo xtask pipeline resume {m} 을 해야 한다"
         ));
     }
     if node == "R" || node == "N1" {
@@ -149,7 +140,7 @@ fn start_ok(cx: &mut Ctx, node: &str, m: &str, s: &str, want: &str, lock: bool) 
     }
     if node == "N1" && reconcile {
         return stop(format!(
-            "아직 안 된다: {m} 은 다시 열렸다. 먼저 R(대조)을 하고 gate GR 을 통과한다 (pipeline.py start R {m})"
+            "아직 안 된다: {m} 은 다시 열렸다. 먼저 R(대조)을 하고 gate GR 을 통과한다 (cargo xtask pipeline start R {m})"
         ));
     }
     if lock && node != "N1" {
@@ -276,7 +267,7 @@ pub(crate) fn flaky(cx: &Ctx) -> Res {
 /// 검사 캐시를 지운다.
 pub(crate) fn cache(cx: &Ctx, a: &[String]) -> Res {
     if a.first().map(String::as_str) != Some("clear") {
-        return stop("쓰는 법: pipeline.py cache clear");
+        return stop("쓰는 법: cargo xtask pipeline cache clear");
     }
     let _ = std::fs::remove_dir_all(cx.root.join(".pipeline/cache"));
     out("검사 캐시를 지웠다 (.pipeline/cache)");

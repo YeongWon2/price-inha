@@ -6,8 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// 지문에 넣는 규칙 파일(옛 affected.py 의 RULE_INPUTS 와 같다).
-const RULE_INPUTS: [&str; 5] = [
-    "scripts",
+const RULE_INPUTS: [&str; 4] = [
     "xtask",
     "docs/dev/architecture.toml",
     "docs/dev/graph.toml",

@@ -226,7 +226,7 @@ pub(crate) fn lock(cx: &mut Ctx, a: &[String]) -> Res {
     if let Some(fp) = fp.filter(|f| *f == g1_fp(cx)) {
         let short: String = fp.chars().take(8).collect();
         out(&format!(
-            "G1 이 같은 트리(지문 {short})를 방금 확인했다 — red.sh 를 다시 돌리지 않는다"
+            "G1 이 같은 트리(지문 {short})를 방금 확인했다 — cargo xtask red 를 다시 돌리지 않는다"
         ));
     } else {
         let (c, env) = red_cmd(cx, &m);

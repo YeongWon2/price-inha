@@ -66,7 +66,7 @@ pub(crate) fn reopen(cx: &mut Ctx, a: &[String]) -> Res {
     cx.save()?;
     let tail = if lock { " · 동작 잠금" } else { "" };
     out(&format!(
-        "{m}: {} (R 대조부터 다시{tail}) — pipeline.py start R {m}",
+        "{m}: {} (R 대조부터 다시{tail}) — cargo xtask pipeline start R {m}",
         label("todo")?
     ));
     Ok(())
@@ -155,7 +155,7 @@ pub(crate) fn amend(cx: &mut Ctx, a: &[String]) -> Res {
     let m = arg(a, 0)?;
     cx.module(&m)?;
     if a.len() < 2 {
-        return stop("이유를 적는다: pipeline.py amend <모듈> <이유>");
+        return stop("이유를 적는다: cargo xtask pipeline amend <모듈> <이유>");
     }
     let why = a[1..].join(" ");
     let tdirs: Vec<String> = dirs(&m).iter().map(|x| format!("{x}/tests")).collect();

@@ -68,25 +68,7 @@ pub fn stream(mut c: Command) -> i32 {
 }
 
 /// 같은 xtask 실행 파일의 하위 명령(`affected` · `cargo-tests` · `check-arch` · `supply` · `test-install`).
-///
-/// 옮기는 동안만: 환경 변수 `XTASK_LEGACY_SUB=1`이면 옛 스크립트(`scripts/<x>.py` · `scripts/test-install.sh`)를
-/// 부른다 — 다른 하위 명령이 아직 뼈대일 때 옛 하네스와 판정을 대조하려고 둔 길이다.
 pub fn sub(root: &Path, name: &str, args: &[String]) -> Command {
-    if std::env::var("XTASK_LEGACY_SUB").as_deref() == Ok("1") {
-        if name == "test-install" {
-            let mut a = strs(&["scripts/test-install.sh"]);
-            a.extend_from_slice(args);
-            return cmd(root, "bash", &a);
-        }
-        let mut a = vec![format!("scripts/{}.py", name.replace('-', "_"))];
-        if name == "check-arch" {
-            a = strs(&["scripts/check_arch.py"]);
-        }
-        a.extend_from_slice(args);
-        let mut c = cmd(root, "python3.14", &a);
-        c.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
-        return c;
-    }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("xtask"));
     let mut c = Command::new(exe);
     c.arg(name).args(args).current_dir(root);

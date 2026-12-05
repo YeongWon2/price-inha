@@ -76,7 +76,7 @@ fn 같은_실패가_되풀이되면_모델을_올리고_사람에게_넘긴다()
         st.out
     );
     let o = fx.pl(&["start", "R", "store"]);
-    assert!(o.err.contains("사람이 pipeline.py resume store"));
+    assert!(o.err.contains("사람이 cargo xtask pipeline resume store"));
     let o = fx.pl(&["resume", "store"]);
     assert_eq!(o.out.trim(), "store: 할 일");
     assert_eq!(fx.state()["store"]["fails"], json!(0));
@@ -434,12 +434,12 @@ fn 쓰는_법과_모르는_것() {
     assert!(
         fx.pl(&["gate-batch", "G9", "ai"])
             .err
-            .contains("쓰는 법: pipeline.py gate-batch")
+            .contains("쓰는 법: cargo xtask pipeline gate-batch")
     );
     assert!(
         fx.pl(&["cache"])
             .err
-            .contains("쓰는 법: pipeline.py cache clear")
+            .contains("쓰는 법: cargo xtask pipeline cache clear")
     );
     assert_eq!(
         fx.pl(&["cache", "clear"]).out.trim(),
@@ -463,7 +463,8 @@ fn 프롬프트는_새_명령_이름을_적는다() {
     assert_eq!(o.code, 0);
     assert!(
         o.out.contains("cargo xtask pipeline gate G1 store")
-            && !o.out.contains("scripts/pipeline.py"),
+            && !o.out.contains("scripts/")
+            && !o.out.contains("pipeline.py"),
         "{}",
         o.out
     );

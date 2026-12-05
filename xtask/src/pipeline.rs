@@ -26,21 +26,21 @@ pub use tree::tree_fp;
 /// 쓰는 법(옛 실행기의 설명 글 그대로).
 const DOC: &str = "그래프 실행기. docs/dev/graph.toml 을 읽어 순서 · 권한 · 반복 한도를 지키게 한다.
 
-    pipeline.py status                 모듈마다 지금 어느 단계인가
-    pipeline.py next                   지금 시작할 수 있는 노드 (여러 개면 병렬)
-    pipeline.py prompt <노드> <모듈>   그 노드에 줄 프롬프트 (고정 틀 + 지시서)
-    pipeline.py start <노드> <모듈> [--lock]   노드 시작 (앞 단계가 안 끝났으면 거부). N1 --lock: 동작 잠금 모드
-    pipeline.py gate <GR|G1|G2> <모듈>  기계 검사를 돌리고 결과를 기록 (같은 실패 2번이면 모델 승급, 3번이면 사람에게)
-    pipeline.py lock <모듈>            G1 통과 뒤 테스트를 커밋하고 red/<모듈> 태그로 잠근다
-    pipeline.py review <모듈> <통과|되돌림> [메모]   AI 검토 판정 기록
-    pipeline.py scope                  진행 중인 노드가 맡지 않은 곳을 고쳤는지
-    pipeline.py resume <모듈>          사람에게 넘어간 모듈을 사람이 다시 연다
-    pipeline.py reopen <모듈> [--lock] <이유>   조정자가 다시 연다. R(대조)부터 돈다. --lock: 동작 잠금 모드
-    pipeline.py amend <모듈> <이유>    뜻이 안 바뀌는 테스트 결함(이름 · 모양)을 조정자가 바로잡고 다시 잠근다
-    pipeline.py gate-batch <GR|G1|G2> <모듈…>   여러 모듈의 관문을 한 번에(빌드 · 검사는 한 번, 결과는 모듈마다)
-    pipeline.py tidy [--all] [--dry-run] [<모듈…>]   끝난 차수의 지시서 절을 한 줄로 줄이고 끝난 문서를 정리한다
-    pipeline.py flaky                  흔들린 시험(혼자 다시 돌려 통과한 것) 횟수 — 고칠 후보
-    pipeline.py cache clear            검사 캐시(.pipeline/cache)를 지운다
+    cargo xtask pipeline status                 모듈마다 지금 어느 단계인가
+    cargo xtask pipeline next                   지금 시작할 수 있는 노드 (여러 개면 병렬)
+    cargo xtask pipeline prompt <노드> <모듈>   그 노드에 줄 프롬프트 (고정 틀 + 지시서)
+    cargo xtask pipeline start <노드> <모듈> [--lock]   노드 시작 (앞 단계가 안 끝났으면 거부). N1 --lock: 동작 잠금 모드
+    cargo xtask pipeline gate <GR|G1|G2> <모듈>  기계 검사를 돌리고 결과를 기록 (같은 실패 2번이면 모델 승급, 3번이면 사람에게)
+    cargo xtask pipeline lock <모듈>            G1 통과 뒤 테스트를 커밋하고 red/<모듈> 태그로 잠근다
+    cargo xtask pipeline review <모듈> <통과|되돌림> [메모]   AI 검토 판정 기록
+    cargo xtask pipeline scope                  진행 중인 노드가 맡지 않은 곳을 고쳤는지
+    cargo xtask pipeline resume <모듈>          사람에게 넘어간 모듈을 사람이 다시 연다
+    cargo xtask pipeline reopen <모듈> [--lock] <이유>   조정자가 다시 연다. R(대조)부터 돈다. --lock: 동작 잠금 모드
+    cargo xtask pipeline amend <모듈> <이유>    뜻이 안 바뀌는 테스트 결함(이름 · 모양)을 조정자가 바로잡고 다시 잠근다
+    cargo xtask pipeline gate-batch <GR|G1|G2> <모듈…>   여러 모듈의 관문을 한 번에(빌드 · 검사는 한 번, 결과는 모듈마다)
+    cargo xtask pipeline tidy [--all] [--dry-run] [<모듈…>]   끝난 차수의 지시서 절을 한 줄로 줄이고 끝난 문서를 정리한다
+    cargo xtask pipeline flaky                  흔들린 시험(혼자 다시 돌려 통과한 것) 횟수 — 고칠 후보
+    cargo xtask pipeline cache clear            검사 캐시(.pipeline/cache)를 지운다
 
 상태는 .pipeline/state.json 에 둔다.
 ";
@@ -143,21 +143,12 @@ pub(crate) fn cmd(parts: &[&str]) -> Vec<String> {
 }
 
 /// 다른 하위 명령(red · verify)을 부르는 명령 줄. 같은 xtask 실행 파일을 하위 프로세스로 부른다.
-/// `XTASK_LEGACY_SUB=1` 이면 옛 `bash scripts/<이름>.sh` 를 부른다 — 옮기는 동안만(옛 · 새 대조용).
 pub(crate) fn sub(name: &str, args: &[String]) -> Vec<String> {
-    let mut out = if std::env::var("XTASK_LEGACY_SUB").is_ok_and(|v| v == "1") {
-        let bash = crate::release::tools::which("bash").map(|p| p.to_string_lossy().into_owned());
-        vec![
-            bash.unwrap_or_else(|| "bash".to_string()),
-            format!("scripts/{name}.sh"),
-        ]
-    } else {
-        let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned());
-        vec![
-            exe.unwrap_or_else(|_| "xtask".to_string()),
-            name.to_string(),
-        ]
-    };
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned());
+    let mut out = vec![
+        exe.unwrap_or_else(|_| "xtask".to_string()),
+        name.to_string(),
+    ];
     out.extend(args.iter().cloned());
     out
 }

@@ -330,19 +330,9 @@ pub fn tidy_backlog(root: &std::path::Path, dry: bool) -> Result<Vec<String>, St
     Ok(vec!["docs/dev/backlog.md".to_string()])
 }
 
-/// 하네스가 읽는 글(옛 scripts/ 의 파일들 + 이제 하네스인 xtask/src). 여기에 이름이 나오는 문서는 지우지 않는다.
+/// 하네스가 읽는 글(xtask/src). 여기에 이름이 나오는 문서는 지우지 않는다.
 fn harness_text(cx: &Ctx) -> String {
     let mut parts = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(cx.root.join("scripts")) {
-        for e in rd
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-        {
-            parts
-                .push(String::from_utf8_lossy(&std::fs::read(&e).unwrap_or_default()).into_owned());
-        }
-    }
     for f in walk_files(&cx.root.join("xtask/src")) {
         parts.push(String::from_utf8_lossy(&std::fs::read(&f).unwrap_or_default()).into_owned());
     }
@@ -397,7 +387,7 @@ pub(crate) fn cmd_tidy(cx: &mut Ctx, a: &[String]) -> Res {
         mods = cx.g.names();
     }
     if mods.is_empty() {
-        return stop("쓰는 법: pipeline.py tidy [--all] [--dry-run] [<모듈…>]");
+        return stop("쓰는 법: cargo xtask pipeline tidy [--all] [--dry-run] [<모듈…>]");
     }
     let mut changed = tidy_briefs(cx, &mods, dry, false)?;
     if all {
@@ -416,7 +406,7 @@ pub(crate) fn cmd_tidy(cx: &mut Ctx, a: &[String]) -> Res {
     add.extend(changed.iter().cloned());
     cx.run(&add, &[]);
     let msg = format!(
-        "docs: 문서 정리 (pipeline.py tidy)\n\n끝난 차수 절을 한 줄로 줄이고 끝난 기록을 지웠다(전문은 git 기록).{COAUTHOR}"
+        "docs: 문서 정리 (cargo xtask pipeline tidy)\n\n끝난 차수 절을 한 줄로 줄이고 끝난 기록을 지웠다(전문은 git 기록).{COAUTHOR}"
     );
     let mut c = cmd(&["git", "commit", "-q", "-m", &msg, "--"]);
     c.extend(changed);

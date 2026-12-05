@@ -2,7 +2,7 @@
 
 use super::T;
 use crate::common::say;
-use crate::release::tools::{has_cmd, which};
+use crate::release::tools::has_cmd;
 use regex::RegexBuilder;
 use sha2::{Digest, Sha256};
 use std::process::{Command, Stdio};
@@ -124,24 +124,10 @@ pub(crate) fn pwsh_cases(x: &mut T) {
 
 /// 같은 실행 파일의 하위 명령을 돌려 (끝 코드, 표준 출력 + 오류).
 fn xtask(x: &T, args: &[&str]) -> (i32, String) {
-    let (prog, mut full): (String, Vec<String>) = if crate::release::tools::legacy() {
-        let bash = which("bash")
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "bash".to_string());
-        (
-            bash,
-            vec![format!(
-                "scripts/{}.sh",
-                args.first().copied().unwrap_or("")
-            )],
-        )
-    } else {
-        let exe = std::env::current_exe()
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        (exe, vec![args.first().copied().unwrap_or("").to_string()])
-    };
-    full.extend(args.iter().skip(1).map(|s| s.to_string()));
+    let prog = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let full: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     match Command::new(prog)
         .args(&full)
         .current_dir(&x.root)
@@ -249,21 +235,13 @@ pub(crate) fn release_cases(x: &mut T) {
     );
 }
 
-/// shellcheck (있을 때만). install.sh 와, 아직 남아 있으면 옛 셸 스크립트.
+/// shellcheck (있을 때만). install.sh.
 pub(crate) fn shellcheck(x: &mut T) {
     if !has_cmd("shellcheck") {
         say("- 참고: shellcheck 가 없어 건너뛴다");
         return;
     }
-    let mut runs: Vec<Vec<String>> = vec![vec!["-s".into(), "sh".into(), "install.sh".into()]];
-    let old: Vec<String> = ["scripts/release.sh", "scripts/test-install.sh"]
-        .iter()
-        .filter(|p| x.root.join(p).is_file())
-        .map(|p| p.to_string())
-        .collect();
-    if !old.is_empty() {
-        runs.push(old);
-    }
+    let runs: Vec<Vec<String>> = vec![vec!["-s".into(), "sh".into(), "install.sh".into()]];
     let mut text = String::new();
     let mut ok = true;
     for args in runs {

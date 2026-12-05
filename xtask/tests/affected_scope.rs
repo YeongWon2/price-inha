@@ -25,13 +25,7 @@ impl Repo {
             "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\n\n[workspace.package]\nedition = \"2024\"\nversion = \"0.0.0\"\n",
         );
         r.write(".gitignore", "/target\n");
-        r.write(
-            "scripts/lib.sh",
-            &format!(
-                "#!/usr/bin/env bash\nALL_MODULES=\"{} template\"\n",
-                MODS.join(" ")
-            ),
-        );
+        r.write("xtask/src/lib.rs", "//! 하네스\n");
         r.write("docs/dev/decisions.md", "# 결정\n");
         for m in MODS {
             let name = if m == "server" {
@@ -142,16 +136,16 @@ fn one_crate_and_its_users() {
 }
 
 #[test]
-fn scripts_change_means_all() {
+fn harness_change_means_all() {
     let r = Repo::new();
-    r.append("scripts/lib.sh", "# 고침");
+    r.append("xtask/src/lib.rs", "// 고침");
     assert_eq!(r.run(&["--base", "HEAD"]).out, "ALL\n");
     let plan = r.plan();
     has_all(
         &plan,
         &[
             "MODE=full",
-            "범위: 전체 — 그래프가 못 따라가는 파일이 바뀜: scripts/lib.sh",
+            "범위: 전체 — 그래프가 못 따라가는 파일이 바뀜: xtask/src/lib.rs",
         ],
     );
 }
@@ -386,7 +380,7 @@ fn cache_is_invalid_when_rules_or_files_change() {
         &r.run(&["--plan", "--full", "--base", "HEAD"]).out,
         "FP_store",
     );
-    r.append("scripts/lib.sh", "# 고침");
+    r.append("xtask/src/lib.rs", "// 고침");
     let after = r.val(
         &r.run(&["--plan", "--full", "--base", "HEAD"]).out,
         "FP_store",

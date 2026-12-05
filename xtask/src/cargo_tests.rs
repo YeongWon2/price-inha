@@ -237,7 +237,9 @@ pub fn run_with(root: &Path, args: &[String], emit: &mut dyn FnMut(&str)) -> i32
     }
     let mods = parse_mods(args);
     if mods.is_empty() {
-        crate::common::say_err("쓰는 법: cargo_tests.py [--out <파일>] <모듈>[:<대상>,…] …");
+        crate::common::say_err(
+            "쓰는 법: cargo xtask cargo-tests [--out <파일>] <모듈>[:<대상>,…] …",
+        );
         return 2;
     }
     let mut build: Vec<String> = vec!["test".into(), "--no-run".into()];

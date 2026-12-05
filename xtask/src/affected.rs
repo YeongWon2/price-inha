@@ -47,10 +47,9 @@ pub const MODULE_ORDER: [&str; 20] = [
     "channel",
 ];
 /// 바뀌면 전체를 도는 곳(앞부분이 같으면).
-pub const ALL_PREFIXES: [&str; 10] = [
+pub const ALL_PREFIXES: [&str; 9] = [
     "Cargo.toml",
     "clippy.toml",
-    "scripts/",
     "xtask/",
     ".github/",
     ".cargo/",
@@ -77,8 +76,7 @@ pub const ROOT_INPUTS: [&str; 6] = [
     ".cargo",
 ];
 /// 모든 지문에 넣는 규칙 · 검사 파일.
-pub const RULE_INPUTS: [&str; 5] = [
-    "scripts",
+pub const RULE_INPUTS: [&str; 4] = [
     "xtask",
     "docs/dev/architecture.toml",
     "docs/dev/graph.toml",
@@ -107,8 +105,7 @@ impl Report {
     }
 }
 
-const USAGE: &str =
-    "쓰는 법: affected.py [--plan] [--full] [--no-cache] [--base <ref>] [--focus a,b] [--wip c,d]";
+const USAGE: &str = "쓰는 법: cargo xtask affected [--plan] [--full] [--no-cache] [--base <ref>] [--focus a,b] [--wip c,d]";
 
 /// 명령 입구. 종료 코드를 돌려준다.
 pub fn main(args: &[String]) -> i32 {

@@ -106,8 +106,7 @@ impl Fx {
         let mut c = Command::new(env!("CARGO_BIN_EXE_xtask"));
         c.args(args)
             .current_dir(self.dir.path())
-            .env("XTASK_ROOT", self.dir.path())
-            .env_remove("XTASK_LEGACY_SUB");
+            .env("XTASK_ROOT", self.dir.path());
         git_env(&mut c);
         let o = c.output().unwrap();
         Out {

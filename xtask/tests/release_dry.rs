@@ -51,7 +51,6 @@ impl Fx {
             .args(args)
             .current_dir(self.dir.path())
             .env("XTASK_ROOT", self.dir.path())
-            .env_remove("XTASK_LEGACY_SUB")
             .output()
             .unwrap();
         Out {

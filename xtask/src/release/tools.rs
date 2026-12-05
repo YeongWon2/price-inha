@@ -30,15 +30,8 @@ impl Runner {
     }
 
     /// 다른 xtask 하위 명령(verify · release)을 같은 실행 파일로 부른다. 보이는 이름은 `cargo xtask <이름>`.
-    /// `XTASK_LEGACY_SUB=1` 이면 옛 `bash scripts/<이름>.sh` 를 부른다 — 옮기는 동안만(옛 · 새 대조용).
     pub fn sub(&self, name: &str, args: &[&str], env: &[(&str, &str)]) -> i32 {
-        let legacy = legacy();
-        let script = format!("scripts/{name}.sh");
-        let shown: Vec<&str> = if legacy {
-            vec!["bash", &script]
-        } else {
-            vec!["cargo", "xtask", name]
-        };
+        let shown: Vec<&str> = vec!["cargo", "xtask", name];
         let mut display: Vec<String> = Vec::new();
         if !env.is_empty() {
             display.push("env".to_string());
@@ -53,14 +46,7 @@ impl Runner {
         let exe = std::env::current_exe()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let bash = which("bash")
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "bash".to_string());
-        let mut real: Vec<&str> = if legacy {
-            vec![&bash, &script]
-        } else {
-            vec![&exe, name]
-        };
+        let mut real: Vec<&str> = vec![&exe, name];
         real.extend(args);
         status_in(&self.root, &real, env)
     }
@@ -85,11 +71,6 @@ impl Runner {
     pub fn check(&self, code: i32) -> Result<(), i32> {
         if code == 0 { Ok(()) } else { Err(code) }
     }
-}
-
-/// 옛 스크립트를 부르는가(옮기는 동안만).
-pub(crate) fn legacy() -> bool {
-    std::env::var("XTASK_LEGACY_SUB").is_ok_and(|v| v == "1")
 }
 
 /// 폴더에서 명령을 돌린다(출력은 그대로). 띄우지 못하면 127.

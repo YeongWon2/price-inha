@@ -194,7 +194,7 @@ pub(crate) fn prev_tag(merged: bool, except: &str) -> String {
 fn pre_check(r: &Runner, verified: bool, tag: &str) -> i32 {
     let prev = prev_tag(true, tag);
     if verified {
-        say("- 릴리스 앞 검사: 이미 돌림(--verified — release-all.sh 가 한 번 돌렸다)");
+        say("- 릴리스 앞 검사: 이미 돌림(--verified — release-all 이 한 번 돌렸다)");
         return 0;
     }
     let head = out_of(&["git", "rev-parse", "HEAD"]).1;

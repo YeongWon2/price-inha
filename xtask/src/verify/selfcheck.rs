@@ -1,5 +1,6 @@
 //! 0 검사기 자체 시험: `cargo test -p xtask`를 입력 지문(하네스 코드 · 규칙 파일)으로 캐시한다.
-//! 지문이 `.pipeline/selftest.ok`와 같으면 다시 돌리지 않는다. 시험이 검사기를 부를 때는 `PI_SELFTEST=1`로 건너뛴다.
+//! `.pipeline/selftest.ok`는 `cargo test -p xtask`가 통과한 때의 지문 하나다(verify 0번 · release-all 이 같이 쓴다).
+//! 지문이 그 파일과 같으면 다시 돌리지 않는다. 시험이 검사기를 부를 때는 `PI_SELFTEST=1`로 건너뛴다.
 
 use std::path::Path;
 
@@ -32,6 +33,13 @@ pub fn rules_hash(root: &Path) -> String {
     sha256_hex(acc.as_bytes())
 }
 
+/// `cargo test -p xtask`가 지금 규칙으로 통과했다고 `.pipeline/selftest.ok`에 적는다.
+pub fn record_pass(root: &Path) {
+    let _ = std::fs::create_dir_all(root.join(".pipeline"));
+    let line = format!("{}\n", rules_hash(root));
+    let _ = std::fs::write(root.join(".pipeline/selftest.ok"), line);
+}
+
 /// 0 검사기 자체 시험 (+ pre-push 관문이 켜져 있는지 참고).
 pub fn selftest(r: &mut Report, root: &Path) {
     if std::env::var("PI_SELFTEST").as_deref() == Ok("1") {
@@ -45,8 +53,7 @@ pub fn selftest(r: &mut Report, root: &Path) {
     } else {
         let c = cmd(root, "cargo", &strs(&["test", "-p", "xtask"]));
         if r.run("0 검사기 자체 시험 (cargo test -p xtask)", c) {
-            let _ = std::fs::create_dir_all(root.join(".pipeline"));
-            let _ = std::fs::write(&ok_file, format!("{now}\n"));
+            record_pass(root);
         }
     }
     let ci = std::env::var("CI").unwrap_or_default();

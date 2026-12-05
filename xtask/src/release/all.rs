@@ -223,7 +223,7 @@ fn bump(r: &Runner, ver: &str, tag: &str) -> Result<(), i32> {
         &["git", "commit", "-q", "-m", &format!("chore: 판 {ver}")],
         &[],
     ))?;
-    // 루트 Cargo.toml 이 바뀌면 검사 규칙 지문이 바뀌어 하네스 자체 시험을 다시 돌려야 push 전 검사가 통과한다(pipeline.md 9장).
+    // 루트 Cargo.toml 이 바뀌면 검사 규칙 지문이 바뀐다 — 자체 시험을 다시 돌려 .pipeline/selftest.ok 를 새로 적는다(pipeline.md 9장).
     let selftest: Vec<&str> = if has_cmd("nice") {
         vec!["nice", "-n", "10", "cargo", "test", "-q", "-p", "xtask"]
     } else {
@@ -232,6 +232,7 @@ fn bump(r: &Runner, ver: &str, tag: &str) -> Result<(), i32> {
     if out_of(&selftest).0 != 0 {
         return Err(die("검사기 자체 시험이 통과하지 않는다"));
     }
+    crate::verify::selfcheck::record_pass(&r.root);
     r.check(r.run(&["git", "push", "-q", "origin", "main"], &[]))
 }
 

@@ -74,7 +74,7 @@ fn attribute(o: &str, mods: &[String]) -> Vec<(String, Vec<String>)> {
 /// G2 는 verify 를 한 번(묶음의 영향 범위) 돌리고 결과를 모듈마다 나눠 기록 · 커밋한다.
 pub(crate) fn gate_batch(cx: &mut Ctx, a: &[String]) -> Res {
     if a.len() < 2 || need(&a[0]).is_none() {
-        return stop("쓰는 법: pipeline.py gate-batch <GR|G1|G2> <모듈…>");
+        return stop("쓰는 법: cargo xtask pipeline gate-batch <GR|G1|G2> <모듈…>");
     }
     let g = a[0].clone();
     let mods: Vec<String> = a[1..].to_vec();
