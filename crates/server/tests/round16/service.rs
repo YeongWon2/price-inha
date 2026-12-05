@@ -121,11 +121,14 @@ fn linux_정의의_칸과_dry_run의_명령_순서() {
     assert_eq!(definition.path, defs.path().join(SYSTEMD_UNIT));
     let lines = unit_lines(&definition.contents);
     let h = s(home.path());
+    // `ExecStart=` 인자는 systemd 인용 규칙대로 `\`를 겹쳐 적는다(윈도의 임시 경로에만 있다 — 맥 · 리눅스
+    // 경로에는 `\`가 없어 그대로다). 따옴표는 `unit_lines`가 뗀다.
+    let h_exec = h.replace('\\', r"\\");
     for wanted in [
         "[Unit]".to_string(),
         "[Service]".to_string(),
         "[Install]".to_string(),
-        format!("ExecStart={EXE} run --home {h} --port 8123"),
+        format!("ExecStart={EXE} run --home {h_exec} --port 8123"),
         format!("WorkingDirectory={h}"),
         format!("Environment=PATH={PATH_ENV}"),
         "Restart=on-failure".to_string(),

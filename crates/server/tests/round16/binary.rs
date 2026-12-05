@@ -10,6 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use crate::common::files_under;
 
 /// 띄우기 · 끄기를 기다리는 상한.
@@ -170,13 +171,22 @@ impl Running {
 fn log_file을_주면_기록이_그_파일에_생긴다() {
     let root = tempfile::tempdir().unwrap();
     let log = root.path().join("not-yet").join("logs").join("server.log");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_price-inha"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_price-inha"));
+    command
         .args(["run", "--demo", "--port", "0", "--log-file"])
         .arg(&log)
         .env_clear()
         .env(price_inha::ENV_HOME, root.path().join("pi-home"))
         .env("HOME", root.path().join("user"))
-        .env("USERPROFILE", root.path().join("user"))
+        .env("USERPROFILE", root.path().join("user"));
+    // 윈도: 소켓을 여는 데 쓰는 운영체제 환경(비밀이 아니다)은 넘긴다 — `SystemRoot`가 없으면 주소를 열지 못한다.
+    #[cfg(not(unix))]
+    for name in ["SystemRoot", "SystemDrive", "windir", "TEMP", "TMP"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

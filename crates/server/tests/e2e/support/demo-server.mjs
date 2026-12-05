@@ -20,7 +20,9 @@ const SECRET_ENV = /(API_KEY|TOKEN|SECRET|PASSWORD|CLIENT_ID)/i;
 function binary() {
   if (process.env.PI_E2E_BIN) return process.env.PI_E2E_BIN;
   const target = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, "target");
-  return path.join(target, "debug", "price-inha");
+  // 윈도의 실행 파일은 `.exe`가 붙는다(맥 · 리눅스는 그대로).
+  const name = process.platform === "win32" ? "price-inha.exe" : "price-inha";
+  return path.join(target, "debug", name);
 }
 
 /** 127.0.0.1 의 빈 포트(7899 는 다른 용도라 피한다). */

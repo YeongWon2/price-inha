@@ -111,12 +111,19 @@ fn current_uid(home: &Path) -> Option<u32> {
 mod tests {
     use super::*;
 
+    /// 증표 파일을 둔 보관 폴더. 권한 비트(`mode`)는 Unix에서만 건다 — 윈도는 그 비트가 없고 구현도
+    /// 권한을 보지 않는다(58차 `private_to_me`).
     fn home_with(text: &str, mode: u32) -> tempfile::TempDir {
-        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap_or_else(|_| unreachable!());
         let file = dir.path().join(RUN_PROOF_FILE);
         let _ = std::fs::write(&file, text);
-        let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode));
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
         dir
     }
 
@@ -125,8 +132,12 @@ mod tests {
         let token = "0123456789abcdef".repeat(4);
         assert!(read_token(home_with(&token, 0o600).path()).is_some());
         assert!(read_token(home_with(&token, 0o400).path()).is_some());
-        assert!(read_token(home_with(&token, 0o644).path()).is_none());
-        assert!(read_token(home_with(&token, 0o700).path()).is_none());
+        // 권한 비트 기대는 Unix에서만 본다(윈도는 권한을 보지 않는다 — 58차).
+        #[cfg(unix)]
+        {
+            assert!(read_token(home_with(&token, 0o644).path()).is_none());
+            assert!(read_token(home_with(&token, 0o700).path()).is_none());
+        }
         assert!(read_token(home_with(&format!("{token}\n"), 0o600).path()).is_none());
         assert!(read_token(home_with(&token.to_uppercase(), 0o600).path()).is_none());
         let empty = tempfile::tempdir().unwrap_or_else(|_| unreachable!());

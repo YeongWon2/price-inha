@@ -509,6 +509,9 @@ mod tests {
         None
     }
 
+    /// 시험이 주는 보관 폴더(만들지 않는다). 절대 경로여야 한다 — 윈도는 드라이브가 있어야 절대 경로다.
+    const H: &str = if cfg!(unix) { "/h" } else { "C:/h" };
+
     #[test]
     fn log_file은_빈_값을_받지_않는다() {
         assert_eq!(log_file(None), Ok(None));
@@ -542,7 +545,7 @@ mod tests {
     #[test]
     fn 값_자리에_다른_인자가_오면_값이_빠진_것이다() {
         assert_eq!(
-            Settings::parse(&args(&["--home", "/h", "--port", "--demo"]), &none, None),
+            Settings::parse(&args(&["--home", H, "--port", "--demo"]), &none, None),
             Err(SettingsError::MissingValue { name: "--port" })
         );
     }
@@ -550,7 +553,7 @@ mod tests {
     #[test]
     fn 같은_인자를_두_번_주면_뒤의_것을_쓴다() {
         let got = Settings::parse(
-            &args(&["--home", "/h", "--port", "1", "--port", "2"]),
+            &args(&["--home", H, "--port", "1", "--port", "2"]),
             &none,
             None,
         );
@@ -561,13 +564,13 @@ mod tests {
     fn 종목_코드로_볼_수_없는_글자는_거부한다() {
         for bad in ["005930&x=1", "AAPL MSFT", "삼성전자", "a/b"] {
             assert_eq!(
-                Settings::parse(&args(&["--home", "/h", "--symbols", bad]), &none, None),
+                Settings::parse(&args(&["--home", H, "--symbols", bad]), &none, None),
                 Err(SettingsError::InvalidValue { name: "--symbols" }),
                 "{bad}"
             );
         }
         let got = Settings::parse(
-            &args(&["--home", "/h", "--symbols", "BRK.B, 005930"]),
+            &args(&["--home", H, "--symbols", "BRK.B, 005930"]),
             &none,
             None,
         );
@@ -580,7 +583,7 @@ mod tests {
     #[test]
     fn 간격과_시장은_앞뒤_공백과_대소문자를_봐준다() {
         let got = Settings::parse(
-            &args(&["--home", "/h", "--market", "US", "--interval-ms", " 250 "]),
+            &args(&["--home", H, "--market", "US", "--interval-ms", " 250 "]),
             &none,
             None,
         );

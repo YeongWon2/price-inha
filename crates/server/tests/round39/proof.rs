@@ -2,6 +2,7 @@
 //! 세션에만 증표와 nonce로 만든 요약값을 준다 · nonce가 틀리면 400 · 증표 글자는 응답 · 기록 · 다른 파일
 //! 어디에도 없다(38차 1 · 2번).
 
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use price_inha::{
@@ -10,10 +11,12 @@ use price_inha::{
 };
 
 use crate::common::{
-    Root, STEP, TOKEN_HOME, TOKEN_OTHER, close, enter, expected_proof, free_port, is_token,
-    issue_on_screen, launch, local_session, nonce_body, other_files_with, proof_path, read_proof,
-    whoami, write_proof,
+    Root, TOKEN_HOME, TOKEN_OTHER, close, enter, expected_proof, is_token, issue_on_screen, launch,
+    local_session, nonce_body, proof_path, read_proof, whoami, write_proof,
 };
+#[cfg(unix)]
+use crate::common::{STEP, free_port, other_files_with};
+#[cfg(unix)]
 use crate::run::{Env, Wizard};
 
 /// 식 시험에 쓰는 포트(시험이 정한 값).
@@ -30,7 +33,7 @@ async fn 서버를_켜면_증표_파일이_0600으로_생기고_끄면_없어진
     let root = Root::new();
     let app = launch(&root.home).await;
     let (token, mode) = read_proof(&root.home).expect("켜면 보관 폴더에 증표 파일이 있다");
-    assert_eq!(mode, 0o600, "증표 파일은 0600이다");
+    mode.assert_private("증표 파일은 0600이다");
     assert!(
         is_token(&token),
         "증표는 소문자 16진수 64글자뿐이다(32바이트): {} 글자",
@@ -51,7 +54,7 @@ async fn 켤_때마다_증표가_다르고_남은_파일은_새_증표_0600으�
     write_proof(&root, TOKEN_OTHER, 0o644);
     let app = launch(&root.home).await;
     let (first, mode) = read_proof(&root.home).expect("증표 파일");
-    assert_eq!(mode, 0o600, "남은 파일도 0600으로 바꿔 쓴다");
+    mode.assert_private("남은 파일도 0600으로 바꿔 쓴다");
     assert_ne!(first, TOKEN_OTHER, "남은 증표를 그대로 쓰지 않는다");
     assert!(is_token(&first));
     close(app).await;
@@ -217,6 +220,7 @@ fn 요약값은_계약의_식이고_증표를_담지_않는다() {
 }
 
 // 검증: N8 E38 D2
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn 실행_파일로_띄운_서버는_기록과_보관_폴더에_증표를_남기지_않고_끄기_신호에_파일을_지운다() {
     let root = Root::new();
@@ -260,7 +264,7 @@ async fn 실행_파일로_띄운_서버는_기록과_보관_폴더에_증표를_
     let deadline = Instant::now() + Duration::from_secs(10);
     let token = loop {
         if let Some((token, mode)) = read_proof(&root.home) {
-            assert_eq!(mode, 0o600);
+            mode.assert_private("증표 파일은 0600이다");
             break token;
         }
         assert!(

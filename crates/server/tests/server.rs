@@ -66,6 +66,18 @@ const PRICES_PATH: &str = "/api/v1/prices";
 const CALENDAR_KR_PATH: &str = "/api/v1/market-calendar/KR";
 /// Anthropic 경로.
 const MODELS_PATH: &str = "/v1/models";
+/// 설정 읽기 시험이 주는 절대 경로들(만들지 않는다). 윈도는 드라이브가 있어야 절대 경로다.
+const TMP_HOME: &str = if cfg!(unix) {
+    "/tmp/pi-home"
+} else {
+    r"C:\tmp\pi-home"
+};
+const SRV_HOME: &str = if cfg!(unix) { "/srv/pi" } else { r"C:\srv\pi" };
+const TESTER_HOME: &str = if cfg!(unix) {
+    "/home/tester"
+} else {
+    r"C:\Users\tester"
+};
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -606,7 +618,7 @@ async fn stop(app: App) {
 // 검증: D2
 #[test]
 fn 아무것도_주지_않으면_그_컴퓨터_주소로_연다() {
-    let user_home = Path::new("/home/tester");
+    let user_home = Path::new(TESTER_HOME);
     let got = Settings::parse(&[], &no_env, Some(user_home)).unwrap();
     assert_eq!(
         got.bind,
@@ -631,7 +643,7 @@ fn 인자로_설정을_준다() {
     let got = Settings::parse(
         &args(&[
             "--home",
-            "/tmp/pi-home",
+            TMP_HOME,
             "--bind",
             "192.168.0.10",
             "--port",
@@ -648,7 +660,7 @@ fn 인자로_설정을_준다() {
         None,
     )
     .unwrap();
-    assert_eq!(got.home, Path::new("/tmp/pi-home"));
+    assert_eq!(got.home, Path::new(TMP_HOME));
     assert_eq!(
         got.bind,
         "192.168.0.10".parse::<IpAddr>().unwrap(),
@@ -673,7 +685,7 @@ fn 인자로_설정을_준다() {
 fn 환경_변수로_설정을_주고_인자가_이긴다() {
     let env = |name: &str| -> Option<String> {
         let value = match name {
-            n if n == ENV_HOME => "/srv/pi",
+            n if n == ENV_HOME => SRV_HOME,
             n if n == ENV_BIND => "10.0.0.5",
             n if n == ENV_PORT => "9200",
             n if n == ENV_SYMBOLS => "005930,035720",
@@ -684,7 +696,7 @@ fn 환경_변수로_설정을_주고_인자가_이긴다() {
         Some(value.to_string())
     };
     let from_env = Settings::parse(&[], &env, None).unwrap();
-    assert_eq!(from_env.home, Path::new("/srv/pi"));
+    assert_eq!(from_env.home, Path::new(SRV_HOME));
     assert_eq!(from_env.bind, "10.0.0.5".parse::<IpAddr>().unwrap());
     assert_eq!(from_env.port, 9200);
     assert_eq!(
@@ -703,13 +715,13 @@ fn 환경_변수로_설정을_주고_인자가_이긴다() {
     .unwrap();
     assert_eq!(mixed.port, 9300, "인자가 환경 변수를 이긴다");
     assert_eq!(mixed.bind, IpAddr::V4(Ipv4Addr::LOCALHOST));
-    assert_eq!(mixed.home, Path::new("/srv/pi"), "주지 않은 것은 환경 변수");
+    assert_eq!(mixed.home, Path::new(SRV_HOME), "주지 않은 것은 환경 변수");
 }
 
 // 검증: D2
 #[test]
 fn 읽을_수_없는_설정은_오류다() {
-    let home = ["--home", "/tmp/pi-home"];
+    let home = ["--home", TMP_HOME];
     let parse = |extra: &[&str]| {
         let mut list = home.to_vec();
         list.extend_from_slice(extra);
@@ -770,8 +782,8 @@ fn 비밀_값은_인자로_받지_않는다() {
         "--ai-api-key",
     ] {
         for list in [
-            vec!["--home", "/tmp/pi-home", name, CLIENT_SECRET],
-            vec!["--home", "/tmp/pi-home", name],
+            vec!["--home", TMP_HOME, name, CLIENT_SECRET],
+            vec!["--home", TMP_HOME, name],
         ] {
             let error = Settings::parse(&args(&list), &no_env, None)
                 .expect_err("비밀 값을 받는 인자는 없다");
@@ -781,7 +793,7 @@ fn 비밀_값은_인자로_받지_않는다() {
         }
     }
     let joined = format!("--client-secret={CLIENT_SECRET}");
-    let error = Settings::parse(&args(&["--home", "/tmp/pi-home", &joined]), &no_env, None)
+    let error = Settings::parse(&args(&["--home", TMP_HOME, &joined]), &no_env, None)
         .expect_err("비밀 값을 받는 인자는 없다");
     assert!(!format!("{error} {error:?}").contains(CLIENT_SECRET));
 }
@@ -1341,6 +1353,13 @@ const RETRY_MAX: Duration = Duration::from_millis(400);
 /// 물러서기를 지켜보는 시간(앞 구간 · 뒤 구간).
 const RETRY_WATCH_FIRST: Duration = Duration::from_millis(1000);
 const RETRY_WATCH_LATER: Duration = Duration::from_millis(1200);
+/// 닿지 않는 증권사를 지켜보는 시간. 윈도는 닫힌 루프백 포트의 연결 거절이 약 2초 걸려(운영체제가 다시
+/// 두드린다) 첫 거절이 오기 전에 1초가 끝난다 — 윈도에서만 첫 거절이 올 만큼 넉넉히 본다(기대는 같다).
+const UNREACHABLE_WATCH: Duration = if cfg!(unix) {
+    RETRY_WATCH_FIRST
+} else {
+    Duration::from_millis(6000)
+};
 
 /// 짧은 물러서기 설정을 끼운다.
 fn fast_retry(mut settings: Settings) -> Settings {
@@ -1460,7 +1479,7 @@ async fn 증권사에_연결되지_않으면_닿지_않는다고_알린다() {
     .await;
     let mut ws = connect(app.local_addr(), 0).await;
 
-    let states = feed_states_for(&mut ws, RETRY_WATCH_FIRST).await;
+    let states = feed_states_for(&mut ws, UNREACHABLE_WATCH).await;
     assert!(
         !states.iter().any(|state| state == FEED_LIVE),
         "닿지 않는데 증권사 시세라고 알렸다: {states:?}"
@@ -1667,7 +1686,7 @@ fn 모든_주소로_열면_안내하는_주소는_루프백이다() {
 // 검증: V31
 #[test]
 fn 다시_시도하는_간격은_설정으로_준다() {
-    let home = ["--home", "/tmp/pi-home"];
+    let home = ["--home", TMP_HOME];
     let parse = |extra: &[&str]| {
         let mut list = home.to_vec();
         list.extend_from_slice(extra);
@@ -1688,7 +1707,7 @@ fn 다시_시도하는_간격은_설정으로_준다() {
 
     let env = |name: &str| -> Option<String> {
         let value = match name {
-            n if n == ENV_HOME => "/srv/pi",
+            n if n == ENV_HOME => SRV_HOME,
             n if n == ENV_RETRY_INITIAL_MS => "300",
             n if n == ENV_RETRY_MAX_MS => "9000",
             _ => return None,

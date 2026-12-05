@@ -522,7 +522,7 @@ async fn 종목_등록_제한은_정한_시간이_지나면_풀린다() {
 // 검증: C3
 #[test]
 fn 종목_등록_시도_제한은_설정으로_준다() {
-    let home = ["--home", "/tmp/pi-home"];
+    let home = ["--home", TMP_HOME];
     let parse = |extra: &[&str]| {
         let mut list = home.to_vec();
         list.extend_from_slice(extra);
@@ -539,7 +539,7 @@ fn 종목_등록_시도_제한은_설정으로_준다() {
 
     let env = |name: &str| -> Option<String> {
         let value = match name {
-            n if n == ENV_HOME => "/srv/pi",
+            n if n == ENV_HOME => SRV_HOME,
             n if n == ENV_SYMBOLS_ATTEMPTS => "9",
             n if n == ENV_SYMBOLS_WINDOW_MS => "45000",
             _ => return None,
@@ -737,7 +737,7 @@ async fn 종목_글자에_점_두_개를_받지_않는다() {
     );
 
     let parsed = Settings::parse(
-        &args(&["--home", "/tmp/pi-home", "--symbols", "005930,A..B"]),
+        &args(&["--home", TMP_HOME, "--symbols", "005930,A..B"]),
         &no_env,
         None,
     );
@@ -746,7 +746,7 @@ async fn 종목_글자에_점_두_개를_받지_않는다() {
         Err(SettingsError::InvalidValue { name: "--symbols" })
     );
     let env = |name: &str| (name == ENV_SYMBOLS).then(|| "x..y".to_string());
-    let parsed = Settings::parse(&args(&["--home", "/tmp/pi-home"]), &env, None);
+    let parsed = Settings::parse(&args(&["--home", TMP_HOME]), &env, None);
     assert_eq!(
         parsed,
         Err(SettingsError::InvalidValue { name: ENV_SYMBOLS })

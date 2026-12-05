@@ -78,7 +78,8 @@ impl Wizard {
     /// `setup messenger --stdin-answers --home <홈> --port <포트>`를 띄운다.
     fn spawn(user: &Path, home: &Path, port: u16) -> Wizard {
         let port = port.to_string();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_price-inha"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_price-inha"));
+        command
             .args([
                 "setup",
                 "messenger",
@@ -90,8 +91,22 @@ impl Wizard {
             ])
             .env_clear()
             .env("HOME", user)
-            .env("USERPROFILE", user)
-            .env("PATH", "/usr/bin:/bin")
+            .env("USERPROFILE", user);
+        #[cfg(unix)]
+        command.env("PATH", "/usr/bin:/bin");
+        // 윈도: 시스템 폴더를 `PATH`로, 소켓 · 임시 폴더에 쓰는 운영체제 환경(비밀이 아니다)은 넘긴다 —
+        // `SystemRoot`가 없으면 자식이 도는 서버에 닿지 못한다.
+        #[cfg(not(unix))]
+        {
+            let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+            command.env("PATH", Path::new(&system).join("System32"));
+            for name in ["SystemRoot", "SystemDrive", "windir", "TEMP", "TMP"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

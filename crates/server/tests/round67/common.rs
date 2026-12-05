@@ -16,6 +16,16 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 /// 한 걸음을 기다리는 가장 긴 시간.
 pub const STEP: Duration = Duration::from_secs(15);
+/// 시험이 사용자 홈으로 주는 절대 경로(만들지 않는다). 윈도는 드라이브가 있어야 절대 경로다.
+pub const USER_HOME: &str = if cfg!(unix) { "/u" } else { r"C:\u" };
+/// 시험이 환경 변수(`PRICE_INHA_HOME`)로 주는 보관 폴더(만들지 않는다).
+pub const ENV_HOME: &str = if cfg!(unix) { "/srv/pi" } else { r"C:\srv\pi" };
+/// 시험이 `--home`으로 주는 보관 폴더(만들지 않는다).
+pub const GIVEN_HOME: &str = if cfg!(unix) {
+    "/tmp/pi-demo-x"
+} else {
+    r"C:\tmp\pi-demo-x"
+};
 /// 바깥 요청이 없는지 지켜보는 시간.
 pub const QUIET: Duration = Duration::from_millis(1_500);
 

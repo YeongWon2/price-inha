@@ -1002,7 +1002,7 @@ async fn 정한_시간이_지나면_다시_시도할_수_있다() {
 // 검증: C3
 #[test]
 fn 달력_간격과_키_등록_시도_제한은_설정으로_준다() {
-    let home = ["--home", "/tmp/pi-home"];
+    let home = ["--home", TMP_HOME];
     let parse = |extra: &[&str]| {
         let mut list = home.to_vec();
         list.extend_from_slice(extra);
@@ -1028,7 +1028,7 @@ fn 달력_간격과_키_등록_시도_제한은_설정으로_준다() {
 
     let env = |name: &str| -> Option<String> {
         let value = match name {
-            n if n == ENV_HOME => "/srv/pi",
+            n if n == ENV_HOME => SRV_HOME,
             n if n == ENV_CALENDAR_RETRY_MS => "700",
             n if n == ENV_REGISTER_ATTEMPTS => "9",
             n if n == ENV_REGISTER_WINDOW_MS => "45000",

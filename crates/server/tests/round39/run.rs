@@ -34,7 +34,14 @@ impl Env {
     pub fn new(root: &Root) -> Self {
         Self {
             user: root.user.clone(),
-            path: format!("{}:/usr/bin:/bin", root.bin.display()),
+            path: if cfg!(unix) {
+                format!("{}:/usr/bin:/bin", root.bin.display())
+            } else {
+                // 윈도: 빈 폴더 + 시스템 폴더.
+                let system =
+                    std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+                format!(r"{};{system}\System32", root.bin.display())
+            },
         }
     }
 
@@ -46,6 +53,22 @@ impl Env {
             .env("HOME", &self.user)
             .env("USERPROFILE", &self.user)
             .env("PATH", &self.path);
+        // 윈도: 소켓 · 임시 폴더에 쓰는 운영체제 환경(비밀이 아니다)은 넘긴다 — `SystemRoot`가 없으면 자식이
+        // 루프백 연결도 열지 못한다.
+        #[cfg(not(unix))]
+        for name in [
+            "SystemRoot",
+            "SystemDrive",
+            "windir",
+            "ComSpec",
+            "PATHEXT",
+            "TEMP",
+            "TMP",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
         command
     }
 }
@@ -101,6 +124,7 @@ impl Wizard {
     }
 
     /// 프로세스 번호(끄기 신호를 보낼 때).
+    #[cfg(unix)]
     pub fn id(&self) -> u32 {
         self.child.id()
     }

@@ -16,26 +16,40 @@
 //! 시간 예산을 넉넉히 잡는다.
 
 use std::collections::BTreeMap;
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
+#[cfg(unix)]
 use std::time::Instant;
 
-use super::setup::{assert_registered, latest, post_json, setup_status};
+#[cfg(unix)]
+use super::setup::latest;
+use super::setup::{assert_registered, post_json, setup_status};
 use super::*;
-use pi_ai::{AiError, CliStatus, CliVersion, CompletionRequest, Role};
+#[cfg(unix)]
+use pi_ai::AiError;
+use pi_ai::{CliStatus, CliVersion};
+#[cfg(unix)]
+use pi_ai::{CompletionRequest, Role};
 use price_inha::{
-    AI_CHOICE_FILE, AiChoice, AiMethod, CLI_COMMON_LOCATIONS, CLI_CONCURRENCY, CLI_ENV_ALLOWLIST,
-    CLI_LOGGED_IN, CLI_NOT_INSTALLED, CLI_NOT_LOGGED_IN, CLI_NOT_SUBSCRIPTION, CLI_TERMS_NOTICE,
-    CLI_TOO_OLD, CLI_UNCHECKED, CLI_USER_LOCATION, CLI_WORK_DIR, DEFAULT_REGISTER_ATTEMPTS,
-    ITEM_AI, KEY_AI_API_KEY, KIND_SETUP, LEGACY_AUTH_FILE, LEGACY_AUTH_NOTICE, SETUP_AI_PATH,
-    SETUP_KEYS_PATH, SETUP_REQUIRED, SETUP_STARTED, SetupRefusal, cli_base_env, cli_config,
-    cli_refusal, cli_state, find_claude, legacy_auth_file, prepare_cli_work_dir,
+    AI_CHOICE_FILE, AiChoice, AiMethod, CLI_CONCURRENCY, CLI_ENV_ALLOWLIST, CLI_LOGGED_IN,
+    CLI_NOT_INSTALLED, CLI_NOT_LOGGED_IN, CLI_NOT_SUBSCRIPTION, CLI_TERMS_NOTICE, CLI_TOO_OLD,
+    CLI_UNCHECKED, CLI_WORK_DIR, ITEM_AI, KEY_AI_API_KEY, LEGACY_AUTH_FILE, LEGACY_AUTH_NOTICE,
+    SETUP_AI_PATH, SETUP_KEYS_PATH, SetupRefusal, cli_base_env, cli_config, cli_refusal, cli_state,
+    legacy_auth_file, prepare_cli_work_dir,
 };
+#[cfg(unix)]
+use price_inha::{
+    CLI_COMMON_LOCATIONS, CLI_USER_LOCATION, DEFAULT_REGISTER_ATTEMPTS, KIND_SETUP, SETUP_REQUIRED,
+    SETUP_STARTED, find_claude,
+};
+#[cfg(unix)]
 use tempfile::TempDir;
 
 // ───────────── 도우미 ─────────────
 
 /// 가짜 CLI가 알리는 버전(쓸 수 있는 가장 낮은 버전 2.1.259보다 높다).
+#[cfg(unix)]
 const CLI_VERSION_TEXT: &str = "2.1.316 (Claude Code)";
 /// 옛 구독 토큰 파일에 넣는 시험용 내용.
 const LEGACY_CONTENT: &str = r#"{"access_token":"test-legacy-token-not-real"}"#;
@@ -45,12 +59,14 @@ const SERVER_ENV_SECRET: &str = "test-server-env-secret-not-real";
 const ANTHROPIC_ENV_SECRET: &str = "test-anthropic-env-not-real";
 
 /// 가짜 CLI의 동작(셸 글).
+#[cfg(unix)]
 struct Behave {
     version: String,
     auth: String,
     model: String,
 }
 
+#[cfg(unix)]
 impl Behave {
     /// 설치돼 있고 구독(`claude.ai`, `max`)으로 로그인돼 있다. 모델 호출은 실패로 끝난다.
     fn logged_in() -> Self {
@@ -78,11 +94,13 @@ impl Behave {
 }
 
 /// 한 줄을 찍고 끝 코드로 끝내는 셸 글.
+#[cfg(unix)]
 fn say(text: &str, code: i32) -> String {
     format!("printf '%s\\n' '{text}'\nexit {code}")
 }
 
 /// `auth status --json`의 출력(공식 CLI의 모양, `cli-backend.md` 5.7).
+#[cfg(unix)]
 fn auth_json(logged_in: bool, method: &str) -> String {
     json!({
         "loggedIn": logged_in,
@@ -94,6 +112,7 @@ fn auth_json(logged_in: bool, method: &str) -> String {
 }
 
 /// 임시 폴더 하나에 든 가짜 CLI와 그 기록.
+#[cfg(unix)]
 struct FakeCli {
     _dir: TempDir,
     /// 실제 경로로 바꾼 임시 폴더.
@@ -106,6 +125,7 @@ struct FakeCli {
     login: PathBuf,
 }
 
+#[cfg(unix)]
 impl FakeCli {
     fn new(behave: &Behave) -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -161,6 +181,7 @@ impl FakeCli {
 }
 
 /// 가짜 실행 파일의 셸 글. 부모 환경이 없어도 돌도록 명령은 절대 경로로 부른다.
+#[cfg(unix)]
 fn script(log: &Path, b: &Behave) -> String {
     let log = log.display();
     format!(
@@ -188,6 +209,7 @@ esac
 }
 
 /// `env` 출력을 이름 → 값으로 읽는다.
+#[cfg(unix)]
 fn env_map(text: &str) -> BTreeMap<String, String> {
     text.lines()
         .filter_map(|line| line.split_once('='))
@@ -196,6 +218,7 @@ fn env_map(text: &str) -> BTreeMap<String, String> {
 }
 
 /// CLI를 고르는 본문.
+#[cfg(unix)]
 fn cli_body(command: &str, config_dir: Option<&str>) -> Value {
     json!({ "method": "cli", "command": command, "config_dir": config_dir })
 }
@@ -241,6 +264,7 @@ async fn choose(addr: SocketAddr, body: &Value) -> Reply {
 }
 
 /// 거부 응답은 상태와 까닭뿐이다.
+#[cfg(unix)]
 fn assert_refused(reply: &Reply, status: u16, reason: &str) {
     assert_eq!(reply.status, status, "{reason}: {}", reply.text);
     assert_eq!(
@@ -270,6 +294,7 @@ async fn ai_status(addr: SocketAddr) -> Value {
 }
 
 /// 등록 시도 제한을 넉넉히 잡은 설정(여러 경우를 한 서버에서 차례로 확인할 때).
+#[cfg(unix)]
 fn roomy(home: &Path) -> Settings {
     settings(home, &["--register-attempts", "100"])
 }
@@ -297,12 +322,14 @@ fn settings_with_env(home: &Path, extra: &[&str], env: &[(&str, &str)]) -> Setti
 }
 
 /// 보관 폴더의 비밀 보관소에 아무것도 등록되지 않았다.
+#[cfg(unix)]
 fn no_secrets(home: &Path) -> bool {
     let secrets = SecretStore::open(home).unwrap();
     secrets.status().unwrap().iter().all(|s| !s.registered)
 }
 
 /// 아주 짧은 AI 요청 하나.
+#[cfg(unix)]
 fn tiny_request() -> CompletionRequest {
     CompletionRequest {
         model: "test-model".to_string(),
@@ -316,6 +343,7 @@ fn tiny_request() -> CompletionRequest {
 }
 
 /// 가짜 Anthropic이 받은 대화 요청(`POST /v1/messages`)의 수.
+#[cfg(unix)]
 async fn messages_requests(ai: &FakeAi) -> usize {
     ai.server
         .received_requests()
@@ -387,6 +415,7 @@ async fn ai_연결의_기본은_api_키이고_고르면_고른_것을_비밀이_
 // ───────────── 2. CLI를 고르면: 경로 · 로그인 폴더 · 저장 ─────────────
 
 // 검증: C3, C16, V46
+#[cfg(unix)]
 #[tokio::test]
 async fn cli를_고르면_방식과_경로와_로그인_폴더를_종목처럼_저장하고_다시_켜도_남는다() {
     let toss = FakeToss::start().await;
@@ -475,6 +504,7 @@ async fn cli를_고르면_방식과_경로와_로그인_폴더를_종목처럼_�
 }
 
 // 검증: C3
+#[cfg(unix)]
 #[test]
 fn cli_실행_파일은_path_다음_사용자_홈_다음_흔한_위치_순으로_찾는다() {
     assert_eq!(
@@ -537,6 +567,7 @@ fn cli_실행_파일은_path_다음_사용자_홈_다음_흔한_위치_순으로
 }
 
 // 검증: C3
+#[cfg(unix)]
 #[tokio::test]
 async fn 설정_상태는_서버가_찾은_cli_경로를_채워_준다() {
     let fake = FakeCli::new(&Behave::logged_in());
@@ -649,6 +680,7 @@ fn cli_확인_결과는_상태_글자와_까닭으로_옮긴다() {
 }
 
 // 검증: C3, E4, V46
+#[cfg(unix)]
 #[tokio::test]
 async fn cli는_로그인된_구독일_때만_ai_연결이_갖춰지고_아니면_까닭을_알린다() {
     let toss = FakeToss::start().await;
@@ -752,6 +784,7 @@ async fn cli는_로그인된_구독일_때만_ai_연결이_갖춰지고_아니�
 }
 
 // 검증: C3, E4
+#[cfg(unix)]
 #[tokio::test]
 async fn cli_확인도_등록_시도_횟수_제한을_받는다() {
     let dir = tempfile::tempdir().unwrap();
@@ -774,6 +807,7 @@ async fn cli_확인도_등록_시도_횟수_제한을_받는다() {
 }
 
 // 검증: C3, E4
+#[cfg(unix)]
 #[tokio::test]
 async fn 잘못된_ai_연결_입력은_띄우기_전에_거부한다() {
     let dir = tempfile::tempdir().unwrap();
@@ -837,6 +871,7 @@ async fn 잘못된_ai_연결_입력은_띄우기_전에_거부한다() {
 }
 
 // 검증: V31, C16
+#[cfg(unix)]
 #[tokio::test]
 async fn cli를_고르면_api_키가_있어도_넘어가지_않는다() {
     let toss = FakeToss::start().await;
@@ -895,6 +930,7 @@ async fn cli를_고르면_api_키가_있어도_넘어가지_않는다() {
 }
 
 // 검증: V31, V32, C3
+#[cfg(unix)]
 #[tokio::test]
 async fn cli가_마지막_필수_항목이면_확인되자마자_시작한다() {
     let toss = FakeToss::start().await;
@@ -989,17 +1025,22 @@ fn cli_작업_폴더는_보관_폴더_아래_0700의_빈_전용_폴더다() {
     assert_eq!(work, dir.path().join(CLI_WORK_DIR));
     let meta = std::fs::metadata(&work).unwrap();
     assert!(meta.is_dir());
+    // 권한 비트는 Unix에서만 본다(윈도는 그 비트가 없고 걸지 않는다 — 58차).
+    #[cfg(unix)]
     assert_eq!(meta.mode() & 0o777, 0o700, "본인만 쓰는 폴더다");
     assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0, "비어 있다");
 
     // 이미 있는데 권한이 넓으면 좁힌다.
+    #[cfg(unix)]
     std::fs::set_permissions(&work, std::fs::Permissions::from_mode(0o755)).unwrap();
     let again = prepare_cli_work_dir(dir.path()).unwrap();
     assert_eq!(again, work);
+    #[cfg(unix)]
     assert_eq!(std::fs::metadata(&work).unwrap().mode() & 0o777, 0o700);
 }
 
 // 검증: E38, N8, V46
+#[cfg(unix)]
 #[tokio::test]
 async fn cli에는_허용된_환경만_넘기고_작업_폴더는_보관_폴더_아래_빈_전용_폴더다() {
     let toss = FakeToss::start().await;
@@ -1106,6 +1147,7 @@ fn cli_공급자_설정은_동시_실행_2와_받은_시간_제한을_쓴다() {
 }
 
 // 검증: V31
+#[cfg(unix)]
 #[tokio::test]
 async fn 서버는_고른_연결로_공급자_하나를_만들어_쥔다() {
     let toss = FakeToss::start().await;
@@ -1143,6 +1185,7 @@ async fn 서버는_고른_연결로_공급자_하나를_만들어_쥔다() {
 }
 
 // 검증: V31
+#[cfg(unix)]
 #[tokio::test]
 async fn cli_공급자의_시간_제한은_ai_요청_시간_제한과_같다() {
     let dir = tempfile::tempdir().unwrap();
@@ -1256,7 +1299,17 @@ async fn 옛_auth_json은_있는지만_보고_읽지도_고치지도_지우지�
 
     std::fs::write(&legacy, LEGACY_CONTENT).unwrap();
     // 읽을 수 없는 권한이어도 있는 것만 보고 알린다(내용을 읽지 않는다).
+    // 윈도에는 읽기를 막는 권한 비트가 없어 읽기 전용 표시를 건다(고치지 않는지를 같은 자리에서 본다).
+    #[cfg(unix)]
     std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o000)).unwrap();
+    #[cfg(not(unix))]
+    let writable = std::fs::metadata(&legacy).unwrap().permissions();
+    #[cfg(not(unix))]
+    {
+        let mut readonly = writable.clone();
+        readonly.set_readonly(true);
+        std::fs::set_permissions(&legacy, readonly).unwrap();
+    }
     let before = std::fs::metadata(&legacy).unwrap();
     assert!(
         legacy_auth_file(home),
@@ -1279,11 +1332,25 @@ async fn 옛_auth_json은_있는지만_보고_읽지도_고치지도_지우지�
     stop(app).await;
 
     let after = std::fs::metadata(&legacy).expect("지우지 않는다");
-    assert_eq!(after.mode() & 0o777, 0, "권한을 고치지 않는다");
-    assert_eq!(after.len(), before.len(), "내용을 고치지 않는다");
-    assert_eq!(after.mtime(), before.mtime(), "건드리지 않는다");
-    assert_eq!(after.mtime_nsec(), before.mtime_nsec());
-    std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o600)).unwrap();
+    #[cfg(unix)]
+    {
+        assert_eq!(after.mode() & 0o777, 0, "권한을 고치지 않는다");
+        assert_eq!(after.len(), before.len(), "내용을 고치지 않는다");
+        assert_eq!(after.mtime(), before.mtime(), "건드리지 않는다");
+        assert_eq!(after.mtime_nsec(), before.mtime_nsec());
+        std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    #[cfg(not(unix))]
+    {
+        assert!(after.permissions().readonly(), "권한을 고치지 않는다");
+        assert_eq!(after.len(), before.len(), "내용을 고치지 않는다");
+        assert_eq!(
+            after.modified().unwrap(),
+            before.modified().unwrap(),
+            "건드리지 않는다"
+        );
+        std::fs::set_permissions(&legacy, writable).unwrap();
+    }
     assert_eq!(std::fs::read_to_string(&legacy).unwrap(), LEGACY_CONTENT);
 
     // 지우면 알림도 없다.

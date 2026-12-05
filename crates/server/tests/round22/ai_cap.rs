@@ -211,11 +211,18 @@ async fn 상한_2를_채운_뒤에는_scout_깨우기도_ai를_부르지_않고_
     bench.close().await;
 }
 
+/// 설정 읽기 시험의 보관 폴더(만들지 않는다). 절대 경로여야 한다 — 윈도는 드라이브가 있어야 절대 경로다.
+const CAP_HOME: &str = if cfg!(unix) {
+    "/tmp/pi-ai-cap-settings"
+} else {
+    r"C:\tmp\pi-ai-cap-settings"
+};
+
 // 검증: E30 N5
 #[test]
 fn 설정에_하루_ai_호출_상한을_적으면_그_값이_쓰이고_비우면_상한이_없다() {
     let args = |extra: &[&str]| -> Vec<String> {
-        let mut list = vec!["--home", "/tmp/pi-ai-cap-settings", "--demo"];
+        let mut list = vec!["--home", CAP_HOME, "--demo"];
         list.extend_from_slice(extra);
         list.iter().map(|text| (*text).to_string()).collect()
     };
@@ -240,7 +247,7 @@ fn 설정에_하루_ai_호출_상한을_적으면_그_값이_쓰이고_비우면
 fn 하루_ai_호출_상한이_정수가_아니거나_0이면_받지_않는다() {
     let none = |_name: &str| -> Option<String> { None };
     for bad in ["0", "-1", "많이", "1.5"] {
-        let args: Vec<String> = ["--home", "/tmp/pi-ai-cap-settings", "--ai-daily-limit", bad]
+        let args: Vec<String> = ["--home", CAP_HOME, "--ai-daily-limit", bad]
             .iter()
             .map(|text| (*text).to_string())
             .collect();

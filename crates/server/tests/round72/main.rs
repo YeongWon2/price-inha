@@ -59,7 +59,6 @@ fn item_registered(setup: &Value, name: &str) -> bool {
 async fn 시연에서_받은_키는_값_없이_칸_이름만_표시_파일에_적힌다() {
     let dir = tempfile::tempdir().unwrap();
     register_in_demo(dir.path(), &[broker_body(), ai_body(), naver_body()]).await;
-    let path = dir.path().join(UNVERIFIED_KEYS_FILE);
     let text = marks_text(dir.path());
     for item in ["broker", "ai_api_key", "naver_news"] {
         assert!(text.contains(item), "{item}이 표시돼야 한다: {text}");
@@ -71,6 +70,7 @@ async fn 시연에서_받은_키는_값_없이_칸_이름만_표시_파일에_�
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        let path = dir.path().join(UNVERIFIED_KEYS_FILE);
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600, "표시 파일은 0600");
     }

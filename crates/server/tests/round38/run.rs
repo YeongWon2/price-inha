@@ -96,6 +96,22 @@ impl Env {
             .env("HOME", &self.user)
             .env("USERPROFILE", &self.user)
             .env("PATH", &self.path);
+        // 윈도: 소켓 · 임시 폴더 · 배치 파일 실행에 쓰는 운영체제 환경(비밀이 아니다)은 넘긴다 —
+        // `SystemRoot`가 없으면 자식이 루프백 연결도 열지 못한다.
+        #[cfg(not(unix))]
+        for name in [
+            "SystemRoot",
+            "SystemDrive",
+            "windir",
+            "ComSpec",
+            "PATHEXT",
+            "TEMP",
+            "TMP",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
         for (name, value) in &self.extra {
             command.env(name, value);
         }

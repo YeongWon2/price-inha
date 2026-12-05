@@ -5,47 +5,51 @@ use std::path::{Path, PathBuf};
 
 use price_inha::{DEMO_HOME_SUFFIX, demo_port, demo_settings};
 
-use crate::common::{args, no_env};
+use crate::common::{ENV_HOME, GIVEN_HOME, USER_HOME, args, no_env};
 
 const LOOPBACK: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
 // 검증: V54, E56
 #[test]
 fn 보관_폴더를_주지_않으면_기본_폴더_옆의_demo_폴더다() {
-    let settings = demo_settings(&args(&["--port", "0"]), &no_env, Some(Path::new("/u")))
+    let settings = demo_settings(&args(&["--port", "0"]), &no_env, Some(Path::new(USER_HOME)))
         .expect("설정을 읽어야 한다");
     assert_eq!(DEMO_HOME_SUFFIX, "-demo");
-    assert_eq!(settings.home, PathBuf::from("/u/.price-inha-demo"));
+    assert_eq!(settings.home, Path::new(USER_HOME).join(".price-inha-demo"));
     assert!(settings.demo, "시연 모드여야 한다");
 }
 
 // 검증: V54, E56
 #[test]
 fn 환경_변수의_보관_폴더도_demo_폴더로_옮긴다() {
-    let env = |name: &str| (name == "PRICE_INHA_HOME").then(|| "/srv/pi".to_string());
-    let settings = demo_settings(&args(&["--port", "0"]), &env, Some(Path::new("/u")))
+    let env = |name: &str| (name == "PRICE_INHA_HOME").then(|| ENV_HOME.to_string());
+    let settings = demo_settings(&args(&["--port", "0"]), &env, Some(Path::new(USER_HOME)))
         .expect("설정을 읽어야 한다");
-    assert_eq!(settings.home, PathBuf::from("/srv/pi-demo"));
+    assert_eq!(settings.home, PathBuf::from(format!("{ENV_HOME}-demo")));
 }
 
 // 검증: V54
 #[test]
 fn home을_주면_그_폴더를_그대로_쓴다() {
     let settings = demo_settings(
-        &args(&["--home", "/tmp/pi-demo-x", "--port", "0"]),
+        &args(&["--home", GIVEN_HOME, "--port", "0"]),
         &no_env,
-        Some(Path::new("/u")),
+        Some(Path::new(USER_HOME)),
     )
     .expect("설정을 읽어야 한다");
-    assert_eq!(settings.home, PathBuf::from("/tmp/pi-demo-x"));
+    assert_eq!(settings.home, PathBuf::from(GIVEN_HOME));
     assert!(settings.demo);
 }
 
 // 검증: V54
 #[test]
 fn 직접_준_포트는_그대로_쓴다() {
-    let settings = demo_settings(&args(&["--port", "7911"]), &no_env, Some(Path::new("/u")))
-        .expect("설정을 읽어야 한다");
+    let settings = demo_settings(
+        &args(&["--port", "7911"]),
+        &no_env,
+        Some(Path::new(USER_HOME)),
+    )
+    .expect("설정을 읽어야 한다");
     assert_eq!(settings.port, 7911);
     let busy = TcpListener::bind((LOOPBACK, 0)).unwrap();
     let port = busy.local_addr().unwrap().port();

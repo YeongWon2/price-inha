@@ -9,27 +9,44 @@
 //!   동작이 같아 테스트하지 않는다(다시 보내기의 동작은 잠긴 테스트들이 지킨다).
 //! - 5번(`CLI_CHECK_GRACE`의 까닭)은 문서 주석뿐이다.
 
+#[cfg(unix)]
 use std::net::SocketAddr;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
+#[cfg(unix)]
 use futures::StreamExt;
-use pi_ai::{AnthropicConfig, CompletionRequest, Role};
+use pi_ai::AnthropicConfig;
+#[cfg(unix)]
+use pi_ai::{CompletionRequest, Role};
 use pi_market::TossConfig;
+#[cfg(unix)]
 use price_inha::{
-    AI_CHOICE_FILE, AiChoice, AiMethod, App, CLI_CHECKING, CLI_LOGGED_IN, CLI_WORK_DIR,
+    AI_CHOICE_FILE, AiChoice, AiMethod, CLI_CHECKING, CLI_LOGGED_IN, CLI_WORK_DIR,
     CLI_WORK_NOT_EMPTY, ITEM_AI, KIND_QUOTES, KIND_QUOTES_STALE, SETUP_AI_PATH, SETUP_PATH,
-    Settings, Upstreams, WATCHLIST_FILE, Wiring, load_ai_choice, save_ai_choice,
+    load_ai_choice, save_ai_choice,
 };
-use serde_json::{Value, json};
+use price_inha::{App, Settings, Upstreams, WATCHLIST_FILE, Wiring};
+#[cfg(unix)]
+use serde_json::Value;
+use serde_json::json;
+#[cfg(unix)]
 use tokio::net::TcpStream;
+#[cfg(unix)]
 use tokio_tungstenite::tungstenite::Message;
+#[cfg(unix)]
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+#[cfg(unix)]
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 // ───────────── 도우미 ─────────────
@@ -37,12 +54,15 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 /// 한 걸음을 기다리는 가장 긴 시간.
 const STEP: Duration = Duration::from_secs(10);
 /// "오지 않는다"를 확인할 때 기다리는 시간.
+#[cfg(unix)]
 const QUIET: Duration = Duration::from_millis(1200);
 /// 테스트에서 쓰는 시세 간격.
 const INTERVAL_MS: &str = "20";
 /// 가짜 CLI가 알리는 버전(쓸 수 있는 가장 낮은 버전보다 높다).
+#[cfg(unix)]
 const CLI_VERSION_TEXT: &str = "2.1.316 (Claude Code)";
 
+#[cfg(unix)]
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// 테스트가 시각을 정하는 시계(멈춰 있다).
@@ -92,6 +112,7 @@ fn settings_without_symbols(home: &Path, extra: &[&str]) -> Settings {
 }
 
 /// [`settings_without_symbols`]에 국내 종목 하나를 인자로 준다.
+#[cfg(unix)]
 fn settings(home: &Path, extra: &[&str]) -> Settings {
     let mut list = vec!["--symbols", "005930"];
     list.extend_from_slice(extra);
@@ -130,6 +151,7 @@ fn wiring(clock: Arc<TestClock>) -> Wiring {
     }
 }
 
+#[cfg(unix)]
 async fn start_app(settings: Settings, wiring: Wiring) -> App {
     tokio::time::timeout(STEP, App::start(settings, wiring))
         .await
@@ -144,16 +166,19 @@ async fn stop(app: App) {
         .expect("끄기가 성공해야 한다");
 }
 
+#[cfg(unix)]
 fn origin_of(addr: SocketAddr) -> String {
     format!("http://127.0.0.1:{}", addr.port())
 }
 
 /// HTTP 응답 하나(상태와 본문).
+#[cfg(unix)]
 struct Reply {
     status: u16,
     text: String,
 }
 
+#[cfg(unix)]
 async fn send(request: reqwest::RequestBuilder) -> Reply {
     let reply = tokio::time::timeout(STEP, request.send())
         .await
@@ -165,6 +190,7 @@ async fn send(request: reqwest::RequestBuilder) -> Reply {
 }
 
 /// 같은 출처에서 세션을 받아 `Cookie` 헤더 글자를 돌려준다.
+#[cfg(unix)]
 async fn login(addr: SocketAddr) -> String {
     let origin = origin_of(addr);
     let reply = reqwest::Client::new()
@@ -184,6 +210,7 @@ async fn login(addr: SocketAddr) -> String {
 }
 
 /// 세션을 받아 같은 출처에서 JSON을 보낸다.
+#[cfg(unix)]
 async fn post_json(addr: SocketAddr, path: &str, body: &Value) -> Reply {
     let cookie = login(addr).await;
     let request = reqwest::Client::new()
@@ -196,6 +223,7 @@ async fn post_json(addr: SocketAddr, path: &str, body: &Value) -> Reply {
 }
 
 /// 세션을 받아 설정 상태를 읽는다.
+#[cfg(unix)]
 async fn setup_status(addr: SocketAddr) -> Value {
     let cookie = login(addr).await;
     let request = reqwest::Client::new()
@@ -207,6 +235,7 @@ async fn setup_status(addr: SocketAddr) -> Value {
 }
 
 /// 설정 상태에서 그 항목이 등록됐는가.
+#[cfg(unix)]
 fn registered(status: &Value, name: &str) -> bool {
     status["items"]
         .as_array()
@@ -218,6 +247,7 @@ fn registered(status: &Value, name: &str) -> bool {
 }
 
 /// 설정 상태의 `ai.cli`가 "확인 중"이 아니게 될 때까지 읽는다. 마지막으로 읽은 설정 상태를 돌려준다.
+#[cfg(unix)]
 async fn wait_ai_checked(addr: SocketAddr) -> Value {
     let deadline = Instant::now() + STEP;
     loop {
@@ -230,6 +260,7 @@ async fn wait_ai_checked(addr: SocketAddr) -> Value {
 }
 
 /// 세션을 받고 실시간 연결을 연다.
+#[cfg(unix)]
 async fn connect(addr: SocketAddr) -> Ws {
     let cookie = login(addr).await;
     let url = format!(
@@ -250,6 +281,7 @@ async fn connect(addr: SocketAddr) -> Ws {
 }
 
 /// `wanted`가 값을 돌려주는 지나가는 이벤트(번호 없음)가 올 때까지 읽는다. 시간 안에 없으면 `None`.
+#[cfg(unix)]
 async fn find_transient(
     ws: &mut Ws,
     wait: Duration,
@@ -271,6 +303,7 @@ async fn find_transient(
 }
 
 /// 비어 있지 않은 목록 칸이 있는가.
+#[cfg(unix)]
 fn non_empty(payload: &Value, field: &str) -> bool {
     payload[field]
         .as_array()
@@ -280,17 +313,20 @@ fn non_empty(payload: &Value, field: &str) -> bool {
 // ── 가짜 CLI ──
 
 /// 한 줄을 찍고 끝 코드로 끝내는 셸 글.
+#[cfg(unix)]
 fn say(text: &str, code: i32) -> String {
     format!("printf '%s\\n' '{text}'\nexit {code}")
 }
 
 /// 임시 폴더 하나에 든 가짜 CLI와 그 기록. 설치돼 있고 구독(`claude.ai`, `max`)으로 로그인돼 있다.
+#[cfg(unix)]
 struct FakeCli {
     _dir: tempfile::TempDir,
     log: PathBuf,
     bin: PathBuf,
 }
 
+#[cfg(unix)]
 impl FakeCli {
     /// `hanging_model`이면 모델 호출이 제 번호를 남기고 오래 잔다(스스로 끝나지 않는 자식).
     /// 아니면 모델 호출은 실패로 끝난다. 버전 확인은 `version_secs`초 걸린다(0이면 바로).
@@ -362,8 +398,10 @@ impl FakeCli {
 }
 
 /// 테스트가 실패해도 남은 자식을 치운다.
+#[cfg(unix)]
 struct KillOnDrop(String);
 
+#[cfg(unix)]
 impl Drop for KillOnDrop {
     fn drop(&mut self) {
         let _ = std::process::Command::new("/bin/kill")
@@ -374,6 +412,7 @@ impl Drop for KillOnDrop {
 }
 
 /// 보관 폴더 안에 이미 있는 CLI 작업 폴더(0700)를 만든다.
+#[cfg(unix)]
 fn make_work_dir(home: &Path) -> PathBuf {
     let work = home.join(CLI_WORK_DIR);
     std::fs::create_dir(&work).unwrap();
@@ -382,6 +421,7 @@ fn make_work_dir(home: &Path) -> PathBuf {
 }
 
 /// 작업 폴더 안의 `pi-ai` 자기 임시 파일 이름들(정렬).
+#[cfg(unix)]
 fn own_files(work: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(work)
         .unwrap()
@@ -396,9 +436,11 @@ fn own_files(work: &Path) -> Vec<String> {
 // ───────────── 1. 작업 폴더의 자기 임시 파일은 "비어 있음"을 깨지 않는다 ─────────────
 
 /// 비정상으로 꺼진 서버가 남긴 모양의 `pi-ai` 시스템 글 임시 파일 이름들.
+#[cfg(unix)]
 const LEFTOVERS: [&str; 2] = [".pi-ai-system-4242-0.txt", ".pi-ai-system-99999-17.txt"];
 
 // 검증: N8, V46, V6, N6, V31
+#[cfg(unix)]
 #[tokio::test]
 async fn 시작할_때_작업_폴더에_자기_임시_파일만_있으면_지우고_cli를_쓴다() {
     let dir = tempfile::tempdir().unwrap();
@@ -455,6 +497,7 @@ async fn 시작할_때_작업_폴더에_자기_임시_파일만_있으면_지우
 }
 
 // 검증: N8, V46, C16, E38
+#[cfg(unix)]
 #[tokio::test]
 async fn 자기_임시_파일_말고_다른_항목이_하나라도_있으면_아무것도_지우지_않고_막는다() {
     // 자기 임시 파일과 닮았지만 아닌 이름들도 "다른 항목"이다.
@@ -512,6 +555,7 @@ async fn 자기_임시_파일_말고_다른_항목이_하나라도_있으면_아
 }
 
 // 검증: C3, C16, V46, E4
+#[cfg(unix)]
 #[tokio::test]
 async fn 호출이_도는_중에_다시_고르면_그_임시_파일을_지우지_않고_비어_있음으로_본다() {
     let dir = tempfile::tempdir().unwrap();
@@ -636,6 +680,7 @@ async fn 저장된_종목이_지금_규칙에_맞지_않으면_시작_오류에_
 // ───────────── 3. 꺼지는 중에 AI 고르기가 끼어도 공급자가 남지 않는다 ─────────────
 
 /// 세션 쿠키와 같은 출처로 AI 고르기를 보낸다. 연결이 끊겨 응답이 없으면 `None`.
+#[cfg(unix)]
 async fn choose(addr: SocketAddr, cookie: String, body: Value) -> Option<u16> {
     let request = reqwest::Client::new()
         .post(format!("{}{SETUP_AI_PATH}", origin_of(addr)))
@@ -650,6 +695,7 @@ async fn choose(addr: SocketAddr, cookie: String, body: Value) -> Option<u16> {
 }
 
 // 검증: D2, C15, D11, C2, M6, E38, V46, V6
+#[cfg(unix)]
 #[tokio::test]
 async fn 꺼지기_시작한_뒤의_ai_고르기는_거부되고_cli_공급자가_남지_않는다() {
     let dir = tempfile::tempdir().unwrap();

@@ -150,7 +150,7 @@ impl Relay {
 async fn stage(root: &Root) -> (price_inha::App, Relay) {
     let app = launch(&root.home).await;
     let (_, mode) = read_proof(&root.home).expect("진짜 서버가 증표 파일을 썼다");
-    assert_eq!(mode, 0o600, "증표 파일은 진짜 서버가 쓴 그대로 0600이다");
+    mode.assert_private("증표 파일은 진짜 서버가 쓴 그대로 0600이다");
     let relay = Relay::start(app.local_addr()).await;
     assert_ne!(relay.port, app.local_addr().port(), "포트 A와 B는 다르다");
     (app, relay)

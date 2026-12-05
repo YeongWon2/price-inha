@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use price_inha::{DEFAULT_QUOTE_INTERVAL, DEMO_DAY_QUOTE_INTERVAL, demo_plan};
 
-use crate::common::{args, no_env};
+use crate::common::{USER_HOME, args, no_env};
 
 // 검증: V54
 #[test]
@@ -15,7 +15,7 @@ fn 짧은_하루에서는_가짜_시세를_더_자주_받는다() {
     let (settings, _) = demo_plan(
         &args(&["--port", "0"]),
         &no_env,
-        Some(Path::new("/u")),
+        Some(Path::new(USER_HOME)),
         true,
     )
     .unwrap();
@@ -26,13 +26,18 @@ fn 짧은_하루에서는_가짜_시세를_더_자주_받는다() {
 #[test]
 fn 시세_간격을_줬거나_짧은_하루를_껐으면_그대로다() {
     let given = args(&["--port", "0", "--interval-ms", "700"]);
-    let (settings, _) = demo_plan(&given, &no_env, Some(Path::new("/u")), true).unwrap();
+    let (settings, _) = demo_plan(&given, &no_env, Some(Path::new(USER_HOME)), true).unwrap();
     assert_eq!(settings.quote_interval, Duration::from_millis(700));
     let env = |name: &str| (name == "PRICE_INHA_QUOTE_INTERVAL_MS").then(|| "900".to_string());
-    let (settings, _) =
-        demo_plan(&args(&["--port", "0"]), &env, Some(Path::new("/u")), true).unwrap();
+    let (settings, _) = demo_plan(
+        &args(&["--port", "0"]),
+        &env,
+        Some(Path::new(USER_HOME)),
+        true,
+    )
+    .unwrap();
     assert_eq!(settings.quote_interval, Duration::from_millis(900));
     let off = args(&["--port", "0", "--demo-day-minutes", "0"]);
-    let (settings, _) = demo_plan(&off, &no_env, Some(Path::new("/u")), true).unwrap();
+    let (settings, _) = demo_plan(&off, &no_env, Some(Path::new(USER_HOME)), true).unwrap();
     assert_eq!(settings.quote_interval, DEFAULT_QUOTE_INTERVAL);
 }

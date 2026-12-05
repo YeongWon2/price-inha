@@ -55,8 +55,13 @@ pub struct Root {
 impl Root {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다.
-        let base = std::fs::canonicalize(dir.path()).unwrap();
+        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다(윈도의 실제 경로는 `\\?\` 꼴이라
+        // 그대로 쓴다).
+        let base = if cfg!(unix) {
+            std::fs::canonicalize(dir.path()).unwrap()
+        } else {
+            dir.path().to_path_buf()
+        };
         let user = base.join("user");
         let (folder, file) = (".claude", ".credentials.json");
         std::fs::create_dir_all(user.join(folder)).unwrap();
@@ -138,17 +143,26 @@ pub struct FakeCli {
 
 impl FakeCli {
     pub fn new(login: Login) -> Self {
-        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
+        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다(윈도의 실제 경로는 `\\?\` 꼴이라
+        // 그대로 쓴다).
+        let root = if cfg!(unix) {
+            std::fs::canonicalize(dir.path()).unwrap()
+        } else {
+            dir.path().to_path_buf()
+        };
         let bin_dir = root.join("bin");
         let log = root.join("log");
         std::fs::create_dir(&bin_dir).unwrap();
         std::fs::create_dir(&log).unwrap();
-        let bin = bin_dir.join("claude");
+        let bin = bin_dir.join(CLI_FILE);
         if login != Login::Missing {
             std::fs::write(&bin, script(&log)).unwrap();
-            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
         }
         let cli = Self {
             _dir: dir,
@@ -168,8 +182,15 @@ impl FakeCli {
     }
 
     /// 마법사에게 줄 `PATH`.
+    #[cfg(unix)]
     pub fn path_env(&self) -> String {
         format!("{}:/usr/bin:/bin", self.bin_dir.display())
+    }
+
+    /// 마법사에게 줄 `PATH`(윈도: 가짜가 든 폴더 + 시스템 폴더 — 가짜 `.cmd`를 돌리는 `cmd.exe`가 있다).
+    #[cfg(not(unix))]
+    pub fn path_env(&self) -> String {
+        format!("{};{}", self.bin_dir.display(), system32().display())
     }
 
     /// 불린 인자 줄들.
@@ -193,7 +214,46 @@ fn auth_json(logged_in: bool) -> String {
     .to_string()
 }
 
+/// 가짜 실행 파일의 이름(윈도는 확장자로 실행 파일을 알아본다 — 배치 파일 `claude.cmd`).
+const CLI_FILE: &str = if cfg!(unix) { "claude" } else { "claude.cmd" };
+
+/// 윈도 시스템 폴더(`%SystemRoot%\System32`).
+#[cfg(not(unix))]
+pub fn system32() -> PathBuf {
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    PathBuf::from(root).join("System32")
+}
+
+/// 가짜 실행 파일의 배치 글(윈도). 셸 글([`script`]의 유닉스 판)과 같은 동작이다: 불린 인자를 남기고,
+/// `--version`이면 버전, `auth`면 로그인 표시 파일에 따라 로그인됨(0) / 안 됨(1), 그 밖은 입력을 버리고 1.
+#[cfg(not(unix))]
+fn script(log: &Path) -> String {
+    let log = log.display();
+    let (yes, no) = (auth_json(true), auth_json(false));
+    [
+        "@echo off".to_string(),
+        format!(r#">>"{log}\calls" echo(%*"#),
+        r#"if "%~1"=="--version" goto version"#.to_string(),
+        r#"if "%~1"=="auth" goto auth"#.to_string(),
+        "more >nul".to_string(),
+        "exit /b 1".to_string(),
+        ":version".to_string(),
+        format!("echo {CLI_VERSION_TEXT}"),
+        "exit /b 0".to_string(),
+        ":auth".to_string(),
+        format!(r#"if exist "{log}\logged-in" goto yes"#),
+        format!("echo {no}"),
+        "exit /b 1".to_string(),
+        ":yes".to_string(),
+        format!("echo {yes}"),
+        "exit /b 0".to_string(),
+        String::new(),
+    ]
+    .join("\r\n")
+}
+
 /// 가짜 실행 파일의 셸 글. 모델 호출은 실패로 끝난다.
+#[cfg(unix)]
 fn script(log: &Path) -> String {
     let log = log.display();
     format!(

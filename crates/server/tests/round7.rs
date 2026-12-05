@@ -19,23 +19,31 @@ mod screen_dist;
 mod screen_refs;
 
 use std::net::SocketAddr;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
 use futures::StreamExt;
-use pi_ai::{AnthropicConfig, CompletionRequest, Role};
+use pi_ai::AnthropicConfig;
+#[cfg(unix)]
+use pi_ai::{CompletionRequest, Role};
 use pi_market::TossConfig;
 use pi_secrets::{Credentials, KeyKind, SecretStore};
 use price_inha::{
-    AI_CHOICE_FILE, AiChoice, AiMethod, App, CLI_CHECKING, CLI_LOGGED_IN, CLI_WORK_DIR,
-    CLI_WORK_NOT_EMPTY, DB_FILE, ITEM_AI, ITEM_SYMBOLS, KIND_QUOTES, KIND_QUOTES_STALE,
+    AI_CHOICE_FILE, App, CLI_WORK_DIR, DB_FILE, ITEM_SYMBOLS, KIND_QUOTES, KIND_QUOTES_STALE,
     KeyVerifier, SETUP_AI_PATH, SETUP_PATH, SETUP_SYMBOLS_PATH, Settings, Upstreams,
-    WATCHLIST_FILE, Wiring, find_claude, load_watchlist, prepare_cli_work_dir, save_ai_choice,
+    WATCHLIST_FILE, Wiring, find_claude, load_watchlist, prepare_cli_work_dir,
+};
+#[cfg(unix)]
+use price_inha::{
+    AiChoice, AiMethod, CLI_CHECKING, CLI_LOGGED_IN, CLI_WORK_NOT_EMPTY, ITEM_AI, save_ai_choice,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
@@ -65,6 +73,7 @@ const CALENDAR_KR_PATH: &str = "/api/v1/market-calendar/KR";
 /// Anthropic 모델 목록 경로(키 확인).
 const MODELS_PATH: &str = "/v1/models";
 /// 가짜 CLI가 알리는 버전(쓸 수 있는 가장 낮은 버전보다 높다).
+#[cfg(unix)]
 const CLI_VERSION_TEXT: &str = "2.1.316 (Claude Code)";
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -274,6 +283,7 @@ fn registered(status: &Value, name: &str) -> bool {
 }
 
 /// 설정 상태의 `ai.cli`가 `wanted`가 될 때까지 읽는다. 마지막으로 읽은 설정 상태를 돌려준다.
+#[cfg(unix)]
 async fn wait_ai_cli(addr: SocketAddr, wanted: impl Fn(&Value) -> bool) -> Value {
     let deadline = Instant::now() + STEP;
     loop {
@@ -360,6 +370,7 @@ async fn late_within(ws: &mut Ws, wait: Duration) -> Option<Value> {
 // ── 가짜 CLI ──
 
 /// 가짜 CLI의 동작(셸 글).
+#[cfg(unix)]
 struct Behave {
     version: String,
     auth: String,
@@ -367,10 +378,12 @@ struct Behave {
 }
 
 /// 한 줄을 찍고 끝 코드로 끝내는 셸 글.
+#[cfg(unix)]
 fn say(text: &str, code: i32) -> String {
     format!("printf '%s\\n' '{text}'\nexit {code}")
 }
 
+#[cfg(unix)]
 impl Behave {
     /// 설치돼 있고 구독(`claude.ai`, `max`)으로 로그인돼 있다. 모델 호출은 실패로 끝난다.
     fn logged_in() -> Self {
@@ -401,12 +414,14 @@ impl Behave {
 }
 
 /// 임시 폴더 하나에 든 가짜 CLI와 그 기록.
+#[cfg(unix)]
 struct FakeCli {
     _dir: tempfile::TempDir,
     log: PathBuf,
     bin: PathBuf,
 }
 
+#[cfg(unix)]
 impl FakeCli {
     fn new(behave: &Behave) -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -461,6 +476,7 @@ impl FakeCli {
 }
 
 /// 프로세스가 아직 있는가(`kill -0`).
+#[cfg(unix)]
 fn alive(pid: &str) -> bool {
     std::process::Command::new("/bin/kill")
         .args(["-0", pid.trim()])
@@ -470,8 +486,10 @@ fn alive(pid: &str) -> bool {
 }
 
 /// 테스트가 실패해도 남은 자식을 치운다.
+#[cfg(unix)]
 struct KillOnDrop(Option<String>);
 
+#[cfg(unix)]
 impl Drop for KillOnDrop {
     fn drop(&mut self) {
         if let Some(pid) = &self.0 {
@@ -484,6 +502,7 @@ impl Drop for KillOnDrop {
 }
 
 /// 아주 짧은 AI 요청 하나.
+#[cfg(unix)]
 fn tiny_request() -> CompletionRequest {
     CompletionRequest {
         model: "test-model".to_string(),
@@ -674,6 +693,7 @@ async fn 종목_글자가_틀리면_등록하지_않고_이유를_보이되_받�
 // ───────────── 5. 꺼질 때 CLI 자식을 끝낸다 ─────────────
 
 // 검증: V46, E38
+#[cfg(unix)]
 #[tokio::test]
 async fn 서버가_정상으로_꺼지면_cli_공급자를_끝내_남은_자식이_없다() {
     let dir = tempfile::tempdir().unwrap();
@@ -971,6 +991,7 @@ fn 이미_있는_작업_폴더가_비어_있지_않으면_지우지_않고_거�
 }
 
 // 검증: N8, V46, C16
+#[cfg(unix)]
 #[tokio::test]
 async fn 작업_폴더에_무엇이_있으면_cli를_쓰지_않고_이유를_상태로_보인다() {
     let dir = tempfile::tempdir().unwrap();
@@ -1010,6 +1031,7 @@ async fn 작업_폴더에_무엇이_있으면_cli를_쓰지_않고_이유를_상
 // ───────────── 11. CLI 확인이 서버 시작을 막지 않는다 ─────────────
 
 // 검증: V32, V46
+#[cfg(unix)]
 #[tokio::test]
 async fn cli_확인이_느려도_서버는_먼저_연결을_받고_상태는_확인_중이다() {
     let dir = tempfile::tempdir().unwrap();
@@ -1077,7 +1099,13 @@ async fn 망가진_ai_json이면_시작_오류에_파일_이름이_있고_값은
 
 // ───────────── 13. PATH의 상대 경로 · 화면의 경로 칸 · API 키 고르기의 횟수 ─────────────
 
+/// 가짜 `claude`의 파일 이름(윈도는 실행 파일을 확장자로 알아본다 — `claude.exe`).
+const CLAUDE_FILE: &str = if cfg!(unix) { "claude" } else { "claude.exe" };
+/// `PATH` 값의 나눔 글자(유닉스 `:`, 윈도 `;`).
+const PATH_SPLIT: &str = if cfg!(unix) { ":" } else { ";" };
+
 /// 지금 작업 폴더에서 `abs`로 가는 상대 경로(`../../…/abs`).
+#[cfg(unix)]
 fn relative_from_cwd(abs: &Path) -> String {
     let cwd = std::env::current_dir().unwrap();
     let ups = cwd.components().count() - 1;
@@ -1085,10 +1113,21 @@ fn relative_from_cwd(abs: &Path) -> String {
     format!("{}{tail}", "../".repeat(ups))
 }
 
-/// 실행할 수 있는 가짜 `claude`를 그 폴더에 둔다.
+/// 지금 작업 폴더에서 `abs`로 가는 상대 경로(`..\..\…\abs`). 윈도는 드라이브(`C:`)와 뿌리 칸을 빼고 센다
+/// (작업 폴더와 임시 폴더가 같은 드라이브에 있다).
+#[cfg(not(unix))]
+fn relative_from_cwd(abs: &Path) -> String {
+    let cwd = std::env::current_dir().unwrap();
+    let ups = cwd.components().count() - 2;
+    let tail: PathBuf = abs.components().skip(2).collect();
+    format!("{}{}", r"..\".repeat(ups), tail.display())
+}
+
+/// 실행할 수 있는 가짜 `claude`를 그 폴더에 둔다(유닉스는 실행 비트, 윈도는 확장자).
 fn put_claude(dir: &Path) -> PathBuf {
-    let bin = dir.join("claude");
+    let bin = dir.join(CLAUDE_FILE);
     std::fs::write(&bin, "#!/bin/sh\nexit 0\n").unwrap();
+    #[cfg(unix)]
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
     bin
 }
@@ -1097,7 +1136,12 @@ fn put_claude(dir: &Path) -> PathBuf {
 #[test]
 fn path의_상대_경로_항목은_cli_후보가_아니다() {
     let temp = tempfile::tempdir().unwrap();
-    let root = std::fs::canonicalize(temp.path()).unwrap();
+    // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다(윈도의 실제 경로는 `\\?\` 꼴이라 그대로 쓴다).
+    let root = if cfg!(unix) {
+        std::fs::canonicalize(temp.path()).unwrap()
+    } else {
+        temp.path().to_path_buf()
+    };
     let near = root.join("near");
     let far = root.join("far");
     std::fs::create_dir(&near).unwrap();
@@ -1106,7 +1150,7 @@ fn path의_상대_경로_항목은_cli_후보가_아니다() {
     let far_bin = put_claude(&far);
     let relative = relative_from_cwd(&near);
     assert!(
-        Path::new(&relative).join("claude").is_file(),
+        Path::new(&relative).join(CLAUDE_FILE).is_file(),
         "상대 경로로도 그 파일에 닿는다(시험 준비)"
     );
     assert_eq!(
@@ -1114,7 +1158,7 @@ fn path의_상대_경로_항목은_cli_후보가_아니다() {
         None,
         "상대 경로 항목은 보지 않는다"
     );
-    let var = format!("{relative}:.:{}", far.display());
+    let var = format!("{relative}{PATH_SPLIT}.{PATH_SPLIT}{}", far.display());
     assert_eq!(
         find_claude(Some(&var), None, &[]),
         Some(far_bin),

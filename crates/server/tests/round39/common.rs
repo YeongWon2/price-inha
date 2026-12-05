@@ -52,8 +52,13 @@ pub struct Root {
 impl Root {
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다.
-        let base = std::fs::canonicalize(dir.path()).unwrap();
+        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다(윈도의 실제 경로는 `\\?\` 꼴이라
+        // 그대로 쓴다).
+        let base = if cfg!(unix) {
+            std::fs::canonicalize(dir.path()).unwrap()
+        } else {
+            dir.path().to_path_buf()
+        };
         let user = base.join("user");
         let bin = base.join("bin");
         std::fs::create_dir_all(&user).unwrap();
@@ -70,11 +75,14 @@ impl Root {
         self.home.to_str().unwrap()
     }
 
-    /// 보관 폴더를 0700으로 만든다(서버가 켤 때처럼).
+    /// 보관 폴더를 0700으로 만든다(서버가 켤 때처럼 — 윈도는 권한 비트가 없어 만들기만 한다).
     pub fn make_home(&self) {
-        use std::os::unix::fs::PermissionsExt;
         std::fs::create_dir_all(&self.home).unwrap();
-        std::fs::set_permissions(&self.home, std::fs::Permissions::from_mode(0o700)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&self.home, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
     }
 }
 
@@ -85,6 +93,7 @@ pub fn free_port() -> u16 {
 }
 
 /// 폴더 아래 모든 파일.
+#[cfg(unix)]
 pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -102,6 +111,7 @@ pub fn files_under(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// 보관 폴더에서 증표 파일이 아닌 파일 가운데 `needle`이 든 것.
+#[cfg(unix)]
 pub fn other_files_with(home: &Path, needle: &str) -> Vec<PathBuf> {
     files_under(home)
         .into_iter()
@@ -121,22 +131,46 @@ pub fn proof_path(home: &Path) -> PathBuf {
     home.join(RUN_PROOF_FILE)
 }
 
+/// 증표 파일의 권한 비트(유닉스). 윈도에는 그 비트가 없고 서버도 걸지 · 보지 않는다(58차) — 윈도에서는 보지 않는다.
+#[derive(Debug)]
+pub struct Mode(#[cfg(unix)] u32);
+
+impl Mode {
+    /// 본인만 읽고 쓰는 0600이다(유닉스). 윈도에서는 볼 비트가 없다.
+    pub fn assert_private(&self, why: &str) {
+        #[cfg(unix)]
+        assert_eq!(self.0, 0o600, "{why}");
+        #[cfg(not(unix))]
+        let _ = why;
+    }
+}
+
 /// 증표 파일의 (내용, 권한 비트). 없으면 `None`.
-pub fn read_proof(home: &Path) -> Option<(String, u32)> {
-    use std::os::unix::fs::PermissionsExt;
+pub fn read_proof(home: &Path) -> Option<(String, Mode)> {
     let file = proof_path(home);
     let text = std::fs::read_to_string(&file).ok()?;
-    let mode = std::fs::metadata(&file).ok()?.permissions().mode() & 0o777;
+    #[cfg(unix)]
+    let mode = {
+        use std::os::unix::fs::PermissionsExt;
+        Mode(std::fs::metadata(&file).ok()?.permissions().mode() & 0o777)
+    };
+    #[cfg(not(unix))]
+    let mode = Mode();
     Some((text, mode))
 }
 
-/// 시험이 증표 파일을 그 권한으로 써 둔다(보관 폴더는 만든다).
+/// 시험이 증표 파일을 그 권한으로 써 둔다(보관 폴더는 만든다). 윈도는 권한 비트가 없어 쓰기만 한다.
 pub fn write_proof(root: &Root, token: &str, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
     root.make_home();
     let file = proof_path(&root.home);
     std::fs::write(&file, token).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    #[cfg(not(unix))]
+    let _ = mode;
 }
 
 /// 증표는 소문자 16진수 64글자다.
@@ -448,12 +482,18 @@ pub enum Broken {
     /// 증표 파일이 없다(사칭은 아무 증표로나 답한다).
     Missing,
     /// 증표 파일이 0644다 — 남이 읽을 수 있으니 사칭이 그 증표로 맞는 요약값을 답해도 믿지 않는다.
+    /// (유닉스만: 윈도에는 권한 비트가 없고 서버 · CLI도 증표의 권한을 보지 않는다 — 58차)
+    #[cfg(unix)]
     Wide,
     /// 증표 파일은 0600인데 답이 다른 서버의 증표로 만든 것이다.
     Other,
 }
 
+#[cfg(unix)]
 pub const BROKEN: [Broken; 3] = [Broken::Missing, Broken::Wide, Broken::Other];
+/// 윈도: 권한 비트가 없어 "넓은 증표 파일"이라는 경우가 없다(58차).
+#[cfg(not(unix))]
+pub const BROKEN: [Broken; 2] = [Broken::Missing, Broken::Other];
 
 impl Broken {
     /// 보관 폴더를 그 경우로 차리고 사칭 서버를 세운다.
@@ -463,6 +503,7 @@ impl Broken {
                 root.make_home();
                 Impostor::start(Whoami::Proves(TOKEN_HOME.to_string())).await
             }
+            #[cfg(unix)]
             Broken::Wide => {
                 write_proof(root, TOKEN_HOME, 0o644);
                 Impostor::start(Whoami::Proves(TOKEN_HOME.to_string())).await

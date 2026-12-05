@@ -2,7 +2,9 @@
 
 use pi_agent::{GUIDELINE_BLOCK_NOTE, GUIDELINE_BLOCK_TITLE};
 use pi_journal::Mistake;
-use price_inha::{KIND_GUIDELINE, TEAM_GUIDELINES_FILE};
+use price_inha::KIND_GUIDELINE;
+#[cfg(unix)]
+use price_inha::TEAM_GUIDELINES_FILE;
 use serde_json::json;
 
 use crate::common::{Bench, MEMO_SYMBOL, events};

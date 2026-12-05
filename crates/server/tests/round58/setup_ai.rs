@@ -24,7 +24,13 @@ struct Root {
 impl Root {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let base = std::fs::canonicalize(dir.path()).unwrap();
+        // macOS의 임시 폴더는 다른 경로를 거치므로 실제 경로로 바꿔 둔다(윈도의 실제 경로는 `\\?\` 꼴이라
+        // 그대로 쓴다).
+        let base = if cfg!(unix) {
+            std::fs::canonicalize(dir.path()).unwrap()
+        } else {
+            dir.path().to_path_buf()
+        };
         let (user, home, bin) = (base.join("user"), base.join("pi-home"), base.join("bin"));
         std::fs::create_dir_all(&user).unwrap();
         std::fs::create_dir_all(&bin).unwrap();
@@ -37,14 +43,52 @@ impl Root {
     }
 
     /// `PATH`: 빈 폴더 + 시스템 폴더(그 안에 `claude`는 없다).
+    #[cfg(unix)]
     fn path_env(&self) -> String {
         format!("{}:/usr/bin:/bin", self.bin.display())
     }
 
+    /// `PATH`: 빈 폴더 + 시스템 폴더(윈도 — 가짜 `.cmd`를 돌리는 `cmd.exe`가 있다. 그 안에 `claude`는 없다).
+    #[cfg(not(unix))]
+    fn path_env(&self) -> String {
+        let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+        format!(
+            "{};{}",
+            self.bin.display(),
+            Path::new(&system).join("System32").display()
+        )
+    }
+
+    /// 로그인된 가짜 `claude`를 `PATH` 폴더에 놓는다(윈도: 같은 동작의 배치 파일 `claude.cmd` — 윈도는 확장자로
+    /// 실행 파일을 알아본다).
+    #[cfg(not(unix))]
+    fn install_fake_claude(&self) -> PathBuf {
+        let path = self.bin.join("claude.cmd");
+        let script = [
+            "@echo off".to_string(),
+            r#"if "%~1"=="--version" goto version"#.to_string(),
+            r#"if "%~1"=="auth" goto auth"#.to_string(),
+            "more >nul".to_string(),
+            "exit /b 1".to_string(),
+            ":version".to_string(),
+            "echo 2.1.316 (Claude Code)".to_string(),
+            "exit /b 0".to_string(),
+            ":auth".to_string(),
+            format!("echo {AUTH_JSON}"),
+            "exit /b 0".to_string(),
+            String::new(),
+        ]
+        .join("\r\n");
+        std::fs::write(&path, script).unwrap();
+        make_runnable(&path);
+        path
+    }
+
     /// 로그인된 가짜 `claude`를 `PATH` 폴더에 놓는다(공식 CLI의 버전 · 로그인 확인 모양).
+    #[cfg(unix)]
     fn install_fake_claude(&self) -> PathBuf {
         let path = self.bin.join("claude");
-        let auth = r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"max"}"#;
+        let auth = AUTH_JSON;
         let script = format!(
             "#!/bin/sh\ncase \"$1\" in\n--version) echo '2.1.316 (Claude Code)'; exit 0 ;;\n\
 auth) echo '{auth}'; exit 0 ;;\nesac\n/bin/cat > /dev/null\nexit 1\n"
@@ -54,6 +98,9 @@ auth) echo '{auth}'; exit 0 ;;\nesac\n/bin/cat > /dev/null\nexit 1\n"
         path
     }
 }
+
+/// 공식 CLI의 `auth status --json` 모양(로그인됨 · 구독).
+const AUTH_JSON: &str = r#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"max"}"#;
 
 #[cfg(unix)]
 fn make_runnable(path: &Path) {
@@ -79,13 +126,31 @@ impl Wizard {
             .unwrap()
             .port();
         let home = root.home.to_str().unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_price-inha"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_price-inha"));
+        command
             .args(["setup", "ai", "--stdin-answers", "--home", home])
             .args(["--port", &port.to_string()])
             .env_clear()
             .env("HOME", &root.user)
             .env("USERPROFILE", &root.user)
-            .env("PATH", root.path_env())
+            .env("PATH", root.path_env());
+        // 윈도: 소켓 · 임시 폴더 · 배치 파일 실행에 쓰는 운영체제 환경(비밀이 아니다)은 넘긴다 — `SystemRoot`가
+        // 없으면 자식이 루프백 연결도 열지 못한다.
+        #[cfg(not(unix))]
+        for name in [
+            "SystemRoot",
+            "SystemDrive",
+            "windir",
+            "ComSpec",
+            "PATHEXT",
+            "TEMP",
+            "TMP",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
