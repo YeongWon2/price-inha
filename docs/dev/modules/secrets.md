@@ -51,25 +51,7 @@
 - 끝남: 근거: 결정 24(메신저). server 39차의 DELETE /api/messenger/telegram은 등록한 봇 토큰을 지워야 하는데, 이 모듈에는 공급자… — 커밋 1a19634(red) · 8d94fc2(green) · 전문: `git show 27d5610:docs/dev/modules/secrets.md`
 
 ## 10차 작업 (2026-11-28 조정자, server 48차 남은 것 · 보안 검토 5 — 종류 · 칸 지우기)
-
-근거: server 48차. 시연에서 확인 없이 받아 둔 키가 다음 실제 실행의 확인에서 거절되면 server는 그 키를 지워야 하는데, 지우는 공개 길이 공급자 키(`remove_provider`)뿐이라 증권사 · AI API 키 · 자료 칸(DART · ECOS · FRED) · 백업 토큰은 지우지 못하고 "쓰지 않음"(`held`)으로 남겨 두었다. 거절된 비밀 값이 파일에 남는 것은 그 자체로 모자란 것이다.
-
-1. `SecretStore::remove(kind: KeyKind) -> Result<bool, SecretsError>`: 그 종류의 칸 줄을 **모두** `.env`에서 지운다(증권사는 `client_id` · `client_secret` 둘 다).
-2. `SecretStore::remove_slot(slot: KeySlot) -> Result<bool, SecretsError>`: 그 칸의 줄을 지운다.
-3. 규칙은 9차 `remove_provider`와 같다: 있어서 지웠으면 `true`, 없었으면(파일이 없을 때도) 파일을 건드리지 않고 `false`(오류 아님) / 등록과 같은 잠금 안에서 원자 쓰기(임시 파일 → 이름 바꾸기, 0600) — 실패하면 파일은 그대로 / 다른 종류 · 칸 · 공급자 · VAPID · 설명 · 모르는 줄은 글자 그대로 / 지운 뒤 읽기는 `None`, 상태는 등록 안 됨, 다시 열어도 없음 / **가리기는 남긴다**(9차 3번과 같다 — 지운 값도 이 보관소가 살아 있는 동안 `redact` · `contains_registered`의 대상, N8 · E38).
-4. 한 칸에 줄이 여럿이면(같은 이름이 두 번 — 옛 값과 새 값) 지우기 전에 줄 값 **하나하나**를 차례로 가리기 대상에 올린다(앞 값은 앞 값으로 밀려 계속 가린다). 세 지우기가 같은 몸통을 쓴다.
-5. 같은 칸 이름(`api_key`)을 가진 `KeyKind::Data`와 `KeySlot::Dart` 등은 줄 이름이 달라 서로 지우지 않는다.
-
-- 원본 동작 근거: 원본에 없음(우리 것) — 9차와 같다(A13 · 결정 24). 보관 방식(`.env` 줄, 0600, 원자 쓰기)은 Hermes와 같다(`docs/research/hermes-agent.md` 3.8 · 7.5).
-- 시험으로 확인할 것(`tests/round10.rs`): 지우면 `true` · 읽기 `None` · 상태 없음 / 없는 것은 `false`(파일도 만들지 않음) / 다른 종류 · 칸 · 공급자는 그대로 / 0600 · 파일에 값 없음 · 설명과 모르는 줄은 그대로 / 지운 값은 계속 가린다 / 다시 열어도 없음 / 다시 등록하면 읽힌다.
-
-### 대조
-
-| 시험 · 문서 경로 | 판정 | 근거 |
-|---|---|---|
-| 새 시험 `crates/secrets/tests/round10.rs` | 유지 | 새로 쓴다(red 먼저, 12개 중 11개 실패 확인) — server 48차 남은 것 · 보안 검토 5 |
-| 새 시험 `crates/secrets/tests/round10_dup.rs` | 유지 | 자동 보안 검토 MEDIUM secret-redaction-gap: 한 칸에 줄이 여럿이면 지울 때 줄 값 하나하나를 가리기 대상에 올린다(9차 `remove_provider`가 줄마다 올린 규칙과 같다). red 먼저(3개 모두 실패) — server 48차 남은 것 · 보안 검토 5 |
-| `crates/secrets/tests/`의 모든 기존 시험 | 유지 | 지우는 길 둘을 더할 뿐이다 — 등록 · 읽기 · 가리기 · 권한 · `remove_provider`의 지금 동작은 그대로 (server 48차 남은 것 · 보안 검토 5) |
+- 끝남: 근거: server 48차. 시연에서 확인 없이 받아 둔 키가 다음 실제 실행의 확인에서 거절되면 server는 그 키를 지워야 하는데, 지우는 공개 길이 공급… — 커밋 29077d6(red) · 08480cc(green) · 전문: `git show 0d926ca:docs/dev/modules/secrets.md`
 
 ## 하지 않는 것
 
