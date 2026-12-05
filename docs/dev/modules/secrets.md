@@ -126,3 +126,18 @@ D3 C3 C16 E4 E38 N8 N1 V46 D9 D7 E39
 | `crates/secrets/tests/`의 `#[cfg(unix)]` 권한 비트(0600) 시험들 | 유지 | Unix 권한 비트는 윈도에 같은 동작이 없어 `#[cfg(unix)]`로 둔다(지시서 11차 공통 원칙). 윈도에서 그 자리의 동작은 N1 · 구현 보고에 적는다 |
 | `crates/secrets/tests/`의 그 밖의 시험(round4 · round7 · round10 · round10_dup 등) | 유지 | 이번 차수와 무관 — 맥 · 리눅스 기대는 바꾸지 않는다(결정 37) |
 | `docs/dev/modules/secrets.md` 1~10차 규칙 | 유지 | 이번 차수는 플랫폼 이식뿐, 동작 규칙은 그대로(결정 37) |
+
+#### 동작 잠금으로 다시 엶 (2026-12-05 조정자 — 시험 준비만 바꾸고 구현은 그대로, QMIT 결정 2)
+
+### 대조
+
+| 시험 · 문서 경로 | 판정 | 근거 |
+|---|---|---|
+| `crates/secrets/tests/round3.rs` · `round6.rs` · `round8.rs` · `round9.rs` | 고침 | 지시서 11차 1번 — import · 도움 함수를 그것을 쓰는 Unix 전용 시험과 같은 플랫폼 조건으로 묶을 뿐, 시험 함수 · 기대는 그대로. 동작 잠금이라 고친 뒤에도 지금 구현에서 모두 통과해야 한다(결정 37 · QMIT 결정 2) |
+| `crates/secrets/tests/round2.rs::절대_경로인_환경_변수는_홈_폴더가_이상해도_그대로_받는다` | 고침 | 지시서 11차 2번 — 경로 준비만 그 플랫폼의 절대 경로로 바꾸고 기대는 그대로. `src`의 "절대 경로만 받는다"는 고치지 않으며 지금 구현에서 통과해야 한다(결정 37 · QMIT 결정 2) |
+| `crates/secrets/tests/secrets.rs::환경_변수_값이_있으면_그_경로가_보관_폴더다` | 고침 | 지시서 11차 2번 — 위와 같다(결정 37 · QMIT 결정 2) |
+| `crates/secrets/tests/secrets.rs::환경_변수가_없으면_홈_폴더_아래_기본_폴더다` | 고침 | 지시서 11차 2번 — 위와 같다(결정 37 · QMIT 결정 2) |
+| `crates/secrets/tests/`의 `#[cfg(unix)]` 권한 비트(0600) 시험들 | 유지 | 윈도에 같은 동작이 없어 `#[cfg(unix)]`로 둔다(지시서 11차 공통 원칙). 맥 · 리눅스에서는 그대로 돈다 |
+| `crates/secrets/tests/`의 그 밖의 시험(round4 · round7 · round10 · round10_dup 등) | 유지 | 이번 차수와 무관 — 동작 잠금이라 바꾸기 전과 뒤 모두 통과(QMIT 결정 2) |
+| `crates/secrets/src/` | 유지 | 동작 잠금 — 구현은 고치지 않는다(QMIT 결정 2) |
+| `docs/dev/modules/secrets.md` 1~10차 규칙 | 유지 | 이번 차수는 플랫폼 이식뿐, 동작 규칙은 그대로(결정 37) |
