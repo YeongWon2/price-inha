@@ -1,4 +1,4 @@
-# 가격인하(price-inha) 한 줄 설치 — 윈도(PowerShell 5.1 이상).
+﻿# 가격인하(price-inha) 한 줄 설치 — 윈도(PowerShell 5.1 이상).
 #
 #   irm https://raw.githubusercontent.com/YeongWon2/price-inha/main/install.ps1 | iex
 #

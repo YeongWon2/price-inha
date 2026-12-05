@@ -14,5 +14,5 @@
 - [ ] notify: 윈도에서 여러 프로세스가 동시에 처음 켜질 때의 경합(프로세스 안 Mutex만 있음) · 윈도 키 파일 ACL.
 - [ ] secrets: 윈도 ACL(0600 대응 없음) · `cfg(unix)` 시험 안에 묶인 "임시 파일이 남지 않는다" 확인을 플랫폼 공통으로 나누기.
 - [ ] server: 윈도에서 보지 않는 시험(round6 CLI 고르기 · 환경 허용 목록(E38 · N8 · V46, 보안 시험) · round7 · 8 꺼질 때 CLI 자식 정리 · round39 끄기 신호)을 `.cmd` 가짜로 옮기기 · round7 `relative_from_cwd`가 TEMP와 작업 폴더를 같은 드라이브로 가정 · 시험의 윈도 환경 넘기기 목록 5곳을 도우미 하나로 · `UNREACHABLE_WATCH` 6초 · round18/wake 흔들림 지켜보기.
-- [ ] `install.ps1`을 파일로 내려받아 Windows PowerShell 5.1에서 돌리면 문법 오류(BOM 없는 UTF-8을 ANSI로 읽음) — 지금은 `irm … | iex`로 우회.
+- [x] `install.ps1`을 파일로 내려받아 Windows PowerShell 5.1에서 돌리면 문법 오류(BOM 없는 UTF-8을 ANSI로 읽음) — 지금은 `irm … | iex`로 우회. → 처리: UTF-8 BOM을 붙임(PS 5.1 구문 오류 9 → 0)
 - [ ] 하네스(Python · bash)를 Rust(xtask)로 옮길지 검토 — 사용자 질문(2026-12-05), 배포 뒤로 미룸.
