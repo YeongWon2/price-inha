@@ -16,10 +16,27 @@ pub fn say_err(line: &str) {
     let _ = writeln!(err, "{line}");
 }
 
-/// 저장소 뿌리(이 크레이트 폴더의 부모).
+/// 저장소 뿌리. 지금 폴더가 든 git 저장소의 맨 위(옛 스크립트가 자기 위치에서 뿌리를 찾던 것과 같은 몫 —
+/// 다른 worktree · 시험용 가짜 저장소에서 같은 실행 파일을 돌려도 그 저장소를 본다). git 밖이면 이 크레이트의 부모.
 pub fn root() -> PathBuf {
     let here = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    here.parent().map(PathBuf::from).unwrap_or(here)
+    let fallback = here.parent().map(PathBuf::from).unwrap_or(here);
+    let top = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+    match top {
+        Ok(o) if o.status.success() => {
+            let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if text.is_empty() {
+                fallback
+            } else {
+                PathBuf::from(text)
+            }
+        }
+        _ => fallback,
+    }
 }
 
 /// 명령을 뿌리에서 돌려 (끝 코드, 표준 출력 + 표준 오류)를 돌려준다. 띄우지 못하면 끝 코드 127.
