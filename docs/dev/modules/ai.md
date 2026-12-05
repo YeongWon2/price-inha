@@ -111,5 +111,6 @@ D4 V31 E38 V47 D24 D10 V23
 | `crates/ai/tests/cli7.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
 | `crates/ai/tests/cli8.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
 | `crates/ai/tests/anthropic.rs` · `anthropic3.rs` · `anthropic4.rs` · `anthropic7.rs` | 유지 | Unix 전용 장치를 쓰지 않는다(가짜 HTTP 서버만) — 이번 차수와 무관 |
-| `crates/ai/tests/embedding10.rs` · `ollama10.rs` · `ollama11.rs` | 유지 | Unix 전용 장치를 쓰지 않는다 — 이번 차수와 무관 |
+| `crates/ai/tests/embedding10.rs` · `ollama11.rs` | 유지 | Unix 전용 장치를 쓰지 않는다 — 이번 차수와 무관 |
+| `crates/ai/tests/ollama10.rs::ollama가_꺼져_있으면_연결_실패다` · `ollama10.rs`의 check 연결 실패 시험 | 고침 | 조정자 추가(2026-12-05 N1 보고): 윈도는 닫힌 localhost 포트의 연결 거절이 약 2초 걸려(notify 7차에서 실측 2.0초) 시험의 시한에 먼저 걸린다(Timeout ≠ Connection). 시험 쪽 시한 준비만 늘리고 기대(연결 실패)와 구현은 그대로 — 지시서 12차 공통 원칙 |
 | `docs/dev/modules/ai.md` 1~11차 절 | 유지 | 맥 · 리눅스 동작과 기대를 바꾸지 않는다(지시서 12차 공통 원칙) |
