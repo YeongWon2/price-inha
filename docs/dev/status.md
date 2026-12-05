@@ -25,7 +25,7 @@ AI는 비밀값을 만들거나 넣지 않습니다. 아래는 사용자가 직�
 | H1 | 증권사 키(토스증권 Open API) 등록 | 실제 시세로 모의 운용 | 설정 화면 또는 `/keys` — `docs/dev/keys-needed.md` 3.1 |
 | H2 | AI 연결: Claude Code CLI 로그인 **또는** Anthropic API 키 | 투자 팀의 실제 판단 | `docs/dev/keys-needed.md` 3.2 |
 | H3 | 텔레그램 봇 토큰 등록 | 메신저 알림 · 조회 · 거절 · 전체 정지 | `docs/dev/keys-needed.md` 3.6 |
-| H4 | 윈도 · 리눅스 실기에서 설치 뒤 `price-inha demo` 실행 | 그 기기에서 돈다는 확인(맥은 확인함) | README의 한 줄 설치 |
+| H4 | 리눅스 실기에서 설치 뒤 `price-inha demo` 실행 | 그 기기에서 돈다는 확인(맥 · 윈도는 확인함 — 윈도 11, v0.1.3, 2026-12-06: `install.ps1` 파일 실행(PS 5.1) → `run --demo` 7878 응답 200) | README의 한 줄 설치 |
 | H5 | `docs/dev/architecture.toml`의 `[crates.pi-backup]` `external`에 `"flate2"` 한 단어 더하기 | 보관 파일 gzip 압축(결정 33). AI는 규칙 파일을 고칠 수 없습니다 | 더한 뒤 알려 주시면 합치기 커밋 `c9bfd3a`의 gzip 부분을 되살립니다 |
 | H6 | (선택) DART · ECOS · FRED · 네이버 뉴스 키, 백업 GitHub 토큰 | 공시 · 금리 · 뉴스 자료, 암호화 백업 | `docs/dev/keys-needed.md` 3.4 · 3.5 · 3.7 |
 
