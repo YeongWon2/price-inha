@@ -257,3 +257,35 @@ D2 D11 C2 C15 E3 M6 V6 V31 V32 N6 N8 E38 C3 C16 E4 V46 V51 D1
 - 공통 원칙: 맥 · 리눅스 동작과 시험의 기대는 바꾸지 않는다. 시험은 윈도에서도 컴파일 · clippy(테스트, `-D warnings`) · 실행이 통과한다. Unix에만 있는 장치(권한 비트 · 프로세스 그룹 · 신호 · `/bin/sh`)를 보는 시험은, 윈도에도 같은 결과를 내는 동작이 있으면 윈도용 준비로 같은 기대를 보게 하고, 윈도에 그 동작이 없으면 `#[cfg(unix)]`로 두되 윈도에서 그 자리의 동작이 무엇인지 보고에 적는다. 윈도에서 같은 동작을 만들려면 새 바깥 의존이 필요하면 더하지 말고 멈춰 보고한다.
 - 시험으로 확인할 것: 윈도 PC에서 이 모듈의 `cargo test` · clippy(테스트)가 통과하고, 맥 · 리눅스 시험 기대는 그대로다.
 - 하지 않는 것: 다른 크레이트, 새 바깥 의존.
+
+### 대조
+
+윈도 PC(윈도 11)에서 `cargo build -p price-inha --tests --keep-going`과 컴파일되는 시험 대상 61개를 실제로 돌려 본 결과로 정했다. 컴파일이 안 되는 대상(lib 시험 · `server` · `round7` · `round8` · `round38` · `round39`)은 고친 뒤에야 실행 실패가 드러나므로 3번에 따라 그때 더 맞춘다.
+
+| 시험 · 문서 경로 | 판정 | 근거 |
+|---|---|---|
+| `crates/server/src/cli/proof.rs::tests::증표_파일의_모양과_권한을_따진다` | 고침 | 지시서 50차 1번 — `home_with`가 `std::os::unix`(권한 비트)를 써서 lib 시험이 컴파일되지 않는다. 윈도의 구현(58차 `private_to_me`)은 권한을 보지 않으므로 권한 비트 기대(0o644 · 0o700 거절)는 `#[cfg(unix)]`, 모양 기대(64자 · 줄바꿈 거절)는 윈도에서도 본다. 맥 · 리눅스 기대는 그대로 |
+| `crates/server/tests/round6/mod.rs`(`server` 대상) | 고침 | 지시서 50차 1번 — 맨 위 `use std::os::unix::fs::{MetadataExt, PermissionsExt}`로 대상 전체가 컴파일되지 않는다(`from_mode` · `mode` · `mtime` · `mtime_nsec`). 가짜 CLI는 `#!/bin/sh` 스크립트이고 작업 폴더 0700을 본다 — 윈도에 같은 동작이 없는 시험은 `#[cfg(unix)]`, 시각 비교(`옛_auth_json은_…`)처럼 std(`modified()`)로 같은 기대를 볼 수 있는 곳은 윈도용 준비로 맞춘다. 기대는 그대로 |
+| `crates/server/tests/round7.rs` | 고침 | 지시서 50차 1번 — 맨 위 `PermissionsExt` import, 가짜 CLI(`#!/bin/sh` · `/bin/sleep` · `/bin/kill`)로 컴파일되지 않는다. 같은 원칙(가짜 CLI · 신호를 쓰는 시험은 `#[cfg(unix)]`, 나머지는 윈도에서도 돈다). 기대는 그대로 |
+| `crates/server/tests/round8.rs` | 고침 | 지시서 50차 1번 — round7과 같은 까닭(맨 위 `PermissionsExt`, `/bin/sh` 가짜 CLI · `/bin/kill`). 기대는 그대로 |
+| `crates/server/tests/round38/common.rs` | 고침 | 지시서 50차 1번 — `FakeCli::new`의 `PermissionsExt` · `#!/bin/sh` 스크립트로 `round38` 대상이 컴파일되지 않는다. 가짜 CLI를 쓰는 시험(`ai` · `flow` · `guard` · `keys` · `noserver` · `open` · `run`)은 윈도에 같은 동작이 없으면 `#[cfg(unix)]`, 아니면 윈도용 준비. 기대는 그대로 |
+| `crates/server/tests/round39/common.rs` | 고침 | 지시서 50차 1번 — `make_home` · `read_proof` · `write_proof`의 권한 비트로 `round39` 대상이 컴파일되지 않는다. 윈도는 보관 폴더 · 증표의 권한을 보지 않으므로(58차) 권한 비트를 쓰는 기대는 `#[cfg(unix)]`, 증표 내용 기대는 윈도에서도 본다 |
+| `crates/server/tests/round16/binary.rs` | 고침 | 지시서 50차 1번 — `files_under` import가 `#[cfg(unix)]` 시험에서만 쓰여 윈도 clippy(`-D warnings`)에서 경고 |
+| `crates/server/tests/round16/binary.rs::log_file을_주면_기록이_그_파일에_생긴다` | 고침 | 지시서 50차 3번 — 윈도 실행 실패("주소를 열지 못했습니다: uncategorized error"). `env_clear()`가 윈도 소켓에 필요한 `SystemRoot`까지 지운다. 윈도 준비만 그 환경을 넘긴다. 기대는 그대로 |
+| `crates/server/tests/round16/service.rs::linux_정의의_칸과_dry_run의_명령_순서` | 고침 | 지시서 50차 3번 — 윈도 실행 실패. 윈도 임시 경로의 `\`를 구현이 systemd 인용 규칙대로 `"C:\\…"`로 적는데 기대는 날 경로다. 윈도 준비(또는 윈도에서 기대 문자열을 인용 규칙으로 만든다)만 고친다. 맥 · 리눅스 기대는 그대로 |
+| `crates/server/tests/round60/ledger.rs` | 고침 | 지시서 50차 1번 — `TEAM_GUIDELINES_FILE` import가 `#[cfg(unix)]` 블록에서만 쓰여 윈도 경고 |
+| `crates/server/tests/round72/main.rs` | 고침 | 지시서 50차 1번 — 변수 `path`가 `#[cfg(unix)]` 블록에서만 쓰여 윈도 경고 |
+| `crates/server/tests/round64/live.rs`(round68이 씀) | 유지 | 윈도에서 컴파일 · clippy(테스트) 경고 없음, `round68` 8개 통과. 고칠 것이 드러나지 않았다 |
+| `crates/server/tests/round22/ai_cap.rs::설정에_하루_ai_호출_상한을_적으면_그_값이_쓰이고_비우면_상한이_없다` | 고침 | 지시서 50차 3번 — 윈도 실행 실패(`InvalidValue { name: "--home" }`). 드라이브 없는 `/…` 경로는 윈도에서 절대 경로가 아니다. 윈도 준비는 드라이브 있는 절대 경로를 준다. 기대는 그대로 |
+| `crates/server/tests/round22/ai_cap.rs::하루_ai_호출_상한이_정수가_아니거나_0이면_받지_않는다` | 고침 | 지시서 50차 3번 — 위와 같은 까닭 |
+| `crates/server/tests/round67/place.rs`(4개: `home을_주면_…` · `보관_폴더를_주지_않으면_…` · `직접_준_포트는_…` · `환경_변수의_보관_폴더도_…`) | 고침 | 지시서 50차 3번 — 윈도 실행 실패(`HomeNotFound` · `InvalidValue`). `/u` · `/srv/pi` 같은 드라이브 없는 경로가 윈도에서 절대 경로가 아니다. 윈도 준비는 드라이브 있는 경로로, 기대(`-demo` 붙임 · 그대로 씀)는 그대로 |
+| `crates/server/tests/round67/pace.rs`(2개) · `crates/server/tests/round67/plan.rs`(2개) | 고침 | 지시서 50차 3번 — 위와 같은 까닭(`Some(Path::new("/u"))` → `HomeNotFound`) |
+| `crates/server/tests/round40/wizard.rs::setup_messenger는_토큰에서_코드를_거쳐_연결까지_가고_출력에_토큰이_없다` | 고침 | 지시서 50차 3번 — 윈도 실행 실패("도는 서버가 없습니다"). `Wizard::spawn`의 `env_clear()`가 `SystemRoot`를 지워 자식이 떠 있는 서버에 닿지 못한다(`PATH`도 `/usr/bin:/bin`). 윈도 준비만 고친다. 기대는 그대로 |
+| `crates/server/tests/round40/wizard.rs::setup_messenger에서_빈_토큰_줄이면_건너뛰고_아무것도_부르지_않는다` | 고침 | 지시서 50차 3번 — 위와 같은 까닭 |
+| `crates/server/tests/round58/setup_ai.rs::claude가_없으면_설치와_로그인을_안내하고_엔터_뒤에_다시_찾는다` | 고침 | 지시서 50차 3번 — 윈도 실행 실패. 가짜 `claude`가 `#!/bin/sh` 스크립트라 윈도에서 찾거나 돌 수 없다(`env_clear()`로 `SystemRoot`도 없음). 윈도에 같은 가짜가 없으면 `#[cfg(unix)]`로 두고 윈도 동작을 보고에 적는다 |
+| `crates/server/tests/round58/setup_ai.rs::안내_뒤에_설치하고_엔터를_누르면_찾아서_빈_줄이_cli를_고른다` | 고침 | 지시서 50차 3번 — 위와 같은 까닭 |
+| `crates/server/tests/round18/wake.rs::새_공시와_새_뉴스가_뉴스_공시_시세_담당을_깨우고_다시_켜도_같은_것으로_두_번_깨우지_않는다` | 열어 둠 | 윈도 전체 실행에서만 실패하고 혼자 돌리면 통과한다. 윈도 탓(닫힌 로컬 포트 연결 거절이 약 2초)인지 부하 탓인지 가리지 못했다 — N1이 전체 실행에서 다시 보고 윈도 탓이면 3번으로 준비를 고친다 |
+| `crates/server/tests/e2e/support/demo-server.mjs` | 고침 | 지시서 50차 2번 — 실행 파일을 `target/debug/price-inha`로 찾는다. 윈도(`process.platform === "win32"`)는 `price-inha.exe`. 맥 · 리눅스는 그대로 |
+| 이미 `#[cfg(unix)]`로 나뉜 시험(`round11/phone.rs` · `round16/common.rs` · `round16/doctor.rs` · `round17/carry.rs` · `round19/main.rs`의 `memory` · `round61/archive.rs` · `round65/log_file.rs`) | 유지 | 윈도에서 컴파일 · 실행이 통과한다. 윈도의 그 자리 동작은 권한 비트를 걸지도 보지도 않는 것(58차) |
+| 그 밖의 server 시험(윈도에서 통과한 나머지 대상 · `tests/web/` 화면 시험) | 유지 | 이번 차수와 무관 — 윈도에서 그대로 통과하거나 플랫폼 장치를 쓰지 않는다 |
+| `docs/dev/modules/server.md` 앞 차수의 권한 규칙(0600 · 0700) · 58차 윈도 규칙 | 유지 | 결정 37 — 맥 · 리눅스 동작과 기대는 바꾸지 않는다 |
