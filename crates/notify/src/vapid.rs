@@ -152,15 +152,26 @@ fn restrict_permissions(_path: &Path) -> Result<(), Error> {
 }
 
 /// 비밀 폴더 자체에 배타 잠금을 건다(잠금 파일을 따로 만들지 않는다: 폴더에는 키 파일만 남는다).
-/// 돌려준 값을 놓으면(drop) 풀린다. Unix가 아니면 잠그지 않는다.
+/// 돌려준 값을 놓으면(drop) 풀린다.
+#[cfg(unix)]
 fn lock_folder(secret_dir: &Path) -> Result<fs::File, Error> {
     let fail = |what: &str, e: std::io::Error| Error::KeyFile(format!("{what}: {}", e.kind()));
     let folder = fs::File::open(secret_dir).map_err(|e| fail("비밀 폴더를 열지 못했다", e))?;
-    #[cfg(unix)]
     folder
         .lock()
         .map_err(|e| fail("비밀 폴더에 잠금을 걸지 못했다", e))?;
     Ok(folder)
+}
+
+/// Unix가 아니면(윈도는 폴더를 파일처럼 열 수 없다) 프로세스 사이 잠금은 걸지 않고,
+/// 같은 프로세스 안의 스레드끼리만 한 번에 하나씩 하게 한다(지시서 7차 1번).
+/// 돌려준 값을 놓으면(drop) 풀린다.
+#[cfg(not(unix))]
+fn lock_folder(_secret_dir: &Path) -> Result<std::sync::MutexGuard<'static, ()>, Error> {
+    static IN_PROCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    Ok(IN_PROCESS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner))
 }
 
 /// 임시 키 파일 이름의 앞부분. 백업 · 정리에서 이 모양을 남은 임시 파일로 본다.
