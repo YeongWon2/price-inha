@@ -95,3 +95,21 @@ D4 V31 E38 V47 D24 D10 V23
 - 공통 원칙: 맥 · 리눅스 동작과 시험의 기대는 바꾸지 않는다. 시험은 윈도에서도 컴파일 · clippy(테스트, `-D warnings`) · 실행이 통과한다. Unix에만 있는 장치(권한 비트 · 프로세스 그룹 · 신호 · `/bin/sh`)를 보는 시험은, 윈도에도 같은 결과를 내는 동작이 있으면 윈도용 준비로 같은 기대를 보게 하고, 윈도에 그 동작이 없으면 `#[cfg(unix)]`로 두되 윈도에서 그 자리의 동작이 무엇인지 보고에 적는다. 윈도에서 같은 동작을 만들려면 새 바깥 의존이 필요하면 더하지 말고 멈춰 보고한다.
 - 시험으로 확인할 것: 윈도 PC에서 이 모듈의 `cargo test` · clippy(테스트)가 통과하고, 맥 · 리눅스 시험 기대는 그대로다.
 - 하지 않는 것: 다른 크레이트, 새 바깥 의존.
+
+### 대조
+
+| 시험 · 문서 경로 | 판정 | 근거 |
+|---|---|---|
+| `crates/ai/src/cli/process.rs` 시험 모듈 | 고침 | 지시서 12차 1번 — `/bin/sleep` · `/bin/sh` · `process_group` · `std::os::unix`를 윈도에서도 컴파일되게. 기대는 그대로 |
+| `crates/ai/src/cli/check.rs` 시험 모듈 | 고침 | 지시서 12차 1번 — 위와 같다 |
+| `crates/ai/tests/cli.rs` | 고침 | 지시서 12차 2번 — `/bin/sh` 가짜 CLI에 윈도용 가짜 CLI 준비를 더한다. 기대는 그대로 |
+| `crates/ai/tests/cli3.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
+| `crates/ai/tests/cli4.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
+| `crates/ai/tests/cli4_shutdown_race.rs` | 고침 | 지시서 12차 2 · 3번 — `/bin/sh` 가짜 CLI · `/bin/ps` 자식 목록 · `PermissionsExt`. 윈도 정리 동작(`os.rs`의 `taskkill /T`)으로 같은 기대(남는 자식 없음)를 보게 하거나, 볼 수 없으면 `#[cfg(unix)]`로 두고 윈도 동작을 보고(지시서 12차 공통 원칙) |
+| `crates/ai/tests/cli5.rs` | 고침 | 지시서 12차 2 · 3번 — `/bin/sh` · `/bin/ps` 상태(좀비) · `std::os::unix::ffi` · `PermissionsExt`. 묶음 정리 · 손주 끝내기 시험은 위 줄과 같은 원칙 |
+| `crates/ai/tests/cli6.rs` | 고침 | 지시서 12차 2번 — 윈도용 가짜 CLI 준비. 기대는 그대로 |
+| `crates/ai/tests/cli7.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
+| `crates/ai/tests/cli8.rs` | 고침 | 지시서 12차 2번 — 위와 같다 |
+| `crates/ai/tests/anthropic.rs` · `anthropic3.rs` · `anthropic4.rs` · `anthropic7.rs` | 유지 | Unix 전용 장치를 쓰지 않는다(가짜 HTTP 서버만) — 이번 차수와 무관 |
+| `crates/ai/tests/embedding10.rs` · `ollama10.rs` · `ollama11.rs` | 유지 | Unix 전용 장치를 쓰지 않는다 — 이번 차수와 무관 |
+| `docs/dev/modules/ai.md` 1~11차 절 | 유지 | 맥 · 리눅스 동작과 기대를 바꾸지 않는다(지시서 12차 공통 원칙) |
