@@ -22,6 +22,7 @@ use tokio::time::Instant;
 
 use super::command;
 use super::groups::{KILL_COMMAND, kill_lingering_with, signal_group_with};
+use super::os::SIGNAL_AFTER_REAP;
 use super::{CLI_MIN_VERSION, ClaudeCliConfig, CliCheck, CliStatus, CliVersion};
 
 /// 확인 명령이 제한을 넘긴 뒤에도 출력을 읽어 버리며 스스로 끝나기를 기다리는 시간.
@@ -278,9 +279,12 @@ async fn keep(
         ender,
     } = watch;
     let pgid = child.id();
+    // 읽는 끝은 끝내기를 마칠 때까지 쥐고 있는다: 기다리기를 그만두며 놓으면 자식이 쓰기 실패로 먼저 죽어
+    // (윈도) 프로세스 나무에서 끊긴 손주를 `taskkill /T`가 찾지 못한다.
+    let mut stdout = stdout;
     let finished = {
         let finished = async {
-            let read = drain(stdout, cap).await;
+            let read = drain(stdout.as_mut(), cap).await;
             (child.wait().await, read)
         };
         let settled = async {
@@ -304,7 +308,8 @@ async fn keep(
         Some((Ok(status), read)) => {
             // 거뒀다. 묶음에 남은 손주에 `SIGTERM`, 유예 뒤에도 남으면 `SIGKILL`(6차 1).
             let until = Instant::now().checked_add(ender.grace);
-            if ender.signal("TERM", pgid).await {
+            // 윈도는 거둔 뒤 그 번호에 보내지 않는다(번호가 곧 다시 쓰인다 — os.rs).
+            if SIGNAL_AFTER_REAP && ender.signal("TERM", pgid).await {
                 ender.linger(pgid, until).await;
             }
             read.map(|stdout| Output {
@@ -318,15 +323,16 @@ async fn keep(
             None
         }
     };
+    drop(stdout);
     drop(mark);
     let _ = done.send(output);
 }
 
 /// 표준 출력을 끝까지 읽는다. 상한까지만 모으고, 넘치면 나머지는 읽어 버리고 `None`.
 /// 읽기 오류도 `None`.
-async fn drain(pipe: Option<ChildStdout>, cap: usize) -> Option<Vec<u8>> {
+async fn drain(pipe: Option<&mut ChildStdout>, cap: usize) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
-    let Some(mut pipe) = pipe else {
+    let Some(pipe) = pipe else {
         return Some(buf);
     };
     let mut overflow = false;

@@ -40,6 +40,16 @@ pub(super) fn kill_args_for(windows: bool, signal: &str, pgid: u32) -> Option<Ve
     Some(args)
 }
 
+/// 신호 명령이 떠서 실패로 끝났어도 그 신호를 보낸 것으로 보는가.
+///
+/// 윈도의 강제 없는 `taskkill /T`(`TERM` 자리)는 창 없는 콘솔 프로세스에 실패(128)로 끝나지만 묶음은 그대로
+/// 살아 있다. 이것을 "보내지 못함"으로 보고 자식 하나만 끝내는 `start_kill`로 물러서면, 부모가 먼저 사라져
+/// 유예 뒤 `taskkill /T /F`가 나무를 찾지 못해 손주가 남는다. 그래서 윈도의 `TERM`은 명령이 떠서 끝났으면
+/// 보낸 것으로 보고 유예 뒤 강제 끝내기(`KILL` → `/T /F`)에 맡긴다. 유닉스는 성공으로 끝난 것만 보낸 것이다.
+pub(super) fn sent_even_if_refused(signal: &str) -> bool {
+    cfg!(windows) && signal == "TERM"
+}
+
 /// 이 운영체제의 신호 명령 인자.
 pub(super) fn kill_args(signal: &str, pgid: u32) -> Option<Vec<String>> {
     kill_args_for(cfg!(windows), signal, pgid)

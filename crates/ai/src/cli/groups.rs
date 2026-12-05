@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{Notify, oneshot};
 
 use super::CLI_STDIN_CLOSE_WAIT;
+use super::os::sent_even_if_refused;
 
 /// 그룹에 신호를 보내는 시스템 명령(유닉스 `/bin/kill`, 윈도 `taskkill` — [`super::os`]).
 pub(super) const KILL_COMMAND: &str = super::os::KILL_COMMAND;
@@ -170,7 +171,8 @@ impl Groups {
 }
 
 /// `program`을 신호 명령으로 써서 그룹 전체에 신호를 보낸다(`kill -<신호> -- -<그룹>`).
-/// 막히는 함수 안에서 쓴다. 신호 명령이 떠서 성공으로 끝났으면 참.
+/// 막히는 함수 안에서 쓴다. 신호 명령이 떠서 성공으로 끝났으면 참(윈도의 `TERM`은 떠서 끝났으면 참 —
+/// [`sent_even_if_refused`]).
 pub(super) fn signal_group(program: &Path, signal: &str, pgid: u32) -> bool {
     let Some(args) = kill_args(signal, pgid) else {
         return false;
@@ -181,7 +183,7 @@ pub(super) fn signal_group(program: &Path, signal: &str, pgid: u32) -> bool {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .is_ok_and(|s| s.success())
+        .is_ok_and(|s| s.success() || sent_even_if_refused(signal))
 }
 
 /// [`KILL_COMMAND`]로 그룹 전체에 신호를 보내는 비동기판.
@@ -189,7 +191,8 @@ pub(super) async fn signal_group_async(signal: &str, pgid: u32) -> bool {
     signal_group_with(Path::new(KILL_COMMAND), signal, pgid).await
 }
 
-/// `program`을 신호 명령으로 써서 그룹 전체에 신호를 보낸다. 떠서 성공으로 끝났으면 참.
+/// `program`을 신호 명령으로 써서 그룹 전체에 신호를 보낸다. 떠서 성공으로 끝났으면 참
+/// (윈도의 `TERM`은 떠서 끝났으면 참 — [`sent_even_if_refused`]).
 pub(super) async fn signal_group_with(program: &Path, signal: &str, pgid: u32) -> bool {
     let Some(args) = kill_args(signal, pgid) else {
         return false;
@@ -201,7 +204,7 @@ pub(super) async fn signal_group_with(program: &Path, signal: &str, pgid: u32) -
         .stderr(Stdio::null())
         .status()
         .await
-        .is_ok_and(|s| s.success())
+        .is_ok_and(|s| s.success() || sent_even_if_refused(signal))
 }
 
 /// 그룹에 `SIGTERM`을 보낸 뒤 `until`까지 그룹이 비기를 기다리고, 그때도 남아 있으면 `SIGKILL`을
