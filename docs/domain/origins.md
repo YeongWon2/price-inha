@@ -141,3 +141,4 @@
 
 - (2026-12-06 · 2026-12-06-ai-harness-audit · agent · ai · server) 캐시 · 사용량 기록 · thinking 되돌리기 · effort · 서버 쪽 대체 모델 · 거절과 잘림 구분 · 도구 사용법 · 고장 신고 도구 — 원본에 없음(Claude API 공식 문서와 하네스 점검을 따름).
 - (2026-12-06 · 2026-12-06-docs-restructure-rest · server) 문서 정리라 원본 동작과 상관없어요 — 원본에 없음.
+- (2026-12-06 · 2026-12-07-release-pipeline · server) 개발 도구라 원본 동작과 상관없어요 — 원본에 없음.
