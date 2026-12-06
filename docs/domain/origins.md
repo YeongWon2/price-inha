@@ -138,3 +138,5 @@
 ## 작업에서 더한 근거
 
 <!-- cargo pi task close가 여기에 덧붙여요 -->
+
+- (2026-12-06 · 2026-12-06-ai-harness-audit · agent · ai · server) 캐시 · 사용량 기록 · thinking 되돌리기 · effort · 서버 쪽 대체 모델 · 거절과 잘림 구분 · 도구 사용법 · 고장 신고 도구 — 원본에 없음(Claude API 공식 문서와 하네스 점검을 따름).
