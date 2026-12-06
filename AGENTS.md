@@ -10,6 +10,7 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 | 구조 · 계약 · 오류 · 작업 · 검증 번호 | `docs/product/stock-team/dev.md` |
 | 원칙 P1~P22 | `docs/product/principles.md` |
 | 구현 파이프라인 (반드시 따른다) | `docs/dev/pipeline.md` |
+| 검사 · 파이프라인 CLI(`cargo pi`) 설계 — 옮기는 중 | `docs/dev/cli.md` |
 | 아키텍처 · 컨벤션 규칙 (기계가 검사) | `docs/dev/architecture.toml` |
 | 모듈별 작업 지시서 | `docs/dev/modules/<모듈>.md` |
 | 원본(Hermes · DeskRPG · OpenClaw)의 동작 조사 | `docs/research/` |
