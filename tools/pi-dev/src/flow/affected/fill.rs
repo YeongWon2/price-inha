@@ -23,7 +23,8 @@ impl Ctx<'_> {
         for m in &tests {
             let f = self.rust_fp(&mut ids, &mut tools, &tree, m, &refs);
             p.set(format!("FP_{m}"), f.clone());
-            for (unit, label, list) in [("test", "3 테스트", &mut run_tests), ("clippy", "2 clippy", &mut run_clippy)] {
+            for (unit, label, list) in [("test", "3 테스트", &mut run_tests), ("clippy", "2 clippy", &mut run_clippy)]
+            {
                 if let Some(at) = cache.passed(&format!("{unit}:{m}"), &f, None) {
                     p.notes.push(format!("캐시: {label} {m} — 같은 입력으로 {at} 통과 (지문 {}, {})", &f[..8], why[m]));
                 } else {
@@ -79,7 +80,8 @@ impl Ctx<'_> {
 
     fn web_unit(&self, p: &mut Plan, m: &str, env: &mut Env<'_>) {
         let root = &self.repo.root;
-        let wp = if self.why_all.is_some() { WebPlan::all() } else { web::plan(root, m, &self.data.files, &mut p.notes) };
+        let wp =
+            if self.why_all.is_some() { WebPlan::all() } else { web::plan(root, m, &self.data.files, &mut p.notes) };
         let w = [format!("crates/{m}/web"), format!("crates/{m}/tests/web"), format!("crates/{m}/tests/e2e")];
         let mut parts = env.ids.get(root, env.tree, &rule_paths(&w.iter().map(String::as_str).collect::<Vec<_>>()));
         parts.push(env.tools.version(root, &["node", "-v"]));
@@ -124,15 +126,15 @@ impl Ctx<'_> {
         p.set(format!("E2E_{m}"), e);
         p.set(format!("SPECS_{m}"), wp.specs.join(" "));
         if v == "none" {
-            p.notes.push(format!("건너뜀: 3w 화면 시험 (vitest): {m} — 까닭(영향 없음: 화면 · 화면 시험 파일이 안 바뀜)"));
+            p.notes
+                .push(format!("건너뜀: 3w 화면 시험 (vitest): {m} — 까닭(영향 없음: 화면 · 화면 시험 파일이 안 바뀜)"));
         }
         if b == "none" {
             p.notes.push(format!("건너뜀: 3w 화면 빌드 · dist 대조: {m} — 까닭(영향 없음: web/ 이 안 바뀜)"));
         }
         if e == "none" {
-            p.notes.push(format!(
-                "건너뜀: 3e 브라우저 e2e: {m} — 까닭(영향 없음: 화면 · HTTP 경로 · e2e 시험이 안 바뀜)"
-            ));
+            p.notes
+                .push(format!("건너뜀: 3e 브라우저 e2e: {m} — 까닭(영향 없음: 화면 · HTTP 경로 · e2e 시험이 안 바뀜)"));
         }
     }
 }

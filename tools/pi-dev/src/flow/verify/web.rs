@@ -222,3 +222,28 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{BROWSER_JS, web_deps};
+    use crate::core::proc::Cmd;
+
+    /// 브라우저 e2e: chromium이 없으면 실패로 본다(옛 selftest). 화면 의존이 필요해 `PI_SELFTEST=1`일 때만.
+    #[test]
+    fn missing_chromium_fails() {
+        if std::env::var("PI_SELFTEST").as_deref() != Ok("1") {
+            return;
+        }
+        let w = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/server/web");
+        assert!(web_deps(&w).ok(), "화면 의존을 깔지 못함");
+        let empty = std::env::temp_dir().join(format!("pi-no-browsers-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&empty);
+        let o = Cmd::new("node")
+            .cwd(&w)
+            .args(["-e", BROWSER_JS])
+            .env("PLAYWRIGHT_BROWSERS_PATH", &empty.to_string_lossy())
+            .run_merged();
+        let _ = std::fs::remove_dir_all(&empty);
+        assert!(!o.ok() && o.stdout.contains("Playwright chromium"), "{}", o.stdout);
+    }
+}

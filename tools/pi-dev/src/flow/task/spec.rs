@@ -247,17 +247,6 @@ fn check_reconcile(spec: &Spec, out: &mut Vec<String>) {
     }
 }
 
-/// 스펙에서 dev.md 번호들.
-#[must_use]
-pub fn ids(spec: &Spec) -> Vec<String> {
-    let text = spec.section("필수 번호").map(|b| b.join("\n")).unwrap_or_default();
-    let mut v: Vec<String> =
-        IDS.as_ref().map(|r| r.find_iter(&text).map(|m| m.as_str().to_string()).collect()).unwrap_or_default();
-    v.sort();
-    v.dedup();
-    v
-}
-
 /// 작업내용 `### <모듈>` 아래에 글머리를 더한 새 스펙 글.
 #[must_use]
 pub fn add_work_item(text: &str, module: &str, item: &str) -> String {
@@ -297,7 +286,7 @@ pub fn add_work_item(text: &str, module: &str, item: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Spec, add_work_item, check, check_item, check_note, ids};
+    use super::{Spec, add_work_item, check, check_item, check_note};
 
     const GOOD: &str = "# 빈 주문 막기\n\n> 팀장이 빈 주문을 보내지 않게 돼요.\n\n## 요구사항\n\n- 수량 0 주문은 거절돼야 해요.\n\n## 작업내용\n\n### paper\n\n- 수량이 0이면 주문을 받지 않고 이유를 돌려줘요.\n\n## 필수 번호\n\n- E34\n\n## 원본 동작 근거\n\n- 원본에 없음\n\n## AI가 정한 것\n\n## 기술 참고\n";
 
@@ -313,7 +302,6 @@ mod tests {
             s.work(),
             vec![("paper".to_string(), vec!["수량이 0이면 주문을 받지 않고 이유를 돌려줘요.".to_string()])]
         );
-        assert_eq!(ids(&s), vec!["E34".to_string()]);
     }
 
     #[test]

@@ -1,7 +1,6 @@
 //! 바깥 프로그램 부르기. 셸을 거치지 않고 인자 배열로 넘긴다(PD10).
 
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -35,23 +34,13 @@ pub struct Cmd {
     args: Vec<String>,
     cwd: Option<PathBuf>,
     env: BTreeMap<String, String>,
-    env_remove: Vec<String>,
     clear: bool,
-    stdin: Option<String>,
 }
 
 impl Cmd {
     #[must_use]
     pub fn new(program: &str) -> Self {
-        Self {
-            program: program_name(program),
-            args: Vec::new(),
-            cwd: None,
-            env: BTreeMap::new(),
-            env_remove: Vec::new(),
-            clear: false,
-            stdin: None,
-        }
+        Self { program: program_name(program), args: Vec::new(), cwd: None, env: BTreeMap::new(), clear: false }
     }
 
     #[must_use]
@@ -82,22 +71,10 @@ impl Cmd {
         self
     }
 
-    #[must_use]
-    pub fn env_remove(mut self, k: &str) -> Self {
-        self.env_remove.push(k.to_string());
-        self
-    }
-
     /// 물려받은 환경을 모두 비운다(`env -i`). 필요한 것은 `env`로 다시 넣는다.
     #[must_use]
     pub fn clear_env(mut self) -> Self {
         self.clear = true;
-        self
-    }
-
-    #[must_use]
-    pub fn stdin(mut self, s: &str) -> Self {
-        self.stdin = Some(s.to_string());
         self
     }
 
@@ -121,9 +98,6 @@ impl Cmd {
         if self.clear {
             c.env_clear();
         }
-        for k in &self.env_remove {
-            c.env_remove(k);
-        }
         for (k, v) in &self.env {
             c.env(k, v);
         }
@@ -135,15 +109,12 @@ impl Cmd {
     pub fn run(&self) -> Output {
         let mut c = self.build();
         c.stdout(Stdio::piped()).stderr(Stdio::piped());
-        c.stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
-        let Ok(mut child) = c.spawn() else {
+        c.stdin(Stdio::null());
+        let Ok(child) = c.spawn() else {
             return Output {
                 code: 127, stdout: String::new(), stderr: format!("{}: 실행할 수 없음\n", self.program)
             };
         };
-        if let (Some(input), Some(mut w)) = (&self.stdin, child.stdin.take()) {
-            let _ = w.write_all(input.as_bytes());
-        }
         match child.wait_with_output() {
             Ok(o) => Output {
                 code: o.status.code().unwrap_or(1),

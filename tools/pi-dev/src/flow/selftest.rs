@@ -56,7 +56,9 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         .env("PI_SELFTEST", "1")
         .status();
     if code != 0 {
-        println!("✗ 검사기 자체 시험 실패 — 고치기: 위 실패한 시험을 본다. 검사기를 고쳤다면 시험이 옛 동작을 잠근 것인지 먼저 본다");
+        println!(
+            "✗ 검사기 자체 시험 실패 — 고치기: 위 실패한 시험을 본다. 검사기를 고쳤다면 시험이 옛 동작을 잠근 것인지 먼저 본다"
+        );
         return 1;
     }
     let h = rules_hash(repo);

@@ -5,7 +5,7 @@ resolver = "3"
 # 판은 여기 한 곳에서 정한다(PD31, 결정 5와 같은 뜻). 새 바깥 의존은 사용자 승인으로만(결정 8).
 [workspace.dependencies]
 hex = "0.4.3"
-regex = { version = "=1.13.1", default-features = false, features = ["std", "unicode-perl"] }
+regex = { version = "=1.13.1", default-features = false, features = ["std", "unicode-perl", "perf-dfa"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"

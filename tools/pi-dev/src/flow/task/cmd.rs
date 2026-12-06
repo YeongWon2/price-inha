@@ -47,7 +47,13 @@ fn save_state(t: &TaskPaths, s: &State) -> Result<(), String> {
     util::write(&t.state, &(text + "\n"))
 }
 
-fn load_progress(t: &TaskPaths) -> Result<Progress, String> {
+/// 시험을 잠근 할 일 번호들(수정 전 훅이 본다).
+#[must_use]
+pub fn locked_ids(t: &TaskPaths) -> std::collections::BTreeSet<String> {
+    load_state(t).tests.into_keys().collect()
+}
+
+pub fn load_progress(t: &TaskPaths) -> Result<Progress, String> {
     let text = util::read(&t.progress)
         .map_err(|_| format!("{} 장부가 없어요 — 고치기: 사람 동의 뒤 `cargo pi task fill {}`", t.id, t.id))?;
     Progress::parse(&text).map_err(|e| {

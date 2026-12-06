@@ -19,8 +19,7 @@ use crate::model::{RISK, package};
 const FLAKY_MAX: usize = 5;
 
 static RUNNING: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^Running (unittests )?(\S+)").ok());
-static TEST_TARGET: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"^tests/([^/]+?)(?:\.rs|/main\.rs)$").ok());
+static TEST_TARGET: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^tests/([^/]+?)(?:\.rs|/main\.rs)$").ok());
 static FAILED: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^test (.+) \.\.\. FAILED$").ok());
 static NAMED: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"`(?:-p \S+ )?(--test \S+|--lib|--bins|--bin \S+|--doc)`").ok());
@@ -112,7 +111,11 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
     args.push("--no-fail-fast".into());
     let o = cargo(repo, &args);
     if o.ok() {
-        let n: u64 = rx(&PASSED).into_iter().flat_map(|r| r.captures_iter(&o.stdout)).filter_map(|c| c[1].parse::<u64>().ok()).sum();
+        let n: u64 = rx(&PASSED)
+            .into_iter()
+            .flat_map(|r| r.captures_iter(&o.stdout))
+            .filter_map(|c| c[1].parse::<u64>().ok())
+            .sum();
         return (true, format!("통과 {n}개"), Vec::new());
     }
     let fails = failures(&o.stdout);
@@ -131,7 +134,10 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
         a.extend(targ);
         a.extend(["--".into(), "--exact".into(), name.clone()]);
         let o2 = cargo(repo, &a);
-        let ran = rx(&PASSED).into_iter().flat_map(|r| r.captures_iter(&o2.stdout)).any(|c| c[1].parse::<u64>().is_ok_and(|n| n > 0));
+        let ran = rx(&PASSED)
+            .into_iter()
+            .flat_map(|r| r.captures_iter(&o2.stdout))
+            .any(|c| c[1].parse::<u64>().is_ok_and(|n| n > 0));
         if !o2.ok() || !ran {
             return (false, format!("{t}\n(혼자 다시 돌려도 실패: {name})"), Vec::new());
         }

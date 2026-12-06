@@ -8,12 +8,7 @@ use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Vis
 use super::Ctx;
 use super::py;
 
-const SECTIONS: [&str; 4] = [
-    "dependencies",
-    "devDependencies",
-    "optionalDependencies",
-    "peerDependencies",
-];
+const SECTIONS: [&str; 4] = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 
 /// 객체의 열쇠(적힌 순서, 겹치면 처음 자리). 배열이면 글 원소.
 struct Keys(Vec<String>);

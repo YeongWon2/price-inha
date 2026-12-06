@@ -49,6 +49,10 @@ fn dispatch(argv: &mut Vec<String>) -> i32 {
         print!("{HELP}");
         return 0;
     }
+    if cmd == "hook" {
+        // 훅은 git을 부르지 않는다(PD37): 루트는 훅 입력 · 환경에서 찾는다.
+        return flow::hook::main(argv);
+    }
     let repo = match Repo::find() {
         Ok(r) => r,
         Err(e) => {
@@ -77,7 +81,6 @@ fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
             flow::pipeline::run(repo, Args::new(v))
         }
         "task" => flow::task::run(repo, args),
-        "hook" => flow::hook::run(repo, args),
         "release" => flow::release::run(repo, args),
         "release-all" => flow::release::run_all(repo, args),
         "test-install" => flow::install_test::run(repo, args),
@@ -88,10 +91,4 @@ fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
             2
         }
     }
-}
-
-/// 아직 옮기지 않은 명령.
-pub(crate) fn not_yet(name: &str) -> i32 {
-    println!("✗ `{name}`은 아직 옮기는 중 — 고치기: 옛 scripts/ 명령을 쓴다(docs/dev/cli.md 3장)");
-    2
 }

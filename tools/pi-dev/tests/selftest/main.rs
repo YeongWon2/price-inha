@@ -1,0 +1,305 @@
+//! 검사기 자체 시험(PD25 — 옛 `scripts/selftest.py`의 경우 전부). 가짜 저장소를 임시 폴더에 만들고
+//! (1) 깨끗하면 통과하는지, (2) 규칙을 하나씩 어기면 그 규칙 이름으로 잡는지를 같은 기대 문구로 본다.
+//! 느려서(몇 분) `PI_SELFTEST=1`일 때만 돈다 — `cargo pi selftest`가 켜고, 통과하면 지문을 적는다.
+//! 가짜 저장소 하나 · 차례로(사용자 "컴퓨터 부하가 생기지않게"). 명령마다 바깥 저장소를 가리키는 환경 변수를 지운다(PD39).
+
+mod affected;
+mod arch;
+mod graph;
+mod lint;
+mod reconcile;
+mod verify;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// 저장소 루트(이 크레이트는 `tools/pi-dev`).
+#[must_use]
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap_or_default()
+}
+
+#[must_use]
+pub fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_pi-dev")
+}
+
+/// architecture.toml.
+#[must_use]
+pub fn rules() -> toml::Table {
+    let text = std::fs::read_to_string(root().join("docs/dev/architecture.toml")).unwrap_or_default();
+    toml::from_str(&text).unwrap_or_default()
+}
+
+/// 규칙 파일의 크레이트들: (패키지 이름, 폴더).
+pub fn crates() -> Vec<(String, String)> {
+    let r = rules();
+    let Some(t) = r.get("crates").and_then(toml::Value::as_table) else { return Vec::new() };
+    t.iter()
+        .map(|(n, v)| (n.clone(), v.get("dir").and_then(toml::Value::as_str).unwrap_or_default().to_string()))
+        .collect()
+}
+
+/// 모듈 이름(폴더 끝).
+#[must_use]
+pub fn modules() -> Vec<String> {
+    crates().into_iter().map(|(_, d)| d.rsplit('/').next().unwrap_or_default().to_string()).collect()
+}
+
+/// 지시서의 필수 번호.
+pub fn required_ids(m: &str) -> Vec<String> {
+    let text = std::fs::read_to_string(root().join(format!("docs/dev/modules/{m}.md"))).unwrap_or_default();
+    let part = text.split_once("## 필수 번호").map_or("", |x| x.1);
+    let part = part.split_once("\n## ").map_or(part, |x| x.0);
+    part.split_whitespace().map(str::to_string).collect()
+}
+
+/// 바깥 저장소를 가리키거나 판정을 바꾸는 환경 변수(PD39: 새어 들면 거짓 통과 · 진짜 저장소를 건드림).
+const LEAKY: [&str; 9] = [
+    "PI_ROOT",
+    "PI_RED_BASE",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX",
+    "CARGO_TARGET_DIR",
+];
+
+/// 명령을 돌린다: (종료 코드, stdout + stderr).
+#[must_use]
+pub fn sh(cwd: &Path, prog: &str, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
+    let mut c = Command::new(prog);
+    c.current_dir(cwd).args(args);
+    for k in LEAKY {
+        c.env_remove(k);
+    }
+    c.env("PI_SELFTEST", "1").env("CARGO_TERM_COLOR", "never");
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    match c.output() {
+        Ok(o) => (
+            o.status.code().unwrap_or(-1),
+            format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),
+        ),
+        Err(e) => (-1, format!("{prog}: {e}")),
+    }
+}
+
+/// 가짜 저장소.
+pub struct Fx {
+    pub dir: PathBuf,
+    /// 임시 폴더(가짜 저장소 · vendor · 시험 파일).
+    pub tmp: PathBuf,
+    pub results: std::cell::RefCell<Vec<(bool, String)>>,
+}
+
+impl Fx {
+    pub fn p(&self, rel: &str) -> PathBuf {
+        self.dir.join(rel)
+    }
+
+    pub fn read(&self, rel: &str) -> String {
+        std::fs::read_to_string(self.p(rel)).unwrap_or_default()
+    }
+
+    pub fn write(&self, rel: &str, text: &str) {
+        let p = self.p(rel);
+        if let Some(d) = p.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(p, text);
+    }
+
+    pub fn append(&self, rel: &str, text: &str) {
+        let old = self.read(rel);
+        self.write(rel, &format!("{old}\n{text}\n"));
+    }
+
+    pub fn replace(&self, rel: &str, from: &str, to: &str) {
+        let old = self.read(rel);
+        self.write(rel, &old.replace(from, to));
+    }
+
+    pub fn rm(&self, rel: &str) {
+        let _ = std::fs::remove_file(self.p(rel));
+    }
+
+    pub fn git(&self, args: &[&str]) -> (i32, String) {
+        sh(&self.dir, "git", args, &[])
+    }
+
+    /// 검사기(이 크레이트의 실행 파일)를 가짜 저장소에서 부른다.
+    pub fn pi(&self, args: &[&str]) -> (i32, String) {
+        let root = self.dir.to_string_lossy().into_owned();
+        sh(&self.dir, bin(), args, &[("PI_ROOT", &root)])
+    }
+
+    /// 크레이트 Cargo.toml의 `[dependencies]`에 줄을 더한다.
+    pub fn add_dep(&self, crate_dir: &str, line: &str) {
+        self.replace(&format!("{crate_dir}/Cargo.toml"), "[dependencies]\n", &format!("[dependencies]\n{line}\n"));
+    }
+
+    /// 저장소 밖의 바깥 의존(워크스페이스 구성원이 아님).
+    pub fn vendor(&self, name: &str) {
+        let d = self.tmp.join("vendor").join(name);
+        let _ = std::fs::create_dir_all(d.join("src"));
+        let _ = std::fs::write(
+            d.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n"),
+        );
+        let _ = std::fs::write(d.join("src/lib.rs"), "");
+    }
+
+    pub fn tag(&self, name: &str) {
+        self.git(&["tag", "-f", name]);
+    }
+
+    /// 앞 경우가 커밋하거나 태그를 옮겼어도 처음 상태로.
+    pub fn reset(&self) {
+        self.git(&["checkout", "-q", "--", "."]);
+        self.git(&["clean", "-fdq", "-e", "target"]);
+        self.git(&["reset", "-q", "--hard", "base"]);
+        for m in modules() {
+            self.git(&["tag", "-f", &format!("red/{m}"), "base"]);
+        }
+        let _ = std::fs::remove_dir_all(self.p(".pipeline"));
+        let _ = std::fs::remove_dir_all(self.tmp.join("vendor"));
+    }
+
+    /// 경우 하나: 처음 상태 → 고치기 → 돌리기 → 종료 코드와 기대 문구 확인.
+    pub fn case(
+        &self,
+        name: &str,
+        mutate: impl FnOnce(&Self),
+        run: impl FnOnce(&Self) -> (i32, String),
+        expect: &[&str],
+        should_fail: bool,
+    ) {
+        self.reset();
+        mutate(self);
+        let (code, out) = run(self);
+        let good = (code != 0) == should_fail && expect.iter().all(|e| out.contains(e));
+        println!("{} {name}", if good { "✓" } else { "✗" });
+        if !good {
+            println!("    기대: {} + {expect:?} / 실제 종료 코드 {code}", if should_fail { "실패" } else { "통과" });
+            let lines: Vec<&str> = out.trim().lines().collect();
+            for l in &lines[lines.len().saturating_sub(12)..] {
+                println!("    {l}");
+            }
+        }
+        self.results.borrow_mut().push((good, name.to_string()));
+    }
+
+    pub fn record(&self, good: bool, name: &str) {
+        println!("{} {name}", if good { "✓" } else { "✗" });
+        self.results.borrow_mut().push((good, name.to_string()));
+    }
+}
+
+pub fn copy_dir(from: &Path, to: &Path) {
+    let _ = std::fs::create_dir_all(to);
+    for e in std::fs::read_dir(from).into_iter().flatten().flatten() {
+        let p = e.path();
+        let t = to.join(e.file_name());
+        if p.is_dir() {
+            copy_dir(&p, &t);
+        } else {
+            let _ = std::fs::copy(&p, &t);
+        }
+    }
+}
+
+/// 처음 가짜 저장소: 규칙 파일의 크레이트마다 `add` 하나와 시험 하나, 검사기 소스 자리 하나.
+fn build(fx: &Fx) {
+    let r = root();
+    for f in ["Cargo.toml", "clippy.toml", ".gitignore", "deny.toml", "install.sh", "install.ps1"] {
+        let _ = std::fs::copy(r.join(f), fx.p(f));
+    }
+    copy_dir(&r.join("docs/dev"), &fx.p("docs/dev"));
+    // 검사기 자리: 바뀌면 영향 범위가 전체이고 규칙 지문(캐시 키)이 바뀐다(PD18 · PD32).
+    fx.write("tools/pi-dev/src/main.rs", "// 가짜 검사기.\n");
+    for (name, dir) in crates() {
+        fx.write(
+            &format!("{dir}/Cargo.toml"),
+            &format!(
+                "[package]\nname = \"{name}\"\nedition.workspace = true\nversion.workspace = true\n\
+                 license.workspace = true\npublish.workspace = true\n\n[lints]\nworkspace = true\n\n\
+                 [dependencies]\n\n[dev-dependencies]\n"
+            ),
+        );
+        if name == "price-inha" {
+            fx.write(&format!("{dir}/src/main.rs"), "//! 가짜 실행 파일.\nfn main() {}\n");
+            continue;
+        }
+        fx.write(
+            &format!("{dir}/src/lib.rs"),
+            "//! 가짜 모듈.\npub mod error;\n\n/// 더한다.\npub fn add(a: i64, b: i64) -> i64 {\n    a + b\n}\n",
+        );
+        fx.write(
+            &format!("{dir}/src/error.rs"),
+            "//! 오류.\n\n/// 오류 종류.\n#[derive(Debug)]\npub enum Error {\n    /// 예.\n    Example,\n}\n",
+        );
+    }
+    for m in modules() {
+        let call = if m == "server" { "1 + 2".to_string() } else { format!("pi_{m}::add(1, 2)") };
+        fx.write(
+            &format!("crates/{m}/tests/t.rs"),
+            &format!(
+                "// 검증: {}\n#[test]\nfn adds() {{\n    assert_eq!({call}, 3);\n}}\n",
+                required_ids(&m).join(", ")
+            ),
+        );
+    }
+    fx.git(&["init", "-q", "-b", "main"]);
+    fx.git(&["config", "user.email", "selftest@example.invalid"]);
+    fx.git(&["config", "user.name", "selftest"]);
+    fx.git(&["config", "commit.gpgsign", "false"]);
+    let _ = sh(&fx.dir, "cargo", &["generate-lockfile"], &[]);
+    let _ = sh(&fx.dir, "cargo", &["fmt", "--all"], &[]);
+    fx.git(&["add", "-A"]);
+    fx.git(&["commit", "-q", "-m", "base"]);
+    fx.git(&["tag", "base"]);
+    for m in modules() {
+        fx.git(&["tag", &format!("red/{m}")]);
+    }
+}
+
+fn real_repo_state() -> (String, String) {
+    let r = root();
+    (sh(&r, "git", &["rev-parse", "HEAD"], &[]).1, sh(&r, "git", &["status", "--porcelain"], &[]).1)
+}
+
+#[test]
+fn selftest() {
+    if std::env::var("PI_SELFTEST").as_deref() != Ok("1") {
+        println!("건너뜀: 검사기 자체 시험 — 까닭(몇 분 걸림, `cargo pi selftest`가 PI_SELFTEST=1로 돌린다)");
+        return;
+    }
+    let tmp = std::env::temp_dir().join(format!("pi-selftest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let fx = Fx { dir: tmp.join("repo"), tmp: tmp.clone(), results: std::cell::RefCell::new(Vec::new()) };
+    let _ = std::fs::create_dir_all(&fx.dir);
+    let before = real_repo_state();
+    build(&fx);
+    // 가짜 저장소 안의 git이 가짜 저장소를 가리키는지(새어 든 GIT_DIR 등이 없는지) 먼저 본다.
+    let top = fx.git(&["rev-parse", "--show-toplevel"]).1;
+    let same = Path::new(top.trim()).canonicalize().ok() == fx.dir.canonicalize().ok();
+    assert!(same, "가짜 저장소의 git 루트가 다르다: {top}");
+
+    arch::cases(&fx);
+    verify::cases(&fx);
+    lint::cases(&fx);
+    affected::cases(&fx);
+    graph::cases(&fx);
+    reconcile::cases(&fx);
+
+    let _ = std::fs::remove_dir_all(&tmp);
+    assert_eq!(real_repo_state(), before, "자체 시험이 진짜 저장소를 바꿨다");
+    let res = fx.results.borrow();
+    let bad: Vec<&str> = res.iter().filter(|(ok, _)| !ok).map(|(_, n)| n.as_str()).collect();
+    println!("\n자체 시험 {}개 중 {}개 통과", res.len(), res.len() - bad.len());
+    assert!(bad.is_empty(), "실패: {}", bad.join(" / "));
+}

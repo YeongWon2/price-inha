@@ -22,10 +22,7 @@ pub fn metadata(root: &Path) -> Result<Result<Value, String>, String> {
     if !proc::have("cargo") {
         return Err("cargo 를 찾을 수 없다 — 고치기: Rust(cargo)를 설치한다".into());
     }
-    let o = Cmd::new("cargo")
-        .args(["metadata", "--format-version", "1"])
-        .cwd(root)
-        .run();
+    let o = Cmd::new("cargo").args(["metadata", "--format-version", "1"]).cwd(root).run();
     if !o.ok() {
         let lines = py::splitlines(py::strip(&o.stderr));
         let tail = &lines[lines.len().saturating_sub(8)..];
@@ -35,9 +32,7 @@ pub fn metadata(root: &Path) -> Result<Result<Value, String>, String> {
             body.join("\n")
         )));
     }
-    serde_json::from_str(&o.stdout)
-        .map(Ok)
-        .map_err(|e| format!("cargo metadata 출력: {e}"))
+    serde_json::from_str(&o.stdout).map(Ok).map_err(|e| format!("cargo metadata 출력: {e}"))
 }
 
 fn s(v: &Value) -> &str {
@@ -46,27 +41,16 @@ fn s(v: &Value) -> &str {
 
 /// 워크스페이스 구성원(`local`): 이름이 겹치면 자리는 처음, 값은 마지막(파이썬 dict).
 pub fn locals<'a>(root: &Path, meta: &'a Value) -> Result<Vec<Pkg<'a>>, String> {
-    let members: Vec<&str> = meta["workspace_members"]
-        .as_array()
-        .map(|a| a.iter().map(s).collect())
-        .unwrap_or_default();
+    let members: Vec<&str> =
+        meta["workspace_members"].as_array().map(|a| a.iter().map(s).collect()).unwrap_or_default();
     let mut out: Vec<Pkg<'a>> = Vec::new();
-    for p in meta["packages"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-    {
+    for p in meta["packages"].as_array().map(Vec::as_slice).unwrap_or_default() {
         if !members.contains(&s(&p["id"])) {
             continue;
         }
         let mp = Path::new(s(&p["manifest_path"]));
-        let manifest = py::rel(root, mp)
-            .ok_or_else(|| format!("{} 이 {} 밖에 있다", mp.display(), root.display()))?;
-        let pkg = Pkg {
-            name: s(&p["name"]).to_string(),
-            manifest,
-            v: p,
-        };
+        let manifest = py::rel(root, mp).ok_or_else(|| format!("{} 이 {} 밖에 있다", mp.display(), root.display()))?;
+        let pkg = Pkg { name: s(&p["name"]).to_string(), manifest, v: p };
         if let Some(old) = out.iter_mut().find(|o| o.name == pkg.name) {
             *old = pkg;
         } else {
@@ -89,11 +73,7 @@ pub fn direction(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
             );
             continue;
         };
-        for dep in p.v["dependencies"]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-        {
+        for dep in p.v["dependencies"].as_array().map(Vec::as_slice).unwrap_or_default() {
             if dep.get("kind").and_then(Value::as_str) == Some("dev") {
                 continue; // 테스트용 의존은 방향 검사에서 뺀다
             }
@@ -113,22 +93,11 @@ pub fn direction(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
     Ok(())
 }
 
-fn one_dep(
-    ctx: &mut Ctx,
-    local: &[Pkg<'_>],
-    name: &str,
-    manifest: &str,
-    rule: &V,
-    d: &str,
-) -> Result<(), String> {
+fn one_dep(ctx: &mut Ctx, local: &[Pkg<'_>], name: &str, manifest: &str, rule: &V, d: &str) -> Result<(), String> {
     if local.iter().any(|p| p.name == d) {
         let internal = rule.need("internal")?;
         if !internal.contains(d) {
-            let allowed = if internal.truthy() {
-                internal.py_str()
-            } else {
-                "없음".into()
-            };
+            let allowed = if internal.truthy() { internal.py_str() } else { "없음".into() };
             ctx.report(
                 "ARCH-DEP-DIR",
                 manifest,
@@ -184,18 +153,14 @@ fn pinned_line(sec: &Section, line: &str, ver_rx: &Regex) -> Option<(String, boo
 
 fn manifest_pins(ctx: &mut Ctx, dw: &V, manifest: &str, re: &(Regex, Regex)) -> Result<(), String> {
     let text = py::read(&ctx.root.join(manifest))?;
-    let mut sec = Section {
-        dep_sec: false,
-        table_dep: None,
-    };
+    let mut sec = Section { dep_sec: false, table_dep: None };
     for (i, raw) in py::splitlines(&text).iter().enumerate() {
         let line = py::strip(raw.split('#').next().unwrap_or(""));
         if let Some(m) = re.0.captures(line) {
             let parts: Vec<&str> = m[1].split('.').map(|p| quote_strip(py::strip(p))).collect();
             let last = parts.last().copied().unwrap_or("");
             sec.dep_sec = KINDS.contains(&last);
-            sec.table_dep = (parts.len() >= 2 && KINDS.contains(&parts[parts.len() - 2]))
-                .then(|| last.to_string());
+            sec.table_dep = (parts.len() >= 2 && KINDS.contains(&parts[parts.len() - 2])).then(|| last.to_string());
             continue;
         }
         if line.is_empty() || !line.contains('=') {
@@ -208,10 +173,7 @@ fn manifest_pins(ctx: &mut Ctx, dw: &V, manifest: &str, re: &(Regex, Regex)) -> 
             ctx.report(
                 "ARCH-DEP-WORKSPACE",
                 &format!("{manifest}:{}", i + 1),
-                &format!(
-                    "{dep} 의 판을 크레이트에 직접 적었다 — {}",
-                    dw.need("why")?.py_str()
-                ),
+                &format!("{dep} 의 판을 크레이트에 직접 적었다 — {}", dw.need("why")?.py_str()),
                 &dw.need("fix")?.py_str().replace("{dep}", &dep),
             );
         }
@@ -221,18 +183,11 @@ fn manifest_pins(ctx: &mut Ctx, dw: &V, manifest: &str, re: &(Regex, Regex)) -> 
 
 /// ARCH-DEP-WORKSPACE · ARCH-DEP-NEW.
 pub fn workspace(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
-    let Some(dw) = ctx
-        .rules
-        .get("dep_workspace")
-        .filter(|d| d.truthy())
-        .cloned()
-    else {
+    let Some(dw) = ctx.rules.get("dep_workspace").filter(|d| d.truthy()).cloned() else {
         return Ok(());
     };
-    let sec_rx =
-        Regex::new(r"^[\s\x1c-\x1f]*\[([^\]]+)\][\s\x1c-\x1f]*$").map_err(|e| e.to_string())?;
-    let ver_rx =
-        Regex::new(r"(^|[{,\s\x1c-\x1f])version[\s\x1c-\x1f]*=").map_err(|e| e.to_string())?;
+    let sec_rx = Regex::new(r"^[\s\x1c-\x1f]*\[([^\]]+)\][\s\x1c-\x1f]*$").map_err(|e| e.to_string())?;
+    let ver_rx = Regex::new(r"(^|[{,\s\x1c-\x1f])version[\s\x1c-\x1f]*=").map_err(|e| e.to_string())?;
     let re = (sec_rx, ver_rx);
     for p in local {
         manifest_pins(ctx, &dw, &p.manifest, &re)?;
@@ -240,33 +195,13 @@ pub fn workspace(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
     // 새 바깥 의존(QMIT 결정 8): 루트 [workspace.dependencies]의 바깥 이름은 허용 목록의 합 안이어야 한다.
     let mut allowed: Vec<String> = Vec::new();
     for (_, r) in ctx.rules.need("crates")?.entries() {
-        allowed.extend(
-            r.need("external")?
-                .items()
-                .iter()
-                .map(V::py_str)
-                .filter(|e| e != "*"),
-        );
+        allowed.extend(r.need("external")?.items().iter().map(V::py_str).filter(|e| e != "*"));
     }
-    allowed.extend(
-        dw.get("extra")
-            .map(|e| e.items().iter().map(V::py_str).collect::<Vec<_>>())
-            .unwrap_or_default(),
-    );
-    let root_toml = rules::parse(&py::read(&ctx.root.join("Cargo.toml"))?)
-        .map_err(|e| format!("Cargo.toml: {e}"))?;
-    let deps = root_toml
-        .get("workspace")
-        .and_then(|w| w.get("dependencies"))
-        .cloned()
-        .unwrap_or(V::Tab(Vec::new()));
-    let new_why = dw.get("new_why").map_or_else(
-        || "새 바깥 의존은 사용자 승인으로만 더한다".into(),
-        V::py_str,
-    );
-    let new_fix = dw
-        .get("new_fix")
-        .map_or_else(|| "멈추고 조정자에게 알린다".into(), V::py_str);
+    allowed.extend(dw.get("extra").map(|e| e.items().iter().map(V::py_str).collect::<Vec<_>>()).unwrap_or_default());
+    let root_toml = rules::parse(&py::read(&ctx.root.join("Cargo.toml"))?).map_err(|e| format!("Cargo.toml: {e}"))?;
+    let deps = root_toml.get("workspace").and_then(|w| w.get("dependencies")).cloned().unwrap_or(V::Tab(Vec::new()));
+    let new_why = dw.get("new_why").map_or_else(|| "새 바깥 의존은 사용자 승인으로만 더한다".into(), V::py_str);
+    let new_fix = dw.get("new_fix").map_or_else(|| "멈추고 조정자에게 알린다".into(), V::py_str);
     for (dep, spec) in deps.entries() {
         if matches!(spec, V::Tab(_)) && spec.get("path").is_some() {
             continue; // 내부 크레이트
@@ -285,15 +220,9 @@ pub fn workspace(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
 
 /// ARCH-DEP-BAN: 전체 의존 나무에 금지 의존이 있는가.
 pub fn banned(ctx: &mut Ctx, meta: &Value) -> Result<(), String> {
-    let all: Vec<&str> = meta["packages"]
-        .as_array()
-        .map(|a| a.iter().map(|p| s(&p["name"])).collect())
-        .unwrap_or_default();
-    let list = ctx
-        .rules
-        .get("banned_deps")
-        .map(|b| b.items().to_vec())
-        .unwrap_or_default();
+    let all: Vec<&str> =
+        meta["packages"].as_array().map(|a| a.iter().map(|p| s(&p["name"])).collect()).unwrap_or_default();
+    let list = ctx.rules.get("banned_deps").map(|b| b.items().to_vec()).unwrap_or_default();
     for b in &list {
         let name = b.need("name")?.py_str();
         if all.contains(&name.as_str()) {

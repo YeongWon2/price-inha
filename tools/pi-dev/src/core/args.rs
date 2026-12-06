@@ -35,15 +35,6 @@ impl Args {
         Ok(Some(self.0.remove(i)))
     }
 
-    /// 같은 이름을 여러 번 받는다.
-    pub fn values(&mut self, name: &str) -> Result<Vec<String>, String> {
-        let mut out = Vec::new();
-        while let Some(v) = self.value(name)? {
-            out.push(v);
-        }
-        Ok(out)
-    }
-
     /// 맨 앞 하나를 꺼낸다.
     pub fn next(&mut self) -> Option<String> {
         if self.0.is_empty() { None } else { Some(self.0.remove(0)) }
@@ -61,11 +52,6 @@ impl Args {
     #[must_use]
     pub fn raw(self) -> Vec<String> {
         self.0
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
     }
 }
 

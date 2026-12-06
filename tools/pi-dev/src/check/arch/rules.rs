@@ -24,10 +24,8 @@ pub fn parse(text: &str) -> Result<V, String> {
 }
 
 fn table(t: &DeTable<'_>) -> V {
-    let mut items: Vec<(usize, String, V)> = t
-        .iter()
-        .map(|(k, v)| (k.span().start, k.get_ref().to_string(), value(v.get_ref())))
-        .collect();
+    let mut items: Vec<(usize, String, V)> =
+        t.iter().map(|(k, v)| (k.span().start, k.get_ref().to_string(), value(v.get_ref()))).collect();
     items.sort_by_key(|(at, _, _)| *at);
     V::Tab(items.into_iter().map(|(_, k, v)| (k, v)).collect())
 }
@@ -35,12 +33,10 @@ fn table(t: &DeTable<'_>) -> V {
 fn value(v: &DeValue<'_>) -> V {
     match v {
         DeValue::String(s) => V::Str(s.to_string()),
-        DeValue::Integer(i) => i64::from_str_radix(i.as_str(), i.radix())
-            .map_or_else(|_| V::Other(i.to_string()), V::Int),
-        DeValue::Float(f) => f
-            .as_str()
-            .parse::<f64>()
-            .map_or_else(|_| V::Other(f.to_string()), V::Float),
+        DeValue::Integer(i) => {
+            i64::from_str_radix(i.as_str(), i.radix()).map_or_else(|_| V::Other(i.to_string()), V::Int)
+        }
+        DeValue::Float(f) => f.as_str().parse::<f64>().map_or_else(|_| V::Other(f.to_string()), V::Float),
         DeValue::Boolean(b) => V::Bool(*b),
         DeValue::Datetime(d) => V::Other(d.to_string()),
         DeValue::Array(a) => V::Arr(a.iter().map(|x| value(x.get_ref())).collect()),
@@ -62,8 +58,7 @@ impl V {
 
     /// 필수 열쇠(`dict[key]`).
     pub fn need(&self, key: &str) -> Result<&V, String> {
-        self.get(key)
-            .ok_or_else(|| format!("architecture.toml: `{key}` 열쇠가 없다"))
+        self.get(key).ok_or_else(|| format!("architecture.toml: `{key}` 열쇠가 없다"))
     }
 
     /// 표의 (열쇠, 값) — 표가 아니면 빈 목록.
@@ -135,15 +130,9 @@ impl V {
             V::Float(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e16 => format!("{f:.1}"),
             V::Float(f) => f.to_string(),
             V::Bool(b) => if *b { "True" } else { "False" }.to_string(),
-            V::Arr(a) => format!(
-                "[{}]",
-                a.iter().map(V::py_repr).collect::<Vec<_>>().join(", ")
-            ),
+            V::Arr(a) => format!("[{}]", a.iter().map(V::py_repr).collect::<Vec<_>>().join(", ")),
             V::Tab(t) => {
-                let parts: Vec<String> = t
-                    .iter()
-                    .map(|(k, v)| format!("{}: {}", repr_str(k), v.py_repr()))
-                    .collect();
+                let parts: Vec<String> = t.iter().map(|(k, v)| format!("{}: {}", repr_str(k), v.py_repr())).collect();
                 format!("{{{}}}", parts.join(", "))
             }
         }

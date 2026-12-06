@@ -11,7 +11,8 @@ use crate::core::args::Args;
 use crate::core::proc::Cmd;
 use crate::core::{Repo, git, util};
 
-const CRATES_IO: [&str; 2] = ["registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/"];
+const CRATES_IO: [&str; 2] =
+    ["registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/"];
 const UA: &str = "price-inha-supply-check"; // 일반 이름만 둔다(개인 정보 금지)
 const PAUSE: Duration = Duration::from_millis(250);
 
@@ -75,7 +76,8 @@ fn npm_pkgs(text: Option<&str>) -> BTreeSet<Pkg> {
         if !resolved.is_empty() && !resolved.starts_with("https://registry.npmjs.org/") {
             continue; // 레지스트리 밖(파일 · git)은 발행일이 없다
         }
-        let name = s("name").map_or_else(|| key.rsplit("node_modules/").next().unwrap_or(key).to_string(), str::to_string);
+        let name =
+            s("name").map_or_else(|| key.rsplit("node_modules/").next().unwrap_or(key).to_string(), str::to_string);
         out.insert(("npm".into(), name, ver.into()));
     }
     out

@@ -24,8 +24,7 @@ pub struct Ctx {
 impl Ctx {
     /// 어긴 곳 하나를 모은다.
     pub fn report(&mut self, rule: &str, at: &str, why: &str, fix: &str) {
-        self.problems
-            .push(format!("✗ [{rule}] {at}\n    왜: {why}\n    고치기: {fix}"));
+        self.problems.push(format!("✗ [{rule}] {at}\n    왜: {why}\n    고치기: {fix}"));
     }
 }
 
@@ -42,18 +41,12 @@ pub fn run(repo: &Repo, mut args: Args) -> i32 {
 
 fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
     let only = args.value("--only")?;
-    let root = args
-        .value("--root")?
-        .map_or_else(|| repo.root.clone(), PathBuf::from);
+    let root = args.value("--root")?.map_or_else(|| repo.root.clone(), PathBuf::from);
     std::mem::take(args).rest()?;
     let root = py::resolve(&root)?;
     let text = py::read(&root.join("docs/dev/architecture.toml"))?;
     let rules = rules::parse(&text).map_err(|e| format!("docs/dev/architecture.toml: {e}"))?;
-    let mut ctx = Ctx {
-        root,
-        rules,
-        problems: Vec::new(),
-    };
+    let mut ctx = Ctx { root, rules, problems: Vec::new() };
 
     // 1. 의존 방향과 바깥 의존
     let meta = match deps::metadata(&ctx.root)? {
@@ -78,28 +71,21 @@ fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
         println!("{p}");
     }
     if !problems.is_empty() {
-        println!(
-            "\n어긴 곳 {}개. 규칙: docs/dev/architecture.toml",
-            problems.len()
-        );
+        println!("\n어긴 곳 {}개. 규칙: docs/dev/architecture.toml", problems.len());
     }
     Ok(i32::from(!problems.is_empty()))
 }
 
 /// `--only 폴더,폴더`: 그 폴더의 문제만 남긴다. 전체에 걸친 문제(`Cargo.*` · `docs/`)는 늘 남긴다.
 fn filter_only(problems: Vec<String>, only: Option<&str>) -> Vec<String> {
-    let dirs: Vec<&str> = only
-        .map(|o| o.split(',').filter(|d| !d.is_empty()).collect())
-        .unwrap_or_default();
+    let dirs: Vec<&str> = only.map(|o| o.split(',').filter(|d| !d.is_empty()).collect()).unwrap_or_default();
     if dirs.is_empty() {
         return problems;
     }
     let mine = |p: &String| {
         let rest = p.split_once("] ").map_or("", |(_, r)| r);
         let at = rest.split('\n').next().unwrap_or("");
-        at.starts_with("Cargo.")
-            || at.starts_with("docs/")
-            || dirs.iter().any(|d| at.starts_with(&format!("{d}/")))
+        at.starts_with("Cargo.") || at.starts_with("docs/") || dirs.iter().any(|d| at.starts_with(&format!("{d}/")))
     };
     problems.into_iter().filter(mine).collect()
 }

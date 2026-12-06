@@ -133,7 +133,11 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
                     .or_insert_with(|| "다른 모듈의 변경 — 그 모듈의 G2 와 push 전 검사가 본다".into());
                 continue;
             }
-            if rest.starts_with("tests/") { d.test.insert(c.into()) } else { d.code.insert(c.into()) };
+            if rest.starts_with("tests/") {
+                d.test.insert(c.into())
+            } else {
+                d.code.insert(c.into())
+            };
             d.files.push(f);
             continue;
         }

@@ -30,15 +30,7 @@ pub fn splitlines(s: &str) -> Vec<&str> {
     while let Some((i, c)) = it.next() {
         let brk = matches!(
             c,
-            '\n' | '\r'
-                | '\u{b}'
-                | '\u{c}'
-                | '\u{1c}'
-                | '\u{1d}'
-                | '\u{1e}'
-                | '\u{85}'
-                | '\u{2028}'
-                | '\u{2029}'
+            '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
         );
         if !brk {
             continue;
@@ -66,11 +58,7 @@ pub fn strip_comment(line: &str) -> &str {
 /// 파이썬 `repr(str)`.
 #[must_use]
 pub fn repr_str(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
+    let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut o = String::new();
     o.push(q);
     for c in s.chars() {
@@ -110,24 +98,13 @@ pub fn resolve(p: &Path) -> Result<PathBuf, String> {
 #[must_use]
 pub fn rel(root: &Path, p: &Path) -> Option<String> {
     let r = p.strip_prefix(root).ok()?;
-    let parts: Vec<String> = r
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().to_string())
-        .collect();
+    let parts: Vec<String> = r.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
     Some(parts.join("/"))
 }
 
 /// 파이썬 `sorted(paths)`의 열쇠: 경로 조각 목록(윈도는 대소문자를 가리지 않는다).
 fn sort_key(rel: &str) -> Vec<String> {
-    rel.split('/')
-        .map(|s| {
-            if cfg!(windows) {
-                s.to_lowercase()
-            } else {
-                s.to_string()
-            }
-        })
-        .collect()
+    rel.split('/').map(|s| if cfg!(windows) { s.to_lowercase() } else { s.to_string() }).collect()
 }
 
 /// 경로 목록을 파이썬 `sorted()`와 같은 순서로.
@@ -137,11 +114,7 @@ pub fn sort_paths(v: &mut [(String, PathBuf)]) {
 
 fn is_rs(name: &str) -> bool {
     let tail = name.get(name.len().saturating_sub(3)..).unwrap_or("");
-    if cfg!(windows) {
-        tail.eq_ignore_ascii_case(".rs")
-    } else {
-        tail == ".rs"
-    }
+    if cfg!(windows) { tail.eq_ignore_ascii_case(".rs") } else { tail == ".rs" }
 }
 
 /// `base.rglob("*.rs")`(링크된 폴더는 따라가지 않는다). `skip_target`이면 상대 경로에 `/target/`이 들어갈 폴더는 들어가지 않는다.
@@ -154,7 +127,9 @@ fn walk(root: &Path, dir: &Path, skip_target: bool, out: &mut Vec<(String, PathB
         let Ok(ft) = e.file_type() else { continue };
         let Some(r) = rel(root, &p) else { continue };
         if ft.is_dir() {
-            if skip_target && format!("{r}/").contains("/target/") {
+            // 옛 rglob은 node_modules · .git도 훑었지만 그 안에 우리 .rs는 없다(실측 시간만 든다).
+            let name = e.file_name();
+            if name == "node_modules" || name == ".git" || (skip_target && format!("{r}/").contains("/target/")) {
                 continue;
             }
             walk(root, &p, skip_target, out);
@@ -193,10 +168,7 @@ mod tests {
 
     #[test]
     fn splitlines_like_python() {
-        assert_eq!(
-            splitlines("a\r\nb\rc\nd\u{c}e\u{2028}f\n"),
-            vec!["a", "b", "c", "d", "e", "f"]
-        );
+        assert_eq!(splitlines("a\r\nb\rc\nd\u{c}e\u{2028}f\n"), vec!["a", "b", "c", "d", "e", "f"]);
         assert_eq!(splitlines("a\n\n"), vec!["a", ""]);
         assert!(splitlines("").is_empty());
     }

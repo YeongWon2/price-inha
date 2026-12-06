@@ -26,11 +26,6 @@ pub fn out(root: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// 줄 목록. 빈 줄은 뺀다.
-pub fn lines(root: &Path, args: &[&str]) -> Result<Vec<String>, String> {
-    Ok(out(root, args)?.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
-}
-
 /// 커밋을 가리키는 이름인가.
 #[must_use]
 pub fn is_commit(root: &Path, rev: &str) -> bool {

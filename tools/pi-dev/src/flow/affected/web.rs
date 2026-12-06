@@ -155,10 +155,8 @@ fn specs_for(e2e: &Path, pages: &BTreeSet<String>) -> Vec<String> {
     let mut out = Vec::new();
     for spec in glob(e2e, ".spec.ts") {
         let text = read(&spec);
-        let lits: BTreeSet<String> = GOTO_LIT
-            .as_ref()
-            .map(|r| r.captures_iter(&text).map(|c| c[1].to_string()).collect())
-            .unwrap_or_default();
+        let lits: BTreeSet<String> =
+            GOTO_LIT.as_ref().map(|r| r.captures_iter(&text).map(|c| c[1].to_string()).collect()).unwrap_or_default();
         let dynamic = is_match(&GOTO_DYN, &text);
         let hit = PAGES.iter().any(|(p, url)| {
             pages.contains(*p) && ((*url != "/" && text.contains(url)) || (*url == "/" && lits.contains("/")))
@@ -202,9 +200,8 @@ pub fn plan(root: &Path, m: &str, files: &[String], notes: &mut Vec<String>) -> 
     let mut p = WebPlan { vitest: "none", vfiles: Vec::new(), build: !wf.is_empty(), e2e: "none", specs: Vec::new() };
     let helpers = tf.iter().any(|f| !f.ends_with(".test.ts"));
     let src: Vec<String> = wf.iter().filter(|f| f.starts_with("src/")).cloned().collect();
-    let src_like = wf
-        .iter()
-        .any(|f| ["src/", "dist/", "public/"].iter().any(|x| f.starts_with(x)) || f.ends_with(".html"));
+    let src_like =
+        wf.iter().any(|f| ["src/", "dist/", "public/"].iter().any(|x| f.starts_with(x)) || f.ends_with(".html"));
     let config = wf.iter().any(|f| !f.contains('/') && !f.ends_with(".html"));
     let common = src.iter().any(|f| WEB_COMMON.iter().any(|c| f.starts_with(c)) || f.ends_with(".css"));
     if config || helpers || common {
