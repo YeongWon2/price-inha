@@ -229,10 +229,11 @@ impl Ctx<'_> {
         }
         let code: Vec<&String> = d.code.iter().collect();
         for c in closure(&code, self.rev) {
-            if !why.contains_key(&c) {
+            if let std::collections::btree_map::Entry::Vacant(v) = why.entry(c) {
+                let c = v.key();
                 let src: Vec<&str> =
-                    code.iter().filter(|x| closure(&[x.as_str()], self.rev).contains(&c)).map(|x| x.as_str()).collect();
-                why.insert(c, format!("기댐({})", src.join(", ")));
+                    code.iter().filter(|x| closure(&[x.as_str()], self.rev).contains(c)).map(|x| x.as_str()).collect();
+                v.insert(format!("기댐({})", src.join(", ")));
             }
         }
         let mut ref_users = Graph::new();
@@ -333,11 +334,8 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
             let o = opts(&mut a)?;
             a.rest()?;
             let p = plan(repo, &o)?;
-            let mut out = String::new();
-            for (k, v) in p.vars.iter().chain([("NOTES".to_string(), p.notes.join("\n"))].iter()) {
-                out.push_str(&format!("{k}={}\n", shell_quote(v)));
-            }
-            Ok(out)
+            let notes = [("NOTES".to_string(), p.notes.join("\n"))];
+            Ok(p.vars.iter().chain(notes.iter()).map(|(k, v)| format!("{k}={}\n", shell_quote(v))).collect())
         }
         "mods" => {
             let o = Opts { no_cache: true, ..opts(&mut a)? };

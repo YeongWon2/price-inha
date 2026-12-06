@@ -254,14 +254,11 @@ fn e2e_plan(root: &Path, m: &str, web: &Path, (wf, ef, src): Lists<'_>, http: bo
     for f in wf.iter().filter(|f| f.ends_with(".html")) {
         let first = f.split('/').next().unwrap_or_default();
         let pg = html.get(f.as_str()).copied().or_else(|| page_of(first).then_some(first));
-        match (pg, pages.as_mut()) {
-            (Some(pg), Some(ps)) => {
-                ps.insert(pg.to_string());
-            }
-            _ => {
-                pages = None;
-                break;
-            }
+        if let (Some(pg), Some(ps)) = (pg, pages.as_mut()) {
+            ps.insert(pg.to_string());
+        } else {
+            pages = None;
+            break;
         }
     }
     if let Some(ps) = pages.as_mut()
