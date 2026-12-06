@@ -4,7 +4,8 @@
 근거: 사용자 결정(`decisions.md` 2026-12-06 절), 개인 위키 `모먼트 레터 방식 - 프로젝트 안 Rust CLI 하나가 검사 · 관문 · 훅 · 파이프라인을 맡는다`(규칙 1~20), 순서 판정 · 훅 구조는 개인 위키 원본 노트 `0.RAW/1.NOTES/fe-ai-workflow-파이프라인-구조.md`(QMIT 키트 PR #220 기준, 2026-12-06 — 사용자 "이 구조면 좋겠는데").
 
 - **목표**: 윈도 · 맥에서 같은 명령, 같은 판정. bash · Python 없이 돈다. 가볍다.
-- **바꾸지 않는 것**: 그래프(N0 → R → N1 → G1 → N2 → G2 → N3 → G3), 통과 조건, `architecture.toml` · `graph.toml`의 규칙과 형식, 결정 1~14. 실행하는 도구만 바꾼다.
+- **바꾸지 않는 것**: 그래프의 노드와 통과 조건(R → N1 → G1 → N2 → G2 → N3 → G3, 노드마다 다른 에이전트), `architecture.toml`의 규칙, 결정 1~14.
+- **바꾸는 것**: 실행 도구(bash · Python → Rust), 그리고 일의 단위와 기록 문서 — 모듈 지시서의 "N차" 절 대신 작업마다 `docs/tasks/<id>/spec.md` · `progress.md`(1장 "작업 문서", 사용자 "spec/progress로").
 
 ## 1. 요구 (PD 번호)
 
@@ -52,6 +53,23 @@
 | PD31 | CLI는 자기 `tools/pi-dev/Cargo.lock`을 가진다. 공급망 검사(발행일 14일 · `security_fixes`), `cargo deny`(루트 `deny.toml` 그대로), pre-push의 lock 변경 감지가 이 lock도 본다. 판은 `tools/pi-dev/Cargo.toml`의 `[workspace.dependencies]` 한 곳에 둔다(결정 5와 같은 뜻). P0 ~ P6 동안 옛 스크립트는 이 lock을 보지 못하므로, 조정자가 의존을 바꿀 때마다 `cargo deny --manifest-path tools/pi-dev/Cargo.toml check`(루트 `deny.toml`)와 판마다 crates.io 발행일을 손으로 본다 |
 | PD32 | `tools/`는 영향 범위 계산에서 "그 밖의 파일"이라 바뀌면 전체를 돈다(`scripts/`와 같은 대우). P1 ~ P8의 CLI 커밋은 push 때 제품 시험 전체를 돈다 — 알고 받아들이는 비용이다. P9에서 CLI가 자기 영향 범위를 맡으면 `tools/pi-dev/`만 바뀐 경우 CLI 시험 + 정적 검사 + selftest로 줄인다 |
 
+### 작업 문서 (spec · progress)
+
+QMIT 키트의 작업 문서 구조를 따른다(원본 노트 3 · 4장). 일의 단위는 모듈의 "차수"가 아니라 **작업**이고, 한 작업이 여러 모듈을 열 수 있다.
+
+| 번호 | 요구 |
+|---|---|
+| PD40 | 작업마다 `docs/tasks/<id>/spec.md`와 `progress.md`를 둔다. `<id>`는 `YYYY-MM-DD-<영문 짧은 이름>`. 틀은 `tools/pi-dev/templates/`에 두고 실행 파일에 넣는다(`include_str!`) |
+| PD41 | `spec.md` 칸: 제목 · 한 줄 · 요구사항 · 작업내용(모듈마다 `### <모듈>` 절, 글머리 하나 = 확인 하나 = 시험 하나) · 필수 번호(`dev.md` 번호 — 시험의 `// 검증:`이 덮어야 함) · 원본 동작 근거(`docs/research/…` 또는 `원본에 없음`) · 대조(다시 여는 모듈만 — 지금 GR 표와 같은 형식 · 같은 판정 넷 · "지움" 근거 규칙) · AI가 정한 것 · 기술 참고(큰 변경만, 글머리 셋까지) · 흐름(있을 때 mermaid). 문장 · 길이 규칙은 키트와 같다(해요체, 제목 25자 · 요구사항 · 작업내용 70자 · 기술 참고 100자). 다른 문서(`docs/dev/*` 등)는 지금처럼 한다체 |
+| PD42 | `progress.md` 칸: 진행 한 줄 · 남은 일(`### N. <묶음>` 아래 `- [ ] N-M <스펙 문장 그대로> (<모듈>)`) · 완료(`- [x] N-M …` + `- 검사: <시험 파일>`) · 확인요청에 남길 것 · 약속과 결정. 표와 주석을 쓰지 않는다. **명령으로만 쓴다**(order-progress) |
+| PD43 | 명령: `task new <id>`(spec 틀) · `task check [<id>]` · `task fill <id>`(사람 동의 뒤, 스펙 작업내용 → 남은 일) · `task test <번호> <시험 파일>`(기준 커밋에서 그 시험이 실패함을 증명하고 잠금 — 리팩터링 작업은 `--lock`으로 양쪽 통과) · `task done <번호>`(그 시험과 검사가 통과해야 완료로 옮김) · `task add "<문장>" [--after N-M 또는 --first]` · `task note "<글>"` · `task edit-note <순번> "<글>"` · `task remove-note <순번>` · `task move <id>`(약속과 결정 → `decisions.md`, 끝난 작업 한 줄 → 각 모듈 지시서) · `task close <id>`(작업 문서를 지우는 커밋) · `task fill <id> --reset`(복구, PD38) |
+| PD44 | 그래프와의 관계: R(다시 연 모듈만) → spec의 대조 표, GR은 그 표를 본다. N1 → 할 일마다 `task test`(모듈마다 병렬). G1 → 모든 할 일에 잠긴 시험이 있고 필수 번호가 다 덮였다. N2 → 구현하고 `task done`. G2 → 모든 할 일이 완료이고 `verify --affected`. N3 → spec과 바뀐 코드를 읽기 전용으로 본다. G3 → 사람이 "확인요청에 남길 것"을 보고 커밋 · push를 정한다. 노드마다 다른 에이전트 규칙(pipeline.md 3장)은 그대로다 |
+| PD45 | `.pipeline/state.json`은 기계 상태(작업별 노드 단계 · 실패 서명 · 모델 승급)로 남고, 사람이 읽는 장부는 `progress.md`다. 둘은 같은 명령이 함께 쓰고, `task check`가 어긋남을 잡는다 |
+| PD46 | 모듈 지시서 `docs/dev/modules/<m>.md`는 모듈 길잡이(원본 동작 근거 · 만드는 것 · 모양 · 하지 않는 것 · 필수 번호 · 끝난 일 한 줄 목록)로 남는다. 새 "N차" 절은 쓰지 않는다. 옛 차수 절은 지금처럼 `tidy` 한 줄 형식 그대로 둔다(옮기지 않는다) |
+| PD47 | 쓰는 명령은 `task check`가 거절할 글(빈칸 꺾쇠 `<…>`, 문장 · 길이 규칙 위반, 스펙에 없는 할 일)을 **쓰기 전에** 같은 판정 함수로 거절한다(키트 버그 1 ~ 3을 처음부터 막음). 진행 문서가 어긋나도 메모 고치기 · 지우기와 `--reset`은 돈다(키트 버그 4 · 5) |
+| PD48 | 작업 문서는 일이 끝나면 지운다: `task move` 뒤 `task close`가 `docs/tasks/<id>/`를 지우는 커밋을 만든다. 남은 작업 문서가 있으면 `release`가 막는다(키트의 "main 전 삭제"를 이 저장소는 릴리스 전으로 — main에 바로 커밋하는 방식이라서) |
+| PD49 | 동의는 사람이 채팅으로 긍정한 것을 AI가 판단한다. 도구는 동의를 기록 · 검증하지 않는다(키트와 같음). 대신 `task fill` 앞에는 사람에게 스펙을 보여 주라고 프롬프트 훅이 안내한다 |
+
 ### 훅 · 관문
 
 | 번호 | 요구 |
@@ -59,7 +77,7 @@
 | PD23 | `cargo pi gate pre-push`는 stdin의 ref 줄마다 따로 판정하고 실패를 누적한다. 지우는 push는 건너뛰고, 새 브랜치는 `origin/main` 기준이다. lock 파일이 바뀐 push에서만 공급망 발행일과 `cargo deny check advisories`를 보고, 네트워크 오류만 경고로 내린다 |
 | PD24 | 느린 검사(테스트 · clippy · 화면)는 관문(push 전, G1 · G2)에서만 막는다. 편집 훅은 빠른 순서 판정(PD34)만 막고, 그 밖은 알리기만 한다 |
 | PD33 | 순서 판정은 한 모듈(`flow::order`)의 함수 하나다. 수정 전 훅(PD35)과 `gate pre-push`가 같은 함수를 부른다. QMIT 키트의 세 자리(훅 · push · CI) 가운데 CI는 결정 10으로 없어 두 자리다 |
-| PD34 | 판정 규칙(지금 그래프 규칙을 수정 전으로 당긴 것, 뜻은 같다). 막을 때 문구는 `[순서] <규칙> — 왜 · 풀려면: <cargo pi 명령>` 한 줄이다: **order-start** 진행 중인 노드(R · N1 · N2)가 없는데 `crates/` · 지시서를 고치려 함 → `cargo pi start …` / **order-scope** 진행 노드의 `writes` 밖(그래프 `scope`와 같은 판정) / **order-tests-locked** G1 뒤 `crates/<모듈>/tests/` 고치기(AGENTS 3) / **order-ledger** `.pipeline/` · `red/*` 태그를 명령 밖에서 쓰거나 지우기 / **order-bypass** `--no-verify`, 하위 에이전트의 직접 `git commit` · `git push`(커밋은 실행기 · 조정자만 — pipeline.md 3장. 훅 입력으로 하위 에이전트를 가를 수 있는지는 P8b에서 확인하고, 가를 수 없으면 이 규칙은 `--no-verify`만 막는다) / **order-agents** 동시 에이전트 4개 초과(결정 3 위임 예산). 판단이 필요한 것(요청 종류, 사람의 동의)은 도구가 정하지 않고 안내만 한다 |
+| PD34 | 판정 규칙(지금 그래프 규칙을 수정 전으로 당긴 것, 뜻은 같다). 막을 때 문구는 `[순서] <규칙> — 왜 · 풀려면: <cargo pi 명령>` 한 줄이다: **order-intake** 동의 뒤 채운(`task fill`) 작업이 없는데 `crates/`를 고치려 함 → `cargo pi task new …` / **order-test-first** 할 일의 시험이 red로 잠기기(`task test`) 전에 그 모듈 `src/`를 고치려 함 / **order-progress** `progress.md`를 명령 밖에서 고치거나 지움 / **order-scope** 진행 노드의 `writes` 밖(그래프 `scope`와 같은 판정) / **order-tests-locked** G1 뒤 `crates/<모듈>/tests/` 고치기(AGENTS 3) / **order-ledger** `.pipeline/` · `red/*` 태그를 명령 밖에서 쓰거나 지우기 / **order-bypass** `--no-verify`, 하위 에이전트의 직접 `git commit` · `git push`(커밋은 실행기 · 조정자만 — pipeline.md 3장. 훅 입력으로 하위 에이전트를 가를 수 있는지는 P8b에서 확인하고, 가를 수 없으면 이 규칙은 `--no-verify`만 막는다) / **order-agents** 동시 에이전트 4개 초과(결정 3 위임 예산). 판단이 필요한 것(요청 종류, 사람의 동의)은 도구가 정하지 않고 안내만 한다 |
 | PD35 | Claude Code 훅(`.claude/settings.json`, 저장소에 커밋): SessionStart → `hook session-start`(상태 · 다음 할 일 3줄), UserPromptSubmit → `hook prompt`(한 줄 상태 + 요청 종류 기준: 조사 · 질문이면 파이프라인을 열지 않고 근거를 붙여 답함, 코드 변경이면 `start`부터), PreToolUse Edit · Write · MultiEdit · NotebookEdit → `hook pre-edit`, Bash → `hook pre-bash`, Task → `hook pre-agent`, SubagentStart · SubagentStop → 에이전트 수 맞추기. 거부만 내고(`permissionDecision: "deny"`) 허용은 내지 않는다. Codex 사본(`.codex/hooks.json`)은 같은 원본에서 만들고 어긋나면 `arch`가 막는다 — 이번에는 Claude만, Codex는 5장 후보 |
 | PD36 | 편집 훅은 빌드하지 않고 `tools/pi-dev/target/release/pi-dev[.exe]`를 직접 부른다. 바이너리가 소스보다 낡았으면 그 바이너리로 판정하고 "낡음 — `cargo pi --help`로 다시 빌드" 한 줄을 덧붙인다(CLI 자신을 고치는 중에 훅이 스스로 막혀 풀 수 없게 되는 것을 피한다). 바이너리가 아예 없으면 `tools/pi-dev/**` 고치기만 허용하고 나머지 수정은 막는다(fail-closed) |
 | PD37 | 훅 하나 50ms 안(목표, 넘으면 실측을 남기고 알림). 훅은 파일 몇 개(`state.json` · `graph.toml`)만 읽고 git · cargo를 부르지 않는다 |
@@ -113,11 +131,12 @@
 | P3 | `affected` + 캐시 | 짝 시험: 최근 커밋 20개 각각의 계획이 같다 |
 | P4 | `test`(흔들림 포함) · `verify` | 짝 시험: `--full` · `--affected` · 모듈 지정 출력이 같다 |
 | P5 | `red` · `pipeline` | 짝 시험: selftest의 그래프 경우가 같다 |
+| P5b | 작업 문서 명령(PD40 ~ PD49) — 새 기능이라 짝 시험 대신 규칙마다 막는 경우 · 통과 경우 시험, 키트 버그 1 ~ 5 재현 시험 | `task` 명령 전부가 시험으로 덮인다 |
 | P6 | `supply` · `gate pre-push` | fixture로 같은 판정 |
 | P7 | `nightly` · `release` · `release-all` · `test-install` | dry-run 출력이 같다 |
 | P8 | selftest를 Rust 시험으로(PD25) | 옛 경우 전부가 시험에 있다 |
 | P8b | 순서 판정 · Claude 훅(PD33 ~ PD39) — 옛 스크립트에 없던 것이라 짝 시험 대신 규칙마다 막는 경우 · 막지 않는 경우 시험, 실제 훅 입력 JSON으로 시험 | 훅 50ms 실측, 이 저장소에서 한 차수(작은 변경)를 훅을 켠 채 끝까지 돈다 |
-| P9 | 바꿔 끼우기: 훅 · 문서(`AGENTS.md` · `pipeline.md` · 지시서 안의 명령)를 `cargo pi`로, `scripts/` 삭제 — **삭제 전에 사용자에게 묻는다** | `cargo pi verify --full --no-cache` 0 |
+| P9 | 바꿔 끼우기: 훅 · 문서(`AGENTS.md` · `pipeline.md` · `docs/dev/prompts/*` · 지시서 안의 명령)를 `cargo pi`와 작업 문서 흐름으로 고쳐 쓰고, `graph.toml` 노드의 `writes`에 `docs/tasks/{task}/**`를 더하고, `scripts/` 삭제 — **삭제 전에 사용자에게 묻는다**. 이날부터 새 일은 작업 문서로만 연다 | `cargo pi verify --full --no-cache` 0 |
 | P10 | 실측 다시(PD9), 윈도에서 확인(`cargo pi verify` · `red` · `gate pre-push` · `release --dry-run`) | 4장에 전후 표, 윈도 결과 |
 
 ## 4. 실측
@@ -132,5 +151,6 @@ P0 · P10에서 채운다.
 | AGENTS 7번 "검사 스크립트는 고치지 않는다"의 예외 | 조정자만 이 설계의 차수로 검사기를 바꾼다. 규칙 파일의 뜻은 바꾸지 않는다 | 사용자 확인 대기 |
 | `scripts/` 삭제 (P9) | 짝 시험이 다 같아진 뒤 지운다 | P9에서 사용자에게 묻는다 |
 | Claude 훅 · 순서 판정 | 한다(PD33 ~ PD39, 사용자 "이 구조면 좋겠는데") | 정함 |
+| 작업 문서 형식 | spec/progress로 바꾼다(PD40 ~ PD49, 사용자 "spec/progress로" — 조정자는 지시서 유지를 추천했었다). 문장 규칙은 키트와 같은 해요체(조정자) | 정함 |
 | Codex 훅 사본 | 이번에는 하지 않는다. Codex로 일할 때 다음 차수 | 후보 |
-| QMIT 키트에서 가져오지 않는 것 | npm 패키지 배포 · `init` · `upgrade`(이 저장소 하나만 쓴다), GitHub CI · `release.yml`(결정 10), oxc · knip(Rust 저장소), 스펙 문장 규칙(지시서 형식이 이미 있다) | 정함 |
+| QMIT 키트에서 가져오지 않는 것 | npm 패키지 배포 · `init` · `upgrade`(이 저장소 하나만 쓴다), GitHub CI · `release.yml`(결정 10), oxc · knip(Rust 저장소) | 정함 |
