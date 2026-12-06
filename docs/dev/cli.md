@@ -1,7 +1,7 @@
 # 개발 도구 CLI (`pi-dev`) 설계
 
 `scripts/`의 bash · Python 스크립트 13개(4,154줄)와 `.githooks/pre-push`가 하던 검사 · 관문 · 파이프라인 · 릴리스를 Rust 실행 파일 하나로 옮긴다.
-근거: 사용자 결정(`decisions.md` 2026-12-06 절), 개인 위키 `모먼트 레터 방식 - 프로젝트 안 Rust CLI 하나가 검사 · 관문 · 훅 · 파이프라인을 맡는다`(규칙 1~20).
+근거: 사용자 결정(`decisions.md` 2026-12-06 절), 개인 위키 `모먼트 레터 방식 - 프로젝트 안 Rust CLI 하나가 검사 · 관문 · 훅 · 파이프라인을 맡는다`(규칙 1~20), 순서 판정 · 훅 구조는 개인 위키 원본 노트 `0.RAW/1.NOTES/fe-ai-workflow-파이프라인-구조.md`(QMIT 키트 PR #220 기준, 2026-12-06 — 사용자 "이 구조면 좋겠는데").
 
 - **목표**: 윈도 · 맥에서 같은 명령, 같은 판정. bash · Python 없이 돈다. 가볍다.
 - **바꾸지 않는 것**: 그래프(N0 → R → N1 → G1 → N2 → G2 → N3 → G3), 통과 조건, `architecture.toml` · `graph.toml`의 규칙과 형식, 결정 1~14. 실행하는 도구만 바꾼다.
@@ -14,7 +14,7 @@
 |---|---|
 | PD1 | CLI는 `tools/pi-dev/`의 크레이트 하나다. 제품 워크스페이스(`crates/*`)와 따로 자기 `[workspace]`를 가진다. 제품 빌드 · 제품 의존 목록 · "실행 파일은 price-inha 하나" 규칙에 섞이지 않는다 |
 | PD2 | 부르는 법은 `cargo pi <명령>` 하나다. `.cargo/config.toml`의 별칭 `pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"`. 소스가 바뀌면 cargo가 다시 빌드하므로 따로 실행기 스크립트를 두지 않는다. 윈도 · 맥이 같다. 별칭의 상대 경로는 지금 폴더 기준이라 저장소 루트에서 부른다(P0에서 하위 폴더 동작을 확인하고 여기 적는다). 실행 파일은 지금 폴더가 아니라 `git rev-parse --show-toplevel`로 루트를 찾는다 |
-| PD3 | git 훅(`.githooks/pre-push`)은 `cargo pi gate pre-push` 한 줄만 부르고 결과를 그대로 돌려준다. git 훅에는 제한 시간이 없어 빌드해도 판정이 통과로 바뀌지 않는다. 위키 6번의 "훅에서는 빌드하지 않는다"는 제한 시간이 있는 편집 훅(Claude · Codex)에 쓰는 규칙이고, 그런 훅을 더하면(PD24) 그때 빌드된 바이너리를 직접 부르고 낡았으면 막는다. CLI가 빌드되지 않으면 push를 막는다(fail-closed, 위키 8) |
+| PD3 | git 훅(`.githooks/pre-push`)은 `cargo pi gate pre-push` 한 줄만 부르고 결과를 그대로 돌려준다. git 훅에는 제한 시간이 없어 빌드해도 판정이 통과로 바뀌지 않는다. 위키 6번의 "훅에서는 빌드하지 않는다"는 제한 시간이 있는 편집 훅(Claude · Codex)에 쓰는 규칙이고, 편집 훅(PD35)은 빌드된 바이너리를 직접 부른다(PD36). CLI가 빌드되지 않으면 push를 막는다(fail-closed, 위키 8) |
 | PD4 | 전역 설치를 하지 않는다. 산출물은 `tools/pi-dev/target/`(커밋 제외), 상태 · 캐시는 지금처럼 `.pipeline/`이다 |
 
 ### 가볍게
@@ -57,7 +57,14 @@
 | 번호 | 요구 |
 |---|---|
 | PD23 | `cargo pi gate pre-push`는 stdin의 ref 줄마다 따로 판정하고 실패를 누적한다. 지우는 push는 건너뛰고, 새 브랜치는 `origin/main` 기준이다. lock 파일이 바뀐 push에서만 공급망 발행일과 `cargo deny check advisories`를 보고, 네트워크 오류만 경고로 내린다 |
-| PD24 | 관문은 막고, 매 편집 훅(지금은 없음)은 알리기만 한다. Claude · Codex 편집 훅은 이번 범위가 아니다(3장 후보) |
+| PD24 | 느린 검사(테스트 · clippy · 화면)는 관문(push 전, G1 · G2)에서만 막는다. 편집 훅은 빠른 순서 판정(PD34)만 막고, 그 밖은 알리기만 한다 |
+| PD33 | 순서 판정은 한 모듈(`flow::order`)의 함수 하나다. 수정 전 훅(PD35)과 `gate pre-push`가 같은 함수를 부른다. QMIT 키트의 세 자리(훅 · push · CI) 가운데 CI는 결정 10으로 없어 두 자리다 |
+| PD34 | 판정 규칙(지금 그래프 규칙을 수정 전으로 당긴 것, 뜻은 같다). 막을 때 문구는 `[순서] <규칙> — 왜 · 풀려면: <cargo pi 명령>` 한 줄이다: **order-start** 진행 중인 노드(R · N1 · N2)가 없는데 `crates/` · 지시서를 고치려 함 → `cargo pi start …` / **order-scope** 진행 노드의 `writes` 밖(그래프 `scope`와 같은 판정) / **order-tests-locked** G1 뒤 `crates/<모듈>/tests/` 고치기(AGENTS 3) / **order-ledger** `.pipeline/` · `red/*` 태그를 명령 밖에서 쓰거나 지우기 / **order-bypass** `--no-verify`, 하위 에이전트의 직접 `git commit` · `git push`(커밋은 실행기 · 조정자만 — pipeline.md 3장. 훅 입력으로 하위 에이전트를 가를 수 있는지는 P8b에서 확인하고, 가를 수 없으면 이 규칙은 `--no-verify`만 막는다) / **order-agents** 동시 에이전트 4개 초과(결정 3 위임 예산). 판단이 필요한 것(요청 종류, 사람의 동의)은 도구가 정하지 않고 안내만 한다 |
+| PD35 | Claude Code 훅(`.claude/settings.json`, 저장소에 커밋): SessionStart → `hook session-start`(상태 · 다음 할 일 3줄), UserPromptSubmit → `hook prompt`(한 줄 상태 + 요청 종류 기준: 조사 · 질문이면 파이프라인을 열지 않고 근거를 붙여 답함, 코드 변경이면 `start`부터), PreToolUse Edit · Write · MultiEdit · NotebookEdit → `hook pre-edit`, Bash → `hook pre-bash`, Task → `hook pre-agent`, SubagentStart · SubagentStop → 에이전트 수 맞추기. 거부만 내고(`permissionDecision: "deny"`) 허용은 내지 않는다. Codex 사본(`.codex/hooks.json`)은 같은 원본에서 만들고 어긋나면 `arch`가 막는다 — 이번에는 Claude만, Codex는 5장 후보 |
+| PD36 | 편집 훅은 빌드하지 않고 `tools/pi-dev/target/release/pi-dev[.exe]`를 직접 부른다. 바이너리가 소스보다 낡았으면 그 바이너리로 판정하고 "낡음 — `cargo pi --help`로 다시 빌드" 한 줄을 덧붙인다(CLI 자신을 고치는 중에 훅이 스스로 막혀 풀 수 없게 되는 것을 피한다). 바이너리가 아예 없으면 `tools/pi-dev/**` 고치기만 허용하고 나머지 수정은 막는다(fail-closed) |
+| PD37 | 훅 하나 50ms 안(목표, 넘으면 실측을 남기고 알림). 훅은 파일 몇 개(`state.json` · `graph.toml`)만 읽고 git · cargo를 부르지 않는다 |
+| PD38 | 막다른 길을 만들지 않는다(QMIT 키트 2026-12-06 결정 — 키트가 만든 막힘은 키트 명령으로 풀려야 한다): ① 쓰는 명령은 `check`가 거절할 내용을 **쓰기 전에** 같은 판정 함수로 거절한다. ② 상태가 어긋나도(`state.json` 형식 오류 · 지운 태그) `cargo pi pipeline repair <모듈>`이 돌아 마지막 커밋 · 태그에서 상태를 다시 만든다 — 끝낸 단계는 그 검사를 다시 돌려 통과한 것만 되살린다. ③ 모든 거절 문구에 푸는 명령을 적는다. ④ 사람 손은 마지막 수단이고, 훅을 끄는 것은 사람만 한다(설정 파일) |
+| PD39 | QMIT 키트에서 실제로 난 오판을 처음부터 막는 시험을 둔다: 기준 커밋 실행에 CLI 환경 변수가 새어 거짓 통과, red가 다른 종류 시험(e2e spec)을 집어 거짓 통과, 변수로 경로를 짚는 셸 쓰기(`f=…; > $f`)는 훅이 못 봄 — 이것은 한계로 적고 `pre-push`가 사후에 잡는다 |
 
 ### 검사기 자체
 
@@ -109,6 +116,7 @@
 | P6 | `supply` · `gate pre-push` | fixture로 같은 판정 |
 | P7 | `nightly` · `release` · `release-all` · `test-install` | dry-run 출력이 같다 |
 | P8 | selftest를 Rust 시험으로(PD25) | 옛 경우 전부가 시험에 있다 |
+| P8b | 순서 판정 · Claude 훅(PD33 ~ PD39) — 옛 스크립트에 없던 것이라 짝 시험 대신 규칙마다 막는 경우 · 막지 않는 경우 시험, 실제 훅 입력 JSON으로 시험 | 훅 50ms 실측, 이 저장소에서 한 차수(작은 변경)를 훅을 켠 채 끝까지 돈다 |
 | P9 | 바꿔 끼우기: 훅 · 문서(`AGENTS.md` · `pipeline.md` · 지시서 안의 명령)를 `cargo pi`로, `scripts/` 삭제 — **삭제 전에 사용자에게 묻는다** | `cargo pi verify --full --no-cache` 0 |
 | P10 | 실측 다시(PD9), 윈도에서 확인(`cargo pi verify` · `red` · `gate pre-push` · `release --dry-run`) | 4장에 전후 표, 윈도 결과 |
 
@@ -123,4 +131,6 @@ P0 · P10에서 채운다.
 | 새 의존 (결정 8: 사용자 승인, 14일 지난 판 — 기준일 2026-12-06이면 2026-11-22 이전 발행) | `regex 1.13.1`(2026-07-15): 루트 lock에 이미 있다(`regex-syntax` · `regex-automata` · `aho-corasick` · `memchr` 포함) — 새로 들어오는 크레이트 없음. `toml 1.2.2+spec-1.1.0`(2026-11-21, 1.2.3은 11-25라 14일 안): 루트에는 옛 `toml 0.5.11`만 있다. 새로 들어오는 것은 `toml 1.2.2` · `serde_spanned 1.1.3`(11-06) · `toml_parser 1.1.6`(11-21, 루트엔 1.1.5)이고, `toml_datetime 1.1.3` · `winnow 1.0.5` · `serde_core 1.0.229`는 이미 있다. `display` 기능을 끄므로 `toml_writer`는 들어오지 않는다. 라이선스는 모두 MIT/Apache-2.0(P0에서 `cargo deny`로 확인) | 사용자 승인 대기 |
 | AGENTS 7번 "검사 스크립트는 고치지 않는다"의 예외 | 조정자만 이 설계의 차수로 검사기를 바꾼다. 규칙 파일의 뜻은 바꾸지 않는다 | 사용자 확인 대기 |
 | `scripts/` 삭제 (P9) | 짝 시험이 다 같아진 뒤 지운다 | P9에서 사용자에게 묻는다 |
-| Claude · Codex 편집 훅(위키의 훅 7종) | 이번에는 하지 않는다(가볍게). 필요하면 다음 차수 | 후보 |
+| Claude 훅 · 순서 판정 | 한다(PD33 ~ PD39, 사용자 "이 구조면 좋겠는데") | 정함 |
+| Codex 훅 사본 | 이번에는 하지 않는다. Codex로 일할 때 다음 차수 | 후보 |
+| QMIT 키트에서 가져오지 않는 것 | npm 패키지 배포 · `init` · `upgrade`(이 저장소 하나만 쓴다), GitHub CI · `release.yml`(결정 10), oxc · knip(Rust 저장소), 스펙 문장 규칙(지시서 형식이 이미 있다) | 정함 |
