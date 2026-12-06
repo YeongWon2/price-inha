@@ -1,0 +1,214 @@
+//! 3w 화면(Vite): 의존성 · 형 검사 · vitest · 빌드한 dist가 커밋된 것과 같은가 · 3l 린트 · 3e e2e(결정 23).
+
+use std::path::Path;
+
+use super::Run;
+use crate::core::proc::{Cmd, Output, have};
+use crate::core::util;
+use crate::flow::affected::Plan;
+use crate::model::package;
+
+/// Playwright chromium(headless shell)이 받아져 있는가. 받지 않는다(용량 · 네트워크) — 없으면 실패.
+const BROWSER_JS: &str = r#"
+const fs = require("fs"), os = require("os"), path = require("path");
+const list = JSON.parse(fs.readFileSync("node_modules/playwright-core/browsers.json", "utf8")).browsers;
+const shell = list.find((b) => b.name === "chromium-headless-shell");
+const env = process.env.PLAYWRIGHT_BROWSERS_PATH;
+const home = os.homedir();
+const base = env && env !== "0" ? env
+  : env === "0" ? path.join("node_modules", "playwright-core", ".local-browsers")
+  : process.platform === "darwin" ? path.join(home, "Library", "Caches", "ms-playwright")
+  : process.platform === "win32" ? path.join(process.env.LOCALAPPDATA || home, "ms-playwright")
+  : path.join(process.env.XDG_CACHE_HOME || path.join(home, ".cache"), "ms-playwright");
+const dir = path.join(base, `chromium_headless_shell-${shell.revision}`);
+if (!fs.existsSync(path.join(dir, "INSTALLATION_COMPLETE"))) {
+  console.log(`Playwright chromium(headless shell ${shell.revision})이 없다: ${dir}`);
+  process.exit(1);
+}"#;
+
+fn done(code: i32, text: String) -> Output {
+    Output { code, stdout: text, stderr: String::new() }
+}
+
+fn sha_file(p: &Path) -> Option<String> {
+    std::fs::read(p).ok().map(|b| util::sha256_hex(&b))
+}
+
+/// node_modules를 package-lock 그대로 맞춘다. lock 지문이 지난 npm ci 때와 같고 node_modules가 있으면 건너뛴다.
+fn web_deps(w: &Path) -> Output {
+    let Some(want) = sha_file(&w.join("package-lock.json")) else {
+        return done(1, "package-lock.json 이 없다\n".into());
+    };
+    let stamp = w.join("node_modules/.pi-lock.sha256");
+    let got = util::read(&stamp).unwrap_or_default().trim().to_string();
+    let nm_lock = w.join("node_modules/.package-lock.json");
+    if nm_lock.is_file() {
+        if want == got {
+            return done(0, String::new());
+        }
+        // 지문을 적기 전에 깐 것: lock이 더 새롭지 않으면 그대로 쓰고 지문만 적는다
+        let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let newer = matches!((mtime(&w.join("package-lock.json")), mtime(&nm_lock)), (Some(a), Some(b)) if a > b);
+        if got.is_empty() && !newer {
+            let _ = util::write(&stamp, &format!("{want}\n"));
+            return done(0, String::new());
+        }
+    }
+    let o = Cmd::new("npm").cwd(w).args(["ci", "--no-audit", "--no-fund", "--loglevel=error"]).run_merged();
+    if o.ok() {
+        let _ = util::write(&stamp, &format!("{want}\n"));
+    }
+    o
+}
+
+/// 빌드 결과 폴더의 지문(파일 이름 + 내용).
+fn dist_hash(d: &Path) -> String {
+    if !d.is_dir() {
+        return "none".into();
+    }
+    let mut files = Vec::new();
+    let mut stack = vec![d.to_path_buf()];
+    while let Some(x) = stack.pop() {
+        for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() { stack.push(p) } else { files.push(p) }
+        }
+    }
+    files.sort();
+    let parts: Vec<String> =
+        files.iter().map(|f| format!("{} {}", sha_file(f).unwrap_or_default(), util::rel(d, f))).collect();
+    util::sha256_hex(parts.join("\n").as_bytes())
+}
+
+/// 지금 dist가 소스로 다시 빌드한 것과 같은가.
+fn dist_fresh(w: &Path, wrel: &str) -> Output {
+    let before = dist_hash(&w.join("dist"));
+    let o = Cmd::new("npm").cwd(w).args(["run", "--silent", "build"]).run_merged();
+    if !o.ok() {
+        return o;
+    }
+    if dist_hash(&w.join("dist")) == before {
+        return done(0, o.stdout);
+    }
+    done(1, format!("{}빌드하니 dist 가 바뀌었다 — 고치기: npm --prefix {wrel} run build 결과를 함께 커밋한다\n", o.stdout))
+}
+
+fn tmpdir() -> String {
+    std::env::var("TMPDIR").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into())
+}
+
+/// 화면 모듈 하나.
+pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
+    let wrel = format!("crates/{m}/web");
+    let w = r.repo.path(&wrel);
+    let get = |k: &str| p.get(&format!("{k}_{m}")).to_string();
+    let (fpw, fpe) = (get("FPW"), get("FPE"));
+    let (tsc, lint, vit, bld, e2e) = (get("TSC"), get("LINT"), get("VITEST"), get("BUILD"), get("E2E"));
+    let all = format!("{tsc}{lint}{vit}{bld}{e2e}");
+    if !["run", "all", "related", "tests", "specs"].iter().any(|x| all.contains(x)) {
+        return;
+    }
+    if !have("npm") {
+        r.bad(&format!("3w 화면: npm 없음 ({m}) — 고치기: Node.js LTS 를 설치한다"));
+        return;
+    }
+    if !r.show(&format!("3w 화면 의존성 (npm ci — package-lock 지문이 같으면 건너뜀): {m}"), None, &web_deps(&w)) {
+        return;
+    }
+    let npm = || Cmd::new("npm").cwd(&r.repo.root).args(["--prefix", wrel.as_str()]);
+    if tsc == "run" {
+        if r.run(&format!("3w 화면 형 검사 (tsc): {m}"), &npm().args(["run", "--silent", "typecheck"])) {
+            r.rec(&format!("tsc:{m}"), &fpw, &[]);
+        }
+    } else {
+        r.ok(&format!("3w 화면 형 검사 (tsc): {m} — 캐시"));
+    }
+    vitest(r, m, &vit, &get("VFILES"), &fpw, &npm());
+    match bld.as_str() {
+        "run" => {
+            if r.show(&format!("3w 화면 빌드 · dist 대조: {m}"), None, &dist_fresh(&w, &wrel)) {
+                r.rec(&format!("build:{m}"), &fpw, &[]);
+            }
+        }
+        "done" => r.ok(&format!("3w 화면 빌드 · dist 대조: {m} — 캐시")),
+        _ => {}
+    }
+    if lint == "run" {
+        let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
+        if r.run_fix(&format!("3l 화면 린트 (eslint): {m}"), Some(fix), &npm().args(["run", "--silent", "lint"])) {
+            r.rec(&format!("lint:{m}"), &fpw, &[]);
+        }
+    } else {
+        r.ok(&format!("3l 화면 린트 (eslint): {m} — 캐시"));
+    }
+    e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));
+}
+
+fn vitest(r: &mut Run<'_>, m: &str, vit: &str, vfiles: &str, fpw: &str, npm: &Cmd) {
+    match vit {
+        "all" => {
+            if r.run(&format!("3w 화면 시험 (vitest 전체): {m}"), &npm.clone().args(["test", "--silent"])) {
+                r.rec(&format!("vitest:{m}"), fpw, &["*".into()]);
+            }
+        }
+        "related" | "tests" => {
+            let (mut srcs, mut tests) = (Vec::new(), Vec::new());
+            for f in vfiles.split_whitespace() {
+                match f.strip_prefix("../") {
+                    Some(t) if f.starts_with("../tests/web/") => tests.push(t.to_string()),
+                    _ => srcs.push(f.to_string()),
+                }
+            }
+            let mut ok = true;
+            if !srcs.is_empty() {
+                let c = npm.clone().args(["exec", "--", "vitest", "related", "--run", "--passWithNoTests"]).args(srcs);
+                ok &= r.run(&format!("3w 화면 시험 (vitest related: import 그래프로 이어진 시험): {m}"), &c);
+            }
+            if !tests.is_empty() {
+                let label = format!("3w 화면 시험 (vitest: 바뀐 시험 · 파일을 읽는 시험 {}개): {m}", tests.len());
+                ok &= r.run(&label, &npm.clone().args(["exec", "--", "vitest", "run"]).args(tests));
+            }
+            if ok {
+                let items: Vec<String> = vfiles.split_whitespace().map(str::to_string).collect();
+                r.rec(&format!("vitest:{m}"), fpw, &items);
+            }
+        }
+        "done" => r.ok(&format!("3w 화면 시험 (vitest): {m} — 캐시")),
+        _ => {}
+    }
+}
+
+fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wrel): (&Path, &str)) {
+    match e2e {
+        "all" | "specs" => {
+            let specs: Vec<&str> = specs.split_whitespace().collect();
+            let sel: Vec<String> =
+                if e2e == "specs" { specs.iter().map(|s| format!("e2e/{s}")).collect() } else { Vec::new() };
+            let n = if e2e == "specs" { format!(": spec {}개", specs.len()) } else { String::new() };
+            let label = format!("3e 브라우저 e2e (playwright{n}): {m}");
+            let b = Cmd::new("node").cwd(w).args(["-e", BROWSER_JS]).run_merged();
+            if !b.ok() {
+                r.bad(&format!(
+                    "{label} — 브라우저 없음. {} — 고치기: (cd {wrel} && npx playwright install chromium)",
+                    b.stdout.trim_end()
+                ));
+                return;
+            }
+            let t = tmpdir();
+            let fix = format!("아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다");
+            let build = r.cargo().args(["build", "-q", "-p", &package(m), "--bins"]).run_merged();
+            let o = if build.ok() {
+                Cmd::new("npm").cwd(&r.repo.root).args(["--prefix", wrel, "run", "--silent", "e2e", "--"]).args(sel).run_merged()
+            } else {
+                build
+            };
+            if r.show(&label, Some(&fix), &o) {
+                let items: Vec<String> =
+                    if e2e == "all" { vec!["*".into()] } else { specs.iter().map(|s| (*s).to_string()).collect() };
+                r.rec(&format!("e2e:{m}"), fpe, &items);
+            }
+        }
+        "done" => r.ok(&format!("3e 브라우저 e2e: {m} — 캐시")),
+        _ => {}
+    }
+}

@@ -144,6 +144,23 @@ impl Cmd {
         }
     }
 
+    /// stdout과 stderr를 나온 차례대로 한 흐름으로 모은다(cargo의 "Running <대상>"과 시험 결과를 차례로 읽을 때).
+    /// 결과는 `stdout`에, `stderr`는 비어 있다.
+    #[must_use]
+    pub fn run_merged(&self) -> Output {
+        let fail = |e: String| Output { code: 127, stdout: String::new(), stderr: e };
+        let Ok((mut r, w)) = std::io::pipe() else { return fail("pipe 실패\n".into()) };
+        let Ok(w2) = w.try_clone() else { return fail("pipe 실패\n".into()) };
+        let mut c = self.build();
+        c.stdout(w).stderr(w2).stdin(Stdio::null());
+        let Ok(mut child) = c.spawn() else { return fail(format!("{}: 실행할 수 없음\n", self.program)) };
+        drop(c); // 쓰는 끝을 닫아야 읽기가 끝난다
+        let mut buf = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut r, &mut buf);
+        let code = child.wait().map_or(1, |s| s.code().unwrap_or(1));
+        Output { code, stdout: lf(&String::from_utf8_lossy(&buf)), stderr: String::new() }
+    }
+
     /// 출력을 이 프로세스의 화면으로 그대로 흘린다. 종료 코드만 돌려준다.
     #[must_use]
     pub fn status(&self) -> i32 {

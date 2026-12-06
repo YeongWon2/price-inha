@@ -1,9 +1,69 @@
-//! (옮기는 중) docs/dev/cli.md 2장 대응표.
+//! 검사기 자체 시험(옛 `scripts/selftest.py`). 검사기(`tools/pi-dev`)의 시험을 돌리고,
+//! 통과하면 지금 규칙의 지문을 `.pipeline/selftest.ok`에 남긴다. verify 0번이 이 도장을 본다.
 
 use crate::core::Repo;
 use crate::core::args::Args;
+use crate::core::proc::Cmd;
+use crate::core::util;
 
-/// `cargo pi` 하위 명령 입구. 종료 코드를 돌려준다.
-pub fn run(_repo: &Repo, _args: Args) -> i32 {
-    crate::not_yet("selftest")
+/// 규칙 지문에 넣는 것: 검사기 소스 · 시험과 규칙 파일. 바뀌면 자체 시험을 다시 돌려야 한다.
+const RULE_FILES: [&str; 7] = [
+    "tools/pi-dev/Cargo.toml",
+    "tools/pi-dev/Cargo.lock",
+    "docs/dev/architecture.toml",
+    "docs/dev/graph.toml",
+    "Cargo.toml",
+    "clippy.toml",
+    "deny.toml",
+];
+const RULE_DIRS: [&str; 2] = ["tools/pi-dev/src", "tools/pi-dev/tests"];
+
+/// 검사 규칙 전체의 지문(경로 + 내용, 경로 순).
+#[must_use]
+pub fn rules_hash(repo: &Repo) -> String {
+    let mut files: Vec<String> = RULE_FILES.iter().map(|s| (*s).to_string()).collect();
+    for d in RULE_DIRS {
+        let mut stack = vec![repo.path(d)];
+        while let Some(x) = stack.pop() {
+            for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else {
+                    files.push(util::rel(&repo.root, &p));
+                }
+            }
+        }
+    }
+    files.sort();
+    let parts: Vec<String> = files
+        .iter()
+        .map(|f| format!("{f} {}", std::fs::read(repo.path(f)).map(|b| util::sha256_hex(&b)).unwrap_or_default()))
+        .collect();
+    util::sha256_hex(parts.join("\n").as_bytes())
+}
+
+/// `cargo pi selftest`.
+pub fn run(repo: &Repo, a: Args) -> i32 {
+    if let Err(e) = a.rest() {
+        eprintln!("{e}");
+        return 2;
+    }
+    println!("검사기 자체 시험: cargo test (tools/pi-dev)");
+    let code = Cmd::new("cargo")
+        .cwd(&repo.root)
+        .args(["test", "-q", "--manifest-path", "tools/pi-dev/Cargo.toml"]) // dev 판: 돌고 있는 release 실행 파일을 덮지 않는다(윈도)
+        .env("PI_SELFTEST", "1")
+        .status();
+    if code != 0 {
+        println!("✗ 검사기 자체 시험 실패 — 고치기: 위 실패한 시험을 본다. 검사기를 고쳤다면 시험이 옛 동작을 잠근 것인지 먼저 본다");
+        return 1;
+    }
+    let h = rules_hash(repo);
+    if let Err(e) = util::write(&repo.state("selftest.ok"), &format!("{h}\n")) {
+        println!("✗ 도장을 쓰지 못함: {e}");
+        return 2;
+    }
+    println!("✓ 검사기 자체 시험 통과 — 지금 규칙으로 도장(.pipeline/selftest.ok)");
+    0
 }

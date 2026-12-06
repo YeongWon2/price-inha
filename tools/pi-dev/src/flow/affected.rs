@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 
 use crate::core::args::Args;
 use crate::core::{Repo, git, util};
-use crate::model::{self, Graph as Rules};
+use crate::model::{self, Graph as Rules, RISK};
 use fp::{Ids, RULE_INPUTS, Tools};
 use graph::{Graph, closure};
 
@@ -31,8 +31,6 @@ const ALL_PREFIXES: [&str; 9] = [
 /// 코드 검사와 상관없는 곳. 여기 말고 crates/ 밖에서 모르는 파일이 바뀌면 안전하게 전체를 돈다.
 const NO_CODE_PREFIXES: [&str; 3] = ["docs/", ".githooks/", ".pipeline/"];
 const NO_CODE_FILES: [&str; 2] = [".gitignore", "LICENSE"];
-/// 돈 · 안전 크레이트. 이것이나 이것이 기대는 크레이트의 코드가 바뀌면 이 크레이트의 시험은 늘 돈다.
-pub const RISK: [&str; 7] = ["store", "rules", "approval", "exec", "paper", "gate", "secrets"];
 
 /// 검사 계획: 이름 → 값(옛 셸 대입문과 같은 순서)과 알림 줄.
 #[derive(Debug, Clone, Default)]

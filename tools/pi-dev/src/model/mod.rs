@@ -71,6 +71,10 @@ impl Graph {
     }
 }
 
+/// 돈 · 안전 크레이트. 이것이나 이것이 기대는 크레이트의 코드가 바뀌면 이 크레이트의 시험은 늘 돌고,
+/// 흔들림 다시 돌리기로 통과시키지 않는다(2026-11-28 사용자 요청 · 보안 검토 3).
+pub const RISK: [&str; 7] = ["store", "rules", "approval", "exec", "paper", "gate", "secrets"];
+
 /// 모듈 → 폴더(`crates/<모듈>`).
 #[must_use]
 pub fn module_dir(m: &str) -> String {
