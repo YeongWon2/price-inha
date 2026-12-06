@@ -7,7 +7,11 @@
 use std::path::Path;
 
 fn workflow() -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
     std::fs::read_to_string(root.join(".github/workflows/release.yml")).unwrap()
 }
 
@@ -38,9 +42,23 @@ fn 릴리스_워크플로는_판_태그_push로만_돈다() {
     let joined = on.join("\n");
     assert!(joined.contains("push:"), "push 로 돈다: {joined}");
     assert!(joined.contains("tags:"), "태그로 돈다: {joined}");
-    assert!(joined.contains("v[0-9]+.[0-9]+.[0-9]+"), "판 태그 모양만: {joined}");
-    for other in ["branches", "pull_request", "schedule", "workflow_dispatch", "workflow_run", "issue", "release:"] {
-        assert!(!joined.contains(other), "다른 계기({other})로 돌지 않는다: {joined}");
+    assert!(
+        joined.contains("v[0-9]+.[0-9]+.[0-9]+"),
+        "판 태그 모양만: {joined}"
+    );
+    for other in [
+        "branches",
+        "pull_request",
+        "schedule",
+        "workflow_dispatch",
+        "workflow_run",
+        "issue",
+        "release:",
+    ] {
+        assert!(
+            !joined.contains(other),
+            "다른 계기({other})로 돌지 않는다: {joined}"
+        );
     }
 }
 
@@ -50,7 +68,11 @@ fn 릴리스_워크플로의_바깥_액션은_커밋_지문으로_고정된다()
     let text = workflow();
     let uses: Vec<&str> = text
         .lines()
-        .filter_map(|l| l.trim_start().trim_start_matches("- ").strip_prefix("uses:"))
+        .filter_map(|l| {
+            l.trim_start()
+                .trim_start_matches("- ")
+                .strip_prefix("uses:")
+        })
         .map(str::trim)
         .collect();
     assert!(!uses.is_empty(), "바깥 액션을 쓴다");
@@ -69,9 +91,15 @@ fn 릴리스_워크플로의_바깥_액션은_커밋_지문으로_고정된다()
 fn 릴리스_워크플로의_맨_위_권한은_읽기뿐이다() {
     let text = workflow();
     let perms = top_block(&text, "permissions");
-    assert!(perms.iter().any(|p| p == "contents: read"), "맨 위 권한에 contents: read: {perms:?}");
+    assert!(
+        perms.iter().any(|p| p == "contents: read"),
+        "맨 위 권한에 contents: read: {perms:?}"
+    );
     for p in &perms {
         assert!(p.ends_with(": read"), "맨 위 권한은 읽기뿐: {p}");
     }
-    assert!(!text.lines().any(|l| l.starts_with("permissions: write")), "맨 위 write-all 없음");
+    assert!(
+        !text.lines().any(|l| l.starts_with("permissions: write")),
+        "맨 위 write-all 없음"
+    );
 }
