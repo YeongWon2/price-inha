@@ -6,7 +6,7 @@ use regex::Regex;
 
 use super::{Run, has, test_dir};
 use crate::core::git;
-use crate::core::proc::{Cmd, Output};
+use crate::core::proc::{Cmd, Output, self_exe};
 use crate::flow::affected::Plan;
 
 const DENY_VERSION: &str = "0.20.2";
@@ -79,11 +79,6 @@ fn rx(s: &str) -> Option<Regex> {
 
 fn found<'a>(r: Option<&Regex>, l: &'a str) -> Vec<&'a str> {
     r.map(|r| r.find_iter(l).map(|x| x.as_str()).collect()).unwrap_or_default()
-}
-
-/// 지금 도는 실행 파일(같은 판의 하위 명령을 부를 때).
-fn self_exe() -> String {
-    std::env::current_exe().map_or_else(|_| "pi-dev".into(), |p| p.to_string_lossy().into_owned())
 }
 
 /// 4 잠긴 테스트(red 태그 뒤로 tests/가 바뀌지 않았는가).
@@ -173,7 +168,11 @@ pub fn ids(r: &mut Run<'_>, mods: &[String]) {
 pub fn arch(r: &mut Run<'_>, picks: &[String]) {
     let only: String = picks.iter().flat_map(|m| [",crates/", m.as_str()]).collect();
     let exe = self_exe();
-    let o = Cmd::new(&exe).cwd(&r.repo.root).env("PI_ROOT", &r.repo.root.to_string_lossy()).args(["arch", "--only", &only]).run_merged();
+    let o = Cmd::new(&exe)
+        .cwd(&r.repo.root)
+        .env("PI_ROOT", &r.repo.root.to_string_lossy())
+        .args(["arch", "--only", &only])
+        .run_merged();
     if o.ok() {
         r.ok("6 아키텍처 · 컨벤션");
     } else {

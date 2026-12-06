@@ -9,7 +9,7 @@ use crate::flow::affected::Plan;
 use crate::model::package;
 
 /// Playwright chromium(headless shell)이 받아져 있는가. 받지 않는다(용량 · 네트워크) — 없으면 실패.
-const BROWSER_JS: &str = r#"
+pub(crate) const BROWSER_JS: &str = r#"
 const fs = require("fs"), os = require("os"), path = require("path");
 const list = JSON.parse(fs.readFileSync("node_modules/playwright-core/browsers.json", "utf8")).browsers;
 const shell = list.find((b) => b.name === "chromium-headless-shell");
@@ -35,7 +35,7 @@ fn sha_file(p: &Path) -> Option<String> {
 }
 
 /// `node_modules`를 `package-lock` 그대로 맞춘다. lock 지문이 지난 `npm ci` 때와 같고 `node_modules`가 있으면 건너뛴다.
-fn web_deps(w: &Path) -> Output {
+pub(crate) fn web_deps(w: &Path) -> Output {
     let Some(want) = sha_file(&w.join("package-lock.json")) else {
         return done(1, "package-lock.json 이 없다\n".into());
     };

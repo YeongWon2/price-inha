@@ -36,6 +36,7 @@ pub struct Cmd {
     cwd: Option<PathBuf>,
     env: BTreeMap<String, String>,
     env_remove: Vec<String>,
+    clear: bool,
     stdin: Option<String>,
 }
 
@@ -48,6 +49,7 @@ impl Cmd {
             cwd: None,
             env: BTreeMap::new(),
             env_remove: Vec::new(),
+            clear: false,
             stdin: None,
         }
     }
@@ -86,6 +88,13 @@ impl Cmd {
         self
     }
 
+    /// 물려받은 환경을 모두 비운다(`env -i`). 필요한 것은 `env`로 다시 넣는다.
+    #[must_use]
+    pub fn clear_env(mut self) -> Self {
+        self.clear = true;
+        self
+    }
+
     #[must_use]
     pub fn stdin(mut self, s: &str) -> Self {
         self.stdin = Some(s.to_string());
@@ -109,6 +118,9 @@ impl Cmd {
         if let Some(d) = &self.cwd {
             c.current_dir(d);
         }
+        if self.clear {
+            c.env_clear();
+        }
         for k in &self.env_remove {
             c.env_remove(k);
         }
@@ -126,9 +138,7 @@ impl Cmd {
         c.stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
         let Ok(mut child) = c.spawn() else {
             return Output {
-                code: 127,
-                stdout: String::new(),
-                stderr: format!("{}: 실행할 수 없음\n", self.program),
+                code: 127, stdout: String::new(), stderr: format!("{}: 실행할 수 없음\n", self.program)
             };
         };
         if let (Some(input), Some(mut w)) = (&self.stdin, child.stdin.take()) {
@@ -172,17 +182,19 @@ impl Cmd {
 
 /// 윈도에서 `npm` · `npx`는 `.cmd`다(PD10).
 fn program_name(p: &str) -> String {
-    if cfg!(windows) && matches!(p, "npm" | "npx") {
-        format!("{p}.cmd")
-    } else {
-        p.to_string()
-    }
+    if cfg!(windows) && matches!(p, "npm" | "npx") { format!("{p}.cmd") } else { p.to_string() }
 }
 
 /// CRLF를 LF로(PD13).
 #[must_use]
 pub fn lf(s: &str) -> String {
     s.replace("\r\n", "\n")
+}
+
+/// 지금 돌고 있는 `pi-dev` 실행 파일(하위 명령을 따로 부를 때).
+#[must_use]
+pub fn self_exe() -> String {
+    std::env::current_exe().map_or_else(|_| "pi-dev".into(), |p| p.to_string_lossy().into_owned())
 }
 
 /// 프로그램이 PATH에 있는가.

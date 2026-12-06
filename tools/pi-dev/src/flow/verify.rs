@@ -8,7 +8,7 @@
 //! 계획은 `affected::plan`을 구조체로 받는다(옛 `eval`한 셸 대입문 대신, cli.md 2장).
 
 mod statics;
-mod web;
+pub mod web;
 
 use crate::check::cargo_tests;
 use crate::core::Repo;

@@ -7,13 +7,10 @@ use std::io::BufRead;
 
 use crate::check::supply;
 use crate::core::args::Args;
+use crate::core::git::is_zero as zero;
 use crate::core::proc::{Cmd, have};
 use crate::core::{Repo, git};
 use crate::flow::verify;
-
-fn zero(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| c == '0')
-}
 
 /// `cargo pi gate pre-push`.
 pub fn run(repo: &Repo, mut a: Args) -> i32 {
@@ -84,16 +81,4 @@ fn lock_checks(repo: &Repo, base: &str, lsha: &str) -> bool {
         "✗ 보안 공지 — 고치기: 판을 올리거나 결정 문서에 수용 사유를 적고 deny.toml · .cargo/audit.toml 에 같은 사유로 더한다"
     );
     true
-}
-
-#[cfg(test)]
-mod tests {
-    use super::zero;
-
-    #[test]
-    fn zero_sha() {
-        assert!(zero("0000000000"));
-        assert!(!zero("00a0"));
-        assert!(!zero(""));
-    }
 }
