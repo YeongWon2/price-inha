@@ -1,9 +1,424 @@
-//! (옮기는 중) docs/dev/cli.md 2장 대응표.
+//! 영향 범위 자동 선택(QMIT 결정 6 · pipeline.md 5장, PD17). 옛 `scripts/affected.py`와 같은 규칙.
+//!
+//! 기준(기본 origin/main, 없으면 HEAD~1)과 작업 트리(커밋 안 된 것 · 새 파일 포함)의 차이로 고른다.
 
-use crate::core::Repo;
+mod fill;
+pub mod fp;
+pub mod graph;
+pub mod web;
+
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::core::args::Args;
+use crate::core::{Repo, git, util};
+use crate::model::{self, Graph as Rules};
+use fp::{Ids, RULE_INPUTS, Tools};
+use graph::{Graph, closure};
 
-/// `cargo pi` 하위 명령 입구. 종료 코드를 돌려준다.
-pub fn run(_repo: &Repo, _args: Args) -> i32 {
-    crate::not_yet("affected")
+/// 바뀌면 전체를 도는 곳(앞부분이 같으면).
+const ALL_PREFIXES: [&str; 9] = [
+    "Cargo.toml",
+    "clippy.toml",
+    "scripts/",
+    ".github/",
+    ".cargo/",
+    "docs/dev/architecture.toml",
+    "docs/dev/graph.toml",
+    "rust-toolchain",
+    "deny.toml",
+];
+/// 코드 검사와 상관없는 곳. 여기 말고 crates/ 밖에서 모르는 파일이 바뀌면 안전하게 전체를 돈다.
+const NO_CODE_PREFIXES: [&str; 3] = ["docs/", ".githooks/", ".pipeline/"];
+const NO_CODE_FILES: [&str; 2] = [".gitignore", "LICENSE"];
+/// 돈 · 안전 크레이트. 이것이나 이것이 기대는 크레이트의 코드가 바뀌면 이 크레이트의 시험은 늘 돈다.
+pub const RISK: [&str; 7] = ["store", "rules", "approval", "exec", "paper", "gate", "secrets"];
+
+/// 검사 계획: 이름 → 값(옛 셸 대입문과 같은 순서)과 알림 줄.
+#[derive(Debug, Clone, Default)]
+pub struct Plan {
+    pub vars: Vec<(String, String)>,
+    pub notes: Vec<String>,
+}
+
+impl Plan {
+    fn set(&mut self, k: impl Into<String>, v: impl Into<String>) {
+        self.vars.push((k.into(), v.into()));
+    }
+
+    #[must_use]
+    pub fn get(&self, k: &str) -> &str {
+        self.vars.iter().find(|(n, _)| n == k).map_or("", |(_, v)| v.as_str())
+    }
+
+    /// 빈칸으로 나눈 목록 값.
+    #[must_use]
+    pub fn list(&self, k: &str) -> Vec<String> {
+        self.get(k).split_whitespace().map(str::to_string).collect()
+    }
+}
+
+/// 계획 입력.
+#[derive(Debug, Clone, Default)]
+pub struct Opts {
+    pub base: Option<String>,
+    pub focus: Vec<String>,
+    pub wip: Vec<String>,
+    pub full: bool,
+    pub no_cache: bool,
+}
+
+/// 바뀐 파일을 나눈 것.
+struct Data {
+    files: Vec<String>,
+    code: BTreeSet<String>,
+    test: BTreeSet<String>,
+    ignored: BTreeMap<String, String>,
+    order: Vec<String>,
+    existing: Vec<String>,
+}
+
+fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
+    let mb = git::out(root, &["merge-base", base, "HEAD"]).unwrap_or_default();
+    let start = if mb.trim().is_empty() { base.to_string() } else { mb.trim().to_string() };
+    let mut set: BTreeSet<String> = BTreeSet::new();
+    set.extend(git::run(root, &["diff", "--name-only", &start]).stdout.lines().map(str::to_string));
+    set.extend(git::run(root, &["ls-files", "-o", "--exclude-standard"]).stdout.lines().map(str::to_string));
+    set.remove("");
+    (start, set.into_iter().collect())
+}
+
+fn lock_versions_changed(root: &std::path::Path, start: &str) -> bool {
+    let d = git::run(root, &["diff", "-U0", start, "--", "Cargo.lock"]).stdout;
+    d.lines().any(|l| {
+        let l = l.strip_prefix(['+', '-']).unwrap_or("");
+        ["version = ", "checksum = ", "source = "].iter().any(|p| l.starts_with(p))
+    })
+}
+
+/// `Err(까닭)`이면 전체를 돈다.
+fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, String> {
+    if !git::is_commit(&repo.root, base) {
+        return Err(format!("기준 {base} 이 커밋이 아니다"));
+    }
+    let (start, files) = changed_files(&repo.root, base);
+    let existing = model::existing(repo, rules);
+    let mut d = Data {
+        files: Vec::new(),
+        code: BTreeSet::new(),
+        test: BTreeSet::new(),
+        ignored: BTreeMap::new(),
+        order: rules.order.clone(),
+        existing,
+    };
+    for f in files {
+        if ALL_PREFIXES.iter().any(|p| f.starts_with(p)) {
+            return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
+        }
+        if f == "Cargo.lock" {
+            if lock_versions_changed(&repo.root, &start) {
+                return Err("Cargo.lock 의 판이 바뀜".into());
+            }
+            continue;
+        }
+        if let Some((c, rest)) = f.strip_prefix("crates/").and_then(|r| r.split_once('/')) {
+            if !d.existing.iter().any(|e| e == c) {
+                return Err(format!("크레이트가 아닌 곳이거나 지운 크레이트: {f}"));
+            }
+            if o.wip.iter().any(|w| w == c) {
+                d.ignored.entry(c.into()).or_insert_with(|| "다른 노드가 작업 중 — 그 모듈의 G2 가 본다".into());
+                continue;
+            }
+            if !o.focus.is_empty() && !o.focus.iter().any(|x| x == c) {
+                d.ignored
+                    .entry(c.into())
+                    .or_insert_with(|| "다른 모듈의 변경 — 그 모듈의 G2 와 push 전 검사가 본다".into());
+                continue;
+            }
+            if rest.starts_with("tests/") { d.test.insert(c.into()) } else { d.code.insert(c.into()) };
+            d.files.push(f);
+            continue;
+        }
+        let module_doc = f.strip_prefix("docs/dev/modules/").is_some_and(|r| !r.contains('/') && r.ends_with(".md"));
+        let no_code = NO_CODE_PREFIXES.iter().any(|p| f.starts_with(p))
+            || NO_CODE_FILES.contains(&f.as_str())
+            || (!f.contains('/') && f.ends_with(".md"));
+        if module_doc || no_code {
+            continue;
+        }
+        return Err(format!("모르는 곳이 바뀜: {f}"));
+    }
+    Ok(d)
+}
+
+/// 기준 ref: 준 것, 없으면 origin/main, 그것도 없으면 HEAD~1.
+#[must_use]
+pub fn default_base(repo: &Repo, base: Option<&str>) -> String {
+    base.map_or_else(
+        || if git::is_commit(&repo.root, "origin/main") { "origin/main".into() } else { "HEAD~1".into() },
+        str::to_string,
+    )
+}
+
+/// 계획을 세운다. 그래프를 읽지 못하면 전체로 다시 세운다.
+pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
+    let rules = Rules::load(repo)?;
+    let base = default_base(repo, o.base.as_deref());
+    let mut why_all = o.full.then(|| "전체 검사".to_string());
+    let data = if o.full {
+        None
+    } else {
+        match classify(repo, &rules, &base, o) {
+            Ok(d) => Some(d),
+            Err(e) => {
+                why_all = Some(e);
+                None
+            }
+        }
+    };
+    let data = data.unwrap_or_else(|| {
+        let existing = model::existing(repo, &rules);
+        Data {
+            files: Vec::new(),
+            code: existing.iter().cloned().collect(),
+            test: BTreeSet::new(),
+            ignored: BTreeMap::new(),
+            order: rules.order.clone(),
+            existing,
+        }
+    });
+    let rev = graph::reverse(&repo.root);
+    let fwd = graph::forward(&repo.root, &data.existing);
+    let (rev, fwd) = match (rev, fwd) {
+        (Some(r), Some(f)) => (r, f),
+        (r, f) if why_all.is_some() => (
+            r.unwrap_or_default(),
+            f.unwrap_or_else(|| {
+                data.existing.iter().map(|m| (m.clone(), data.existing.iter().cloned().collect())).collect()
+            }),
+        ),
+        _ => return plan(repo, &Opts { full: true, ..o.clone() }),
+    };
+    let mut p = Plan::default();
+    if let Some(w) = &why_all {
+        p.notes.push(format!("범위: 전체 — {w}"));
+    }
+    let ctx = Ctx { repo, o, why_all: why_all.as_deref(), data: &data, rev: &rev, fwd: &fwd };
+    ctx.fill(&mut p);
+    Ok(p)
+}
+
+struct Ctx<'a> {
+    repo: &'a Repo,
+    o: &'a Opts,
+    why_all: Option<&'a str>,
+    data: &'a Data,
+    rev: &'a Graph,
+    fwd: &'a Graph,
+}
+
+impl Ctx<'_> {
+    /// 모듈마다 시험을 도는 까닭.
+    fn reasons(&self, refs: &Graph) -> BTreeMap<String, String> {
+        let d = self.data;
+        let mut why = BTreeMap::new();
+        for c in &d.code {
+            why.insert(c.clone(), if self.why_all.is_some() { "전체" } else { "코드가 바뀜" }.to_string());
+        }
+        for c in &d.test {
+            why.entry(c.clone()).or_insert_with(|| "시험만 바뀜(그 크레이트만)".into());
+        }
+        let code: Vec<&String> = d.code.iter().collect();
+        for c in closure(&code, self.rev) {
+            if !why.contains_key(&c) {
+                let src: Vec<&str> =
+                    code.iter().filter(|x| closure(&[x.as_str()], self.rev).contains(&c)).map(|x| x.as_str()).collect();
+                why.insert(c, format!("기댐({})", src.join(", ")));
+            }
+        }
+        let mut ref_users = Graph::new();
+        for (user, targets) in refs {
+            for t in targets {
+                ref_users.entry(t.clone()).or_default().insert(user.clone());
+            }
+        }
+        for c in d.code.union(&d.test) {
+            for u in ref_users.get(c).into_iter().flatten() {
+                why.entry(u.clone()).or_insert_with(|| format!("{c} 의 파일을 읽음"));
+            }
+        }
+        for r in RISK {
+            let r = r.to_string();
+            if d.existing.contains(&r) && !self.o.wip.contains(&r) && !d.code.contains(&r) {
+                let hit: Vec<String> = closure(&[&r], self.fwd).intersection(&d.code).cloned().collect();
+                if !hit.is_empty() {
+                    why.insert(r, format!("돈 · 안전 — {} 에 기댐(늘 돈다)", hit.join(", ")));
+                }
+            }
+        }
+        for f in &self.o.focus {
+            why.entry(f.clone()).or_insert_with(|| "이 노드의 모듈".into());
+        }
+        for w in &self.o.wip {
+            why.remove(w);
+        }
+        why
+    }
+
+    fn rust_fp(&self, ids: &mut Ids, tools: &mut Tools, tree: &str, m: &str, refs: &Graph) -> String {
+        let mut deps = closure(&[m], self.fwd);
+        deps.extend(refs.get(m).into_iter().flatten().cloned());
+        let mut paths: Vec<String> = deps.iter().map(|x| format!("crates/{x}")).collect();
+        paths.extend(fp::ROOT_INPUTS.iter().chain(RULE_INPUTS.iter()).map(|s| (*s).to_string()));
+        let root = &self.repo.root;
+        let mut parts = ids.get(root, tree, &paths);
+        parts.push(tools.version(root, &["rustc", "-vV"]));
+        parts.push(tools.version(root, &["cargo", "-V"]));
+        util::digest(&parts)
+    }
+}
+
+const USAGE: &str = "\
+cargo pi affected plan [--full] [--no-cache] [--base <ref>] [--focus a,b] [--wip c,d]   검사 계획
+cargo pi affected mods [--base <ref>] [--focus a,b] [--wip c,d]   돌릴 Rust 시험 모듈 한 줄(ALL · 빈 줄 · 모듈들)
+cargo pi affected deps <모듈>                기대는 모듈 · 파일을 읽는 모듈
+cargo pi affected tree-fp <경로…>            작업 트리에서 그 경로들의 지문
+cargo pi affected record <단위> <지문> [항목…]  통과한 검사 단위를 캐시에 적기
+";
+
+/// 쉼표 · 빈칸으로 나눈 목록.
+fn split_list(s: &str) -> Vec<String> {
+    s.split([',', ' ', '\t', '\n']).filter(|x| !x.is_empty()).map(str::to_string).collect()
+}
+
+/// 계획 옵션을 읽는다.
+pub fn opts(a: &mut Args) -> Result<Opts, String> {
+    let full = a.flag("--full");
+    let no_cache = a.flag("--no-cache");
+    let base = a.value("--base")?;
+    let focus = split_list(&a.value("--focus")?.unwrap_or_default());
+    let wip = split_list(&a.value("--wip")?.unwrap_or_default()).into_iter().filter(|w| !focus.contains(w)).collect();
+    Ok(Opts { base, focus, wip, full, no_cache })
+}
+
+/// 셸 한 낱말로 감싼다(옛 `shlex.quote`와 같음).
+#[must_use]
+pub fn shell_quote(s: &str) -> String {
+    if s.is_empty() {
+        return "\'\'".into();
+    }
+    if s.chars().all(|c| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c)) {
+        return s.into();
+    }
+    format!("'{}'", s.replace('\'', "'\"'\"'"))
+}
+
+/// `cargo pi affected …`.
+pub fn run(repo: &Repo, mut a: Args) -> i32 {
+    let sub = a.next().unwrap_or_default();
+    match cmd(repo, &sub, a) {
+        Ok(out) => {
+            print!("{out}");
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            2
+        }
+    }
+}
+
+fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
+    match sub {
+        "plan" => {
+            let o = opts(&mut a)?;
+            a.rest()?;
+            let p = plan(repo, &o)?;
+            let mut out = String::new();
+            for (k, v) in p.vars.iter().chain([("NOTES".to_string(), p.notes.join("\n"))].iter()) {
+                out.push_str(&format!("{k}={}\n", shell_quote(v)));
+            }
+            Ok(out)
+        }
+        "mods" => {
+            let o = Opts { no_cache: true, ..opts(&mut a)? };
+            a.rest()?;
+            let rules = Rules::load(repo)?;
+            let base = default_base(repo, o.base.as_deref());
+            if classify(repo, &rules, &base, &o).is_err() {
+                return Ok("ALL\n".into());
+            }
+            Ok(format!("{}\n", plan(repo, &o)?.get("ALL_TEST_MODS")))
+        }
+        "deps" => {
+            let m = a.next().ok_or(USAGE)?;
+            Ok(format!("{}\n", deps(repo, &m)?))
+        }
+        "tree-fp" => {
+            let paths = a.rest()?;
+            Ok(format!("{}\n", tree_fp(repo, &paths)))
+        }
+        "record" => {
+            let unit = a.next().ok_or(USAGE)?;
+            let f = a.next().ok_or(USAGE)?;
+            let mut items = a.rest()?;
+            if items.is_empty() {
+                items.push("*".into());
+            }
+            record_checked(repo, &unit, &f, &items)?;
+            Ok(String::new())
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+
+/// 기대는 모듈 · 파일을 읽는 모듈(자신 빼고). 그래프를 읽지 못하면 `ALL`.
+pub fn deps(repo: &Repo, m: &str) -> Result<String, String> {
+    let rules = Rules::load(repo)?;
+    let ex = model::existing(repo, &rules);
+    let Some(fwd) = graph::forward(&repo.root, &ex) else { return Ok("ALL".into()) };
+    let refs = graph::file_refs(&repo.root, &ex);
+    let mut set = closure(&[m], &fwd);
+    set.extend(refs.get(m).into_iter().flatten().cloned());
+    set.remove(m);
+    Ok(set.into_iter().collect::<Vec<_>>().join(" "))
+}
+
+/// 작업 트리에서 그 경로들(+ 규칙 입력)의 지문.
+#[must_use]
+pub fn tree_fp(repo: &Repo, paths: &[String]) -> String {
+    let tree = fp::work_tree(&repo.root);
+    let mut ids = Ids::default();
+    let mut parts = ids.get(&repo.root, &tree, paths);
+    parts.extend(ids.get(&repo.root, &tree, &RULE_INPUTS));
+    util::digest(&parts)
+}
+
+/// (보안 검토 2) 시험이 도는 사이 작업 트리가 바뀌었으면(계획 때의 `PLAN_TREE`와 다르면) 적지 않는다.
+pub fn record_checked(repo: &Repo, unit: &str, f: &str, items: &[String]) -> Result<(), String> {
+    let planned = std::env::var("PLAN_TREE").unwrap_or_default();
+    if !planned.is_empty() && fp::work_tree(&repo.root) != planned {
+        eprintln!("캐시에 적지 않음: {unit} — 시험이 도는 사이 작업 트리가 바뀜");
+        return Ok(());
+    }
+    fp::record(repo, unit, f, items)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{shell_quote, split_list};
+
+    #[test]
+    fn quote_like_shlex() {
+        assert_eq!(shell_quote(""), "''");
+        assert_eq!(shell_quote("a b"), "'a b'");
+        assert_eq!(shell_quote("store paper"), "'store paper'");
+        assert_eq!(shell_quote("x/y.z-1_@%+=:,"), "x/y.z-1_@%+=:,");
+        assert_eq!(shell_quote("it's"), "'it'\"'\"'s'");
+        assert_eq!(shell_quote("한"), "'한'");
+    }
+
+    #[test]
+    fn lists_split_on_comma_and_space() {
+        assert_eq!(split_list("a, b,,c"), ["a", "b", "c"]);
+    }
 }

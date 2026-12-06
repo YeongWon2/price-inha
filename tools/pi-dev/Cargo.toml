@@ -49,6 +49,7 @@ module_name_repetitions = "allow"
 many_single_char_names = "allow"
 similar_names = "allow"
 struct_field_names = "allow"
+case_sensitive_file_extension_comparisons = "allow"
 
 # 빌드 시간을 줄인다(PD7, 위키 20): 우리 코드는 낮은 최적화 · 조각 많이, 의존은 높은 최적화.
 [profile.dev]

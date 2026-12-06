@@ -1,0 +1,171 @@
+//! 지문과 통과 캐시(`.pipeline/cache/passed.json`).
+//! 한 검사 단위가 읽는 파일 · 규칙 · 도구 판이 지난번 통과 때와 같으면 다시 돌리지 않는다.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::proc::Cmd;
+use crate::core::{Repo, git, util};
+
+pub const ROOT_INPUTS: [&str; 6] =
+    ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain", "rust-toolchain.toml", ".cargo"];
+pub const RULE_INPUTS: [&str; 4] = ["scripts", "docs/dev/architecture.toml", "docs/dev/graph.toml", "deny.toml"];
+const KEEP: usize = 40;
+
+/// 작업 트리(커밋 안 된 것 · 새 파일 포함, .gitignore 밖)를 git 트리로 적는다. 진짜 색인은 건드리지 않는다.
+#[must_use]
+pub fn work_tree(root: &Path) -> String {
+    let Ok(idx) = git::out(root, &["rev-parse", "--git-path", "index"]) else { return String::new() };
+    let real = Path::new(idx.trim());
+    let real = if real.is_absolute() { real.to_path_buf() } else { root.join(real) };
+    let Ok(tmp) = util::TempDir::new("pi-index") else { return String::new() };
+    let index = tmp.path().join("index");
+    let idx_env = index.to_string_lossy().into_owned();
+    let g = |args: &[&str]| git::cmd(root).args(args.iter().copied()).env("GIT_INDEX_FILE", &idx_env).run();
+    if real.exists() {
+        if std::fs::copy(&real, &index).is_err() {
+            return String::new();
+        }
+    } else {
+        g(&["read-tree", "HEAD"]);
+    }
+    g(&["add", "-A", "--", "."]);
+    let o = g(&["write-tree"]);
+    if o.ok() { o.stdout.trim().to_string() } else { String::new() }
+}
+
+/// 트리 안 경로의 객체 id. 같은 폴더의 것은 `ls-tree` 한 번으로 읽는다.
+#[derive(Default)]
+pub struct Ids {
+    seen: HashSet<(String, String)>,
+    ids: HashMap<(String, String), String>,
+}
+
+impl Ids {
+    pub fn get<S: AsRef<str>>(&mut self, root: &Path, tree: &str, paths: &[S]) -> Vec<String> {
+        paths
+            .iter()
+            .map(|p| {
+                let p = p.as_ref();
+                let parent = p.rsplit_once('/').map_or("", |(a, _)| a);
+                if !self.seen.contains(&(tree.to_string(), parent.to_string())) {
+                    self.prefetch(root, tree, parent);
+                }
+                let id = self.ids.get(&(tree.to_string(), p.to_string())).map_or("-", String::as_str);
+                format!("{p}={id}")
+            })
+            .collect()
+    }
+
+    fn prefetch(&mut self, root: &Path, tree: &str, parent: &str) {
+        let dir = format!("{parent}/");
+        let mut args = vec!["ls-tree", "-z", tree];
+        if !parent.is_empty() {
+            args.push(&dir);
+        }
+        let o = git::run(root, &args);
+        for ent in o.stdout.split('\0') {
+            if let Some((meta, name)) = ent.split_once('\t')
+                && let Some(id) = meta.split_whitespace().nth(2)
+            {
+                self.ids.insert((tree.to_string(), name.to_string()), id.to_string());
+            }
+        }
+        self.seen.insert((tree.to_string(), parent.to_string()));
+    }
+}
+
+/// 도구 판(지문에 넣는다). 부를 수 없으면 `-`.
+#[derive(Default)]
+pub struct Tools(HashMap<String, String>);
+
+impl Tools {
+    pub fn version(&mut self, root: &Path, cmd: &[&str]) -> String {
+        let key = cmd.join(" ");
+        self.0
+            .entry(key)
+            .or_insert_with(|| {
+                let o = Cmd::new(cmd[0]).cwd(root).args(cmd[1..].iter().copied()).run();
+                if o.code == 127 && o.stdout.is_empty() { "-".into() } else { o.stdout.trim().to_string() }
+            })
+            .clone()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Entry {
+    fp: String,
+    #[serde(default)]
+    items: Option<Vec<String>>,
+    #[serde(default)]
+    at: Option<String>,
+}
+
+type Passed = BTreeMap<String, Vec<Entry>>;
+
+fn passed_path(repo: &Repo) -> std::path::PathBuf {
+    repo.state("cache/passed.json")
+}
+
+fn load(repo: &Repo) -> Passed {
+    util::read(&passed_path(repo)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// 통과한 검사 단위를 적는다(같은 지문 · 항목의 옛 기록은 바꾼다). 단위마다 최근 40개만.
+pub fn record(repo: &Repo, unit: &str, fp: &str, items: &[String]) -> Result<(), String> {
+    let mut d = load(repo);
+    let lst = d.entry(unit.to_string()).or_default();
+    lst.retain(|e| !(e.fp == fp && e.items.as_deref() == Some(items)));
+    lst.push(Entry { fp: fp.into(), items: Some(items.to_vec()), at: Some(util::now_iso()) });
+    let cut = lst.len().saturating_sub(KEEP);
+    lst.drain(..cut);
+    let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
+    util::write(&passed_path(repo), &text)
+}
+
+/// 통과 캐시 읽기. `no_cache`면 늘 없음.
+pub struct Cache {
+    data: Passed,
+    off: bool,
+}
+
+impl Cache {
+    #[must_use]
+    pub fn load(repo: &Repo, no_cache: bool) -> Self {
+        Self { data: if no_cache { Passed::new() } else { load(repo) }, off: no_cache }
+    }
+
+    /// 같은 지문으로 통과한 때. `items`가 있으면 그때 돈 항목이 지금 필요한 것을 다 덮어야 한다(`*`는 전부).
+    #[must_use]
+    pub fn passed(&self, unit: &str, fp: &str, items: Option<&[String]>) -> Option<String> {
+        if self.off {
+            return None;
+        }
+        self.data.get(unit)?.iter().rev().filter(|e| e.fp == fp).find_map(|e| {
+            let got = e.items.as_deref().unwrap_or_default();
+            let ok = items.is_none_or(|need| got.iter().any(|g| g == "*") || need.iter().all(|n| got.contains(n)));
+            ok.then(|| e.at.clone().unwrap_or_else(|| "?".into()))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Cache, Entry, Passed};
+
+    #[test]
+    fn passed_needs_covering_items() {
+        let mut data = Passed::new();
+        data.insert(
+            "vitest:office".into(),
+            vec![Entry { fp: "f".into(), items: Some(vec!["a".into()]), at: Some("t".into()) }],
+        );
+        let c = Cache { data, off: false };
+        assert_eq!(c.passed("vitest:office", "f", Some(&["a".into()])), Some("t".into()));
+        assert_eq!(c.passed("vitest:office", "f", Some(&["a".into(), "b".into()])), None);
+        assert_eq!(c.passed("vitest:office", "f", None), Some("t".into()));
+        assert_eq!(c.passed("vitest:office", "g", None), None);
+    }
+}
