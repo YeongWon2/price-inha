@@ -26,6 +26,7 @@ pub struct Run<'a> {
 }
 
 impl Run<'_> {
+    #[expect(clippy::unused_self, reason = "bad와 짝으로 r.ok(..)로 부른다")]
     pub fn ok(&self, s: &str) {
         println!("✓ {s}");
     }
@@ -122,7 +123,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
         web::module(&mut r, &p, &m);
     }
     let statics = p.list("STATIC_MODS");
-    statics::locked(&mut r, &statics, picked, &p.get("FOCUS").to_string());
+    statics::locked(&mut r, &statics, picked, p.get("FOCUS"));
     statics::ids(&mut r, &statics);
     statics::arch(&mut r, &picks);
     statics::secrets(&mut r);
