@@ -16,3 +16,5 @@
 - [ ] server: 윈도에서 보지 않는 시험(round6 CLI 고르기 · 환경 허용 목록(E38 · N8 · V46, 보안 시험) · round7 · 8 꺼질 때 CLI 자식 정리 · round39 끄기 신호)을 `.cmd` 가짜로 옮기기 · round7 `relative_from_cwd`가 TEMP와 작업 폴더를 같은 드라이브로 가정 · 시험의 윈도 환경 넘기기 목록 5곳을 도우미 하나로 · `UNREACHABLE_WATCH` 6초 · round18/wake 흔들림 지켜보기.
 - [x] `install.ps1`을 파일로 내려받아 Windows PowerShell 5.1에서 돌리면 문법 오류(BOM 없는 UTF-8을 ANSI로 읽음) — 지금은 `irm … | iex`로 우회. → 처리: UTF-8 BOM을 붙임(PS 5.1 구문 오류 9 → 0)
 - [x] 하네스(Python · bash)를 Rust(xtask)로 옮길지 검토 — 사용자 질문(2026-12-05), 배포 뒤로 미룸. → 처리: 결정 38 (`cargo xtask <명령>`, 옛 `scripts/` 지움)
+- [ ] 크레이트 안 주석에 남은 옛 하네스 이름(`scripts/…`): `crates/server/src/update_check.rs:5` · `crates/server/tests/e2e/support/demo-server.mjs:83` · `crates/server/web/eslint.config.js:1,3` · `crates/server/web/playwright.config.mjs:1` · `crates/server/web/vite.config.ts:4` · 루트 `install.sh:56` — 다음 server 차수에서(결정 38 차수는 크레이트를 고치지 않음).
+- [ ] e2e `crates/server/tests/e2e/setup-models.spec.ts:10`이 부하 큰 전체 실행에서 한 번 떨어짐(혼자 · 조용할 때 통과) — 되풀이되면 server 차수로.
