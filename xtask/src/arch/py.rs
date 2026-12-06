@@ -114,8 +114,19 @@ pub fn path_cmp(a: &str, b: &str) -> Ordering {
     key(a).cmp(&key(b))
 }
 
-/// 뿌리에서 본 상대 경로(`/`). 뿌리 밖이면 받은 경로를 `/` 로 바꿔 그대로 둔다.
+/// 뿌리에서 본 상대 경로(`/`). 뿌리 밖이면 링크를 푼 실제 경로로 한 번 더 본다(맥의 `/var` → `/private/var`
+/// 처럼 같은 폴더를 두 이름으로 부를 때 — 파이썬 `Path.resolve()` 뒤 `relative_to` 와 같다). 그래도 밖이면
+/// 받은 경로를 `/` 로 바꿔 그대로 둔다.
 pub fn rel_to(root: &Path, path: &str) -> String {
+    if let Some(rest) = rel_plain(root, path) {
+        return rest;
+    }
+    let real = resolve(Path::new(path));
+    rel_plain(&resolve(root), &real.to_string_lossy()).unwrap_or_else(|| path.replace('\\', "/"))
+}
+
+/// 글자 그대로 `root` 아래면 그 뒤 부분.
+fn rel_plain(root: &Path, path: &str) -> Option<String> {
     let norm = |s: &str| s.replace('\\', "/");
     let p = norm(path);
     let r = norm(&root.to_string_lossy());
@@ -127,8 +138,8 @@ pub fn rel_to(root: &Path, path: &str) -> String {
         head == r
     };
     match p.get(r.len()..) {
-        Some(rest) if same && rest.starts_with('/') => rest[1..].to_string(),
-        _ => p,
+        Some(rest) if same && rest.starts_with('/') => Some(rest[1..].to_string()),
+        _ => None,
     }
 }
 
