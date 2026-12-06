@@ -45,6 +45,11 @@
 - Bash로 잠긴 시험 파일에 쓰는 것(`sed -i` · `>` · `mv` 등)도 `order-tests-locked`로 막아요(`writes_to`가 `locked_files`를 봄, `src/flow/order.rs`).
 - 하위 에이전트의 커밋 · push 막기를 더 단단하게: 감싸는 명령(`xargs` · `timeout` · `nice` · `eval` · `watch` · `sh -c` · `bash -c`)을 건너뛰고, 명령 전체에 `git … commit|push`가 보이면 막는 예비 검사를 두고, `-c alias.*`와 모르는 하위 명령은 하위 에이전트에게 거절해요.
 
+#### push 전 검사 속도
+
+- 2026-12-06 push 때 검사 0번(자체 시험 도장 없음)으로 9분 돈 뒤에야 막혔어요. 도장이 없으면 시험을 돌리기 전에 바로 멈추게 해요.
+- 캐시가 빈 server 크레이트 시험 빌드가 가장 오래 걸려요(시험 파일 약 70개). 시험 바이너리를 묶거나 빌드를 줄이는 방법을 찾아요.
+
 ## 기술 참고
 
 - 다음 세션 시작: 이 문서를 읽고 `cargo pi task check 2026-12-06-docs-restructure-rest` → 사람 동의 → `task fill`.
