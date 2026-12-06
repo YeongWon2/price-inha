@@ -11,8 +11,13 @@ use crate::core::{Repo, git, util};
 
 pub const ROOT_INPUTS: [&str; 6] =
     ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain", "rust-toolchain.toml", ".cargo"];
-pub const RULE_INPUTS: [&str; 5] =
-    ["tools/pi-dev/src", "tools/pi-dev/Cargo.lock", "docs/dev/architecture.toml", "docs/dev/graph.toml", "deny.toml"];
+pub const RULE_INPUTS: [&str; 5] = [
+    "tools/pi-dev/src",
+    "tools/pi-dev/Cargo.lock",
+    "tools/pi-dev/architecture.toml",
+    "tools/pi-dev/graph.toml",
+    "deny.toml",
+];
 const KEEP: usize = 40;
 
 /// 작업 트리(커밋 안 된 것 · 새 파일 포함, .gitignore 밖)를 git 트리로 적는다. 진짜 색인은 건드리지 않는다.

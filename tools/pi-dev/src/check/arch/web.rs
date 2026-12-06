@@ -120,7 +120,7 @@ pub fn check(ctx: &mut Ctx) -> Result<(), String> {
                             "{sec} 의 {dep} 는 허용 목록([web] allowed)에 없는 새 화면 의존이다 — 새 바깥 의존은 사용자 승인으로만 더한다(QMIT 결정 8)"
                         ),
                         &format!(
-                            "{dep} 를 더하지 말고 멈춰 조정자에게 알린다. 조정자가 사용자 승인을 받아 docs/dev/architecture.toml [web] allowed 에 더한다"
+                            "{dep} 를 더하지 말고 멈춰 조정자에게 알린다. 조정자가 사용자 승인을 받아 tools/pi-dev/architecture.toml [web] allowed 에 더한다"
                         ),
                     );
                 }

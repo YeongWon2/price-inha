@@ -1,4 +1,4 @@
-//! 가격인하 개발 도구 CLI(`cargo pi`). 설계: `docs/dev/cli.md`.
+//! 가격인하 개발 도구 CLI(`cargo pi`). 쓰는 법은 `cargo pi --help`와 AGENTS.md.
 //!
 //! 층: `core` → `model` → `check` → `flow` → 여기(PD8). 아래 층이 위 층을 쓰면 `tests/layers.rs`가 막는다.
 
@@ -11,21 +11,19 @@ use crate::core::Repo;
 use crate::core::args::Args;
 
 const HELP: &str = "\
-가격인하 개발 도구 — 저장소 루트에서 `cargo pi <명령>` (docs/dev/cli.md)
+가격인하 개발 도구 — 저장소 루트에서 `cargo pi <명령>` (흐름: AGENTS.md)
 
 검사 · 관문
   verify [--full|--affected] [--no-cache] [--base R] [--focus M] [--wip M] [모듈…]   G2 기계 검사
-  red <모듈> [--lock] [--base R]                 G1 red 확인
   arch [--only d1,d2]                            아키텍처 · 컨벤션 규칙
   test <모듈>[:대상,…]…                          cargo 시험(흔들림 다시 돌리기)
   affected plan|deps …                           영향 범위
   supply [--since R] [--head R] [--all] [--days N]   공급망 발행일
   gate pre-push                                  push 전 관문(stdin: git이 주는 ref 줄)
   selftest                                       검사기 자체 시험
-파이프라인 · 작업
-  pipeline <status|next|prompt|start|scope|gate|gate-batch|lock|review|resume|reopen|amend|tidy|flaky|cache …>
-  status · next · cache clear                    pipeline 줄임
+작업
   task <new|check|fill|test|done|add|note|edit-note|remove-note|move|close> …
+  cache clear · flaky                            검사 캐시 지우기 · 흔들린 시험 목록
   hook <session-start|prompt|pre-edit|pre-bash|pre-agent|agent-start|agent-stop>   Claude Code 훅(stdin JSON)
 릴리스 · 측정
   release [--dry-run] [--verified] [--target T]
@@ -67,19 +65,14 @@ fn dispatch(argv: &mut Vec<String>) -> i32 {
 fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
     match cmd {
         "verify" => flow::verify::run(repo, args),
-        "red" => flow::red::run(repo, args),
         "arch" => check::arch::run(repo, args),
         "test" => check::cargo_tests::run(repo, args),
         "affected" => flow::affected::run(repo, args),
         "supply" => check::supply::run(repo, args),
         "gate" => flow::gate::run(repo, args),
         "selftest" => flow::selftest::run(repo, args),
-        "pipeline" => flow::pipeline::run(repo, args),
-        "status" | "next" | "cache" => {
-            let mut v = vec![cmd.to_string()];
-            v.extend(args.raw());
-            flow::pipeline::run(repo, Args::new(v))
-        }
+        "cache" => flow::ledger::cache(repo, args),
+        "flaky" => flow::ledger::flaky(repo, args),
         "task" => flow::task::run(repo, args),
         "release" => flow::release::run(repo, args),
         "release-all" => flow::release::run_all(repo, args),

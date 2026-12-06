@@ -1,63 +1,29 @@
 //! 설정 읽기와 크레이트 그래프. `core`만 쓴다(PD8).
 //!
-//! 모듈 목록과 순서는 `docs/dev/graph.toml`에서 읽는다(PD17 — `lib.sh`의 `ALL_MODULES` 문자열 파싱을 없앰).
-
-use std::collections::BTreeMap;
+//! 모듈 목록과 순서는 `tools/pi-dev/graph.toml`에서 읽는다(PD17 — `lib.sh`의 `ALL_MODULES` 문자열 파싱을 없앰).
 
 use serde::Deserialize;
 
 use crate::core::{Repo, util};
 
-/// `docs/dev/graph.toml`.
+/// `tools/pi-dev/graph.toml`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Graph {
-    #[serde(default = "three")]
-    pub max_same_failure: u32,
-    #[serde(default = "two")]
-    pub escalate_model_at: u32,
-    #[serde(default = "two")]
-    pub max_review_rounds: u32,
     /// 동시에 도는 에이전트 수(PD50 — 차례로 돈다).
     #[serde(default = "one")]
     pub max_agents: u32,
-    #[serde(default)]
-    pub outside_graph: Vec<String>,
-    /// 파일에 적힌 순서를 지키려고 따로 읽는다(`order`).
-    #[serde(default)]
-    pub modules: BTreeMap<String, ModuleSpec>,
-    #[serde(default)]
-    pub nodes: BTreeMap<String, Node>,
+    /// `[modules.<이름>]` 순서(파일에 적힌 순서를 지키려고 글자에서 읽는다).
     #[serde(skip)]
     pub order: Vec<String>,
 }
 
-const fn three() -> u32 {
-    3
-}
 const fn one() -> u32 {
     1
-}
-const fn two() -> u32 {
-    2
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ModuleSpec {
-    #[serde(default)]
-    pub needs: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Node {
-    #[serde(default)]
-    pub prompt: String,
-    #[serde(default)]
-    pub writes: Vec<String>,
 }
 
 impl Graph {
     pub fn load(repo: &Repo) -> Result<Self, String> {
-        let text = util::read(&repo.path("docs/dev/graph.toml"))?;
+        let text = util::read(&repo.path(crate::core::GRAPH_TOML))?;
         Self::parse(&text)
     }
 

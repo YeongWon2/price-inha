@@ -1,23 +1,17 @@
-//! 순서 판정(PD33 · PD34). 수정 전 훅이 부르는 함수 하나 — 파일 몇 개에서 만든 `Ctx`만 보고 git · cargo를 부르지 않는다(PD37).
+//! 순서 판정. 수정 전 훅이 부르는 함수 하나 — 파일 몇 개에서 만든 `Ctx`만 보고 git · cargo를 부르지 않는다.
 //! 막을 때는 `[순서] <규칙> — 왜 · 풀려면: <명령>` 한 줄을 낸다. 판단이 필요한 것(요청 종류 · 사람의 동의)은 정하지 않는다.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::core::util;
 use crate::model::{self, Graph};
-
-/// 그래프 노드가 진행 중인 단계(그 노드의 `writes`만 고칠 수 있다).
-const ACTIVE: [&str; 3] = ["r", "n1", "n2"];
-/// G1 뒤 — 시험이 잠긴 단계(AGENTS 3).
-const TESTS_LOCKED: [&str; 4] = ["locked", "n2", "green", "n3"];
 
 /// 판정할 동작.
 #[derive(Debug, Clone)]
 pub enum Act {
-    /// 파일 고치기(루트 기준 `/` 경로).
+    /// 파일 고치기(루트 기준 `/` 경로, `.` · `..`를 푼 것).
     Edit(String),
     /// 셸 명령.
     Bash(String),
@@ -37,9 +31,9 @@ pub struct TaskView {
 #[derive(Debug, Clone)]
 pub struct Ctx {
     pub graph: Graph,
-    /// 모듈 → 그래프 단계(`state.json`).
-    pub stages: BTreeMap<String, String>,
     pub tasks: Vec<TaskView>,
+    /// 작업이 잠근 시험 파일(루트 기준 `/` 경로) → 잠근 작업 · 할 일.
+    pub locked_files: BTreeSet<(String, String)>,
     /// 장부를 채운 뒤 시험 파일을 쓰기 시작한 모듈(뼈대 `todo!()`를 둘 수 있다).
     pub tests_started: BTreeSet<String>,
     /// 하위 에이전트 안의 호출인가(훅 입력의 `agent_id`).
@@ -78,10 +72,6 @@ pub fn judge(c: &Ctx, act: &Act) -> Option<Block> {
     }
 }
 
-fn stage<'a>(c: &'a Ctx, m: &str) -> &'a str {
-    c.stages.get(m).map_or("todo", String::as_str)
-}
-
 /// `crates/<모듈>/…`의 모듈과 나머지 경로.
 fn module_of<'a>(c: &Ctx, p: &'a str) -> Option<(String, &'a str)> {
     let rest = p.strip_prefix("crates/")?;
@@ -103,33 +93,25 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
         return Some(Block::new(
             "order-ledger",
             format!("{p} 는 실행기의 기록이라 명령 밖에서 쓰지 않는다"),
-            "cargo pi pipeline … · cargo pi task … · cargo pi cache clear",
+            "cargo pi task … · cargo pi cache clear",
         ));
     }
     if progress_doc(p) {
         return Some(Block::new(
             "order-progress",
-            "progress.md 는 명령으로만 쓴다(PD42)",
+            "progress.md 는 명령으로만 쓴다",
             "cargo pi task add · done · note · edit-note · remove-note",
         ));
     }
-    let owner = module_of(c, p);
-    if let Some((m, tail)) = &owner
-        && tail.starts_with("tests/")
-        && TESTS_LOCKED.contains(&stage(c, m))
-    {
+    if let Some((_, by)) = c.locked_files.iter().find(|(f, _)| f == p) {
         return Some(Block::new(
             "order-tests-locked",
-            format!("{m} 의 시험은 G1 뒤 잠겼다(AGENTS 3) — 시험이 틀렸으면 멈추고 사람에게 알린다"),
-            format!("사람이 정하면 cargo pi pipeline reopen {m} \"<까닭>\""),
+            format!("{p} 는 {by} 이 잠근 시험이다(AGENTS 3) — 시험이 틀렸으면 멈추고 사람에게 알린다"),
+            "사람이 정하면 그 작업을 닫거나(cargo pi task close) 새 작업으로 시험을 바꾼다",
         ));
     }
-    if let Some(b) = scope(c, p) {
-        return Some(b);
-    }
-    let (m, tail) = owner?;
-    let graph_active = c.stages.values().any(|s| ACTIVE.contains(&s.as_str()));
-    if c.tasks.is_empty() && !graph_active {
+    let (m, tail) = module_of(c, p)?;
+    if c.tasks.is_empty() {
         return Some(Block::new(
             "order-intake",
             format!("채운 작업이 없는데 {p} 를 고치려 한다 — 코드 변경은 작업 문서로 연다"),
@@ -155,80 +137,76 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
     None
 }
 
-/// 진행 중인 그래프 노드가 있으면 그 노드들의 `writes`(+ 그래프 밖 · 작업 문서) 밖은 막는다.
-fn scope(c: &Ctx, p: &str) -> Option<Block> {
-    let mut globs: Vec<String> = Vec::new();
-    let mut nodes = Vec::new();
-    for m in &c.graph.order {
-        let st = stage(c, m);
-        if !ACTIVE.contains(&st) {
-            continue;
-        }
-        let node = st.to_uppercase();
-        if let Some(n) = c.graph.nodes.get(&node) {
-            let dir = model::module_dir(m);
-            globs.extend(
-                n.writes.iter().map(|w| w.replace("{dir}", &dir).replace("{module}", m).replace("{task}", "*")),
-            );
-        }
-        nodes.push(format!("{node} {m}"));
-    }
-    if nodes.is_empty() {
-        return None;
-    }
-    globs.extend(c.graph.outside_graph.iter().cloned());
-    globs.push("docs/tasks/*/spec.md".into());
-    if globs.iter().any(|g| util::fnmatch(g, p)) {
-        return None;
-    }
-    Some(Block::new(
-        "order-scope",
-        format!("{p} 는 진행 중인 노드({})가 맡은 곳이 아니다", nodes.join(", ")),
-        "그 노드의 writes 안에서만 고치거나, 노드를 끝낸 뒤(cargo pi pipeline gate …) 고친다",
-    ))
-}
-
-static GIT_COMMIT_PUSH: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"(^|[\s;&|(])git(\s+-c\s+\S+)*\s+(commit|push)\b").ok());
-static RED_TAG: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    Regex::new(r"(^|[\s;&|(])git(\s+-c\s+\S+)*\s+(tag\b[^;&|]*\bred/|update-ref\b[^;&|]*refs/tags/red/)").ok()
-});
-static TAG_LIST: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\btag\s+(-l|--list)\b").ok());
 static REDIRECT: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r">>?\s*([^\s&|;<>]+)").ok());
-
-fn rx(r: &LazyLock<Option<Regex>>) -> Option<&Regex> {
-    r.as_ref()
-}
 
 /// 셸 명령을 `;` · `&&` · `||` · `|` · 줄바꿈으로 나눈 조각들.
 fn segments(cmd: &str) -> Vec<&str> {
     cmd.split(['\n', ';', '|', '&']).map(str::trim).filter(|s| !s.is_empty()).collect()
 }
 
+/// 앞에 붙는 환경 변수 · 감싸는 명령을 건너뛴 낱말들.
+fn words(seg: &str) -> Vec<&str> {
+    seg.split_whitespace()
+        .map(|w| w.trim_matches(['"', '\'', '(', ')', '{', '}']))
+        .filter(|w| !w.is_empty())
+        .skip_while(|w| {
+            (w.contains('=') && !w.starts_with('-'))
+                || matches!(*w, "env" | "command" | "exec" | "nohup" | "time" | "sudo" | "builtin")
+        })
+        .collect()
+}
+
+fn base_name(w: &str) -> &str {
+    let b = w.rsplit(['/', '\\']).next().unwrap_or(w);
+    b.strip_suffix(".exe").unwrap_or(b)
+}
+
+/// 값을 다음 낱말로 받는 git 전역 옵션.
+const GIT_VALUE_OPTS: [&str; 7] =
+    ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"];
+
+/// 조각이 git이면 하위 명령과 그 뒤 낱말들. 앞의 전역 옵션(`-C 경로` · `-c 키=값` · `--git-dir=…` · `--no-pager` …)은 건너뛴다.
+fn git_sub(seg: &str) -> Option<(&str, Vec<&str>)> {
+    let w = words(seg);
+    if base_name(w.first()?) != "git" {
+        return None;
+    }
+    let mut i = 1;
+    while let Some(x) = w.get(i) {
+        if GIT_VALUE_OPTS.contains(x) {
+            i += 2;
+        } else if x.starts_with('-') {
+            i += 1;
+        } else {
+            return Some((x, w[i + 1..].to_vec()));
+        }
+    }
+    None
+}
+
 /// 이 조각이 `hit` 경로를 쓰거나 지우는가(읽기는 막지 않는다).
 fn writes_to(seg: &str, hit: &dyn Fn(&str) -> bool) -> bool {
-    if rx(&REDIRECT).is_some_and(|r| r.captures_iter(seg).any(|c| hit(c[1].trim_matches(['"', '\''])))) {
+    if REDIRECT.as_ref().is_some_and(|r| r.captures_iter(seg).any(|c| hit(c[1].trim_matches(['"', '\''])))) {
         return true;
     }
-    let words: Vec<&str> = seg.split_whitespace().skip_while(|w| w.contains('=') && !w.starts_with('-')).collect();
-    let Some(first) = words.first() else { return false };
-    let first = first.rsplit('/').next().unwrap_or(first);
+    let w = words(seg);
+    let Some(first) = w.first() else { return false };
+    let first = base_name(first);
     let writer = match first {
         "rm" | "mv" | "cp" | "tee" | "truncate" | "dd" | "touch" | "install" | "rmdir" => true,
         "sed" | "perl" => {
-            words.iter().any(|w| w.starts_with("-i") || (w.starts_with('-') && w.contains('i') && first == "perl"))
+            w.iter().any(|x| x.starts_with("-i") || (x.starts_with('-') && x.contains('i') && first == "perl"))
         }
-        "git" => words.iter().any(|w| ["rm", "mv", "checkout", "restore", "clean"].contains(w)),
+        "git" => git_sub(seg).is_some_and(|(s, _)| ["rm", "mv", "checkout", "restore", "clean"].contains(&s)),
         _ => false,
     };
-    writer && words.iter().skip(1).any(|w| hit(w.trim_matches(['"', '\''])))
+    writer && w.iter().skip(1).any(|x| hit(x))
 }
 
 /// `cargo pi …` · `pi-dev …` — 실행기 명령은 기록을 써도 된다.
 fn is_pi(seg: &str) -> bool {
-    let w: Vec<&str> = seg.split_whitespace().collect();
-    matches!(w.as_slice(), ["cargo", "pi", ..])
-        || w.first().is_some_and(|x| x.ends_with("pi-dev") || x.ends_with("pi-dev.exe"))
+    let w = words(seg);
+    matches!(w.as_slice(), ["cargo", "pi", ..]) || w.first().is_some_and(|x| base_name(x) == "pi-dev")
 }
 
 fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
@@ -239,18 +217,11 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
             "그 옵션을 빼고 다시 — 관문이 막으면 그 까닭을 고친다",
         ));
     }
-    if c.sub && rx(&GIT_COMMIT_PUSH).is_some_and(|r| r.is_match(cmd)) {
+    if c.sub && segments(cmd).iter().any(|s| git_sub(s).is_some_and(|(x, _)| x == "commit" || x == "push")) {
         return Some(Block::new(
             "order-bypass",
-            "하위 에이전트는 커밋 · push 하지 않는다 — 실행기 · 조정자만 한다(pipeline.md 3장)",
-            "일을 마치고 조정자에게 돌려준다(관문이 통과하면 실행기가 커밋한다)",
-        ));
-    }
-    if rx(&RED_TAG).is_some_and(|r| r.is_match(cmd)) && !rx(&TAG_LIST).is_some_and(|r| r.is_match(cmd)) {
-        return Some(Block::new(
-            "order-ledger",
-            "red/* 태그는 실행기가 옮긴다",
-            "cargo pi pipeline lock <모듈> · reopen <모듈> \"<까닭>\"",
+            "하위 에이전트는 커밋 · push 하지 않는다 — 조정자만 한다",
+            "일을 마치고 조정자에게 돌려준다",
         ));
     }
     for seg in segments(cmd) {
@@ -272,7 +243,7 @@ fn agent(c: &Ctx) -> Option<Block> {
     (c.agents >= max).then(|| {
         Block::new(
             "order-agents",
-            format!("에이전트가 이미 {}개 돈다(한도 max_agents = {max}, 차례로 — PD50)", c.agents),
+            format!("에이전트가 이미 {}개 돈다(한도 max_agents = {max}, 차례로)", c.agents),
             "도는 에이전트가 끝나기를 기다리거나, 몇 번의 도구 호출로 되는 일은 직접 한다",
         )
     })

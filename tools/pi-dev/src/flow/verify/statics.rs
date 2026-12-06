@@ -1,16 +1,16 @@
-//! 빠른 정적 검사(4 ~ 11). 영향 범위에서도 모든 모듈에 돈다.
+//! 빠른 정적 검사(4 · 5b ~ 11). 영향 범위에서도 모든 모듈에 돈다.
 
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
 
-use super::{Run, has, test_dir};
+use super::{Run, test_dir};
 use crate::core::proc::{Cmd, Output, self_exe};
-use crate::core::{Repo, git};
+use crate::core::{DOMAIN, Repo, git};
 use crate::flow::affected::Plan;
+use crate::flow::task;
 
 const DENY_VERSION: &str = "0.20.2";
-const ID_RX: &str = r"\b[A-Z]{1,2}[0-9]+(-[0-9]+)?\b";
 /// 키처럼 생긴 글자. 이 파일 자체가 걸리지 않게 모양을 쪼개 쓴다.
 const SECRET_RX: &str = concat!(
     "sk-ant",
@@ -21,6 +21,8 @@ const SECRET_RX: &str = concat!(
     " KEY|eyJ[A-Za-z0-9_-]{20,}\\.e",
     "yJ[A-Za-z0-9_-]{20,}\\."
 );
+/// 원본 동작 근거(AGENTS 8): 따른 원본 이름이나 "원본에 없음".
+pub const ORIGIN_RX: &str = r"원본: *(Hermes|OpenClaw|DeskRPG)|원본에 없음";
 const OUTSIDE_RX: &str = r"tossinvest\.com|anthropic\.com|openai\.com|googleapis\.com";
 const RUST_OFF_RX: &str = r"#!?\[(cfg_attr\([^]]*)?(ignore|allow)\b";
 const WEB_OFF_RX: &str = r"(//|/\*)[[:space:]]*(eslint-disable|eslint-enable|eslint[[:space:]]|@ts-(ignore|nocheck|expect-error))|\b(it|test|describe)\.(only|skip|fixme)\(|\bx(it|test|describe)\(";
@@ -77,47 +79,38 @@ fn rx(s: &str) -> Option<Regex> {
     Regex::new(s).ok()
 }
 
-fn found<'a>(r: Option<&Regex>, l: &'a str) -> Vec<&'a str> {
-    r.map(|r| r.find_iter(l).map(|x| x.as_str()).collect()).unwrap_or_default()
-}
-
-/// 4 잠긴 테스트(red 태그 뒤로 tests/가 바뀌지 않았는가).
-pub fn locked(r: &mut Run<'_>, mods: &[String], picked: bool, focus: &str) {
-    let root = r.repo.root.clone();
-    for m in mods {
-        let dir = test_dir(m);
-        let tag = format!("red/{m}");
-        if git::tag_exists(&root, &tag) {
-            if !git::run(&root, &["diff", "--quiet", &tag, "--", &dir]).ok() {
-                r.bad(&format!("4 잠긴 테스트가 바뀜: {m} — 고치기: git checkout red/{m} -- <tests 폴더> 로 되돌리고 src 를 고친다. 테스트가 틀렸으면 멈추고 알린다"));
-                print!("{}", git::run(&root, &["diff", "--stat", &tag, "--", &dir]).stdout);
-                continue;
-            }
-            let new = git::run(&root, &["ls-files", "-o", "--exclude-standard", "--", &dir]).stdout;
-            if new.trim().is_empty() {
-                r.ok(&format!("4 잠긴 테스트 그대로: {m}"));
-            } else {
-                r.bad(&format!(
-                    "4 잠긴 뒤 새 테스트 파일: {m} — 고치기: 그 파일을 지운다. 더 볼 것은 src 안의 단위 테스트로 쓴다"
-                ));
-                print!("{new}");
-            }
-        } else if picked || has(focus, m) {
-            r.bad(&format!("4 red 태그 없음: {m} — 고치기: G1(cargo pi red {m})을 통과시키고 잠근 뒤에 구현한다"));
-        } else {
-            println!("- 4 {m}: red 태그 없음 (아직 G1 전)");
+/// 4 잠긴 시험: 작업이 잠근 시험 파일이 잠근 때 지문 그대로인가(AGENTS 3).
+pub fn locked(r: &mut Run<'_>, mods: &[String]) {
+    let mut any = false;
+    for l in task::locked_tests(r.repo).iter().filter(|l| mods.contains(&l.module)) {
+        any = true;
+        let at = format!("{} ({} {})", l.file, l.task, l.item);
+        match task::file_hash(r.repo, &l.file) {
+            Some(h) if !l.hash.is_empty() && h == l.hash => r.ok(&format!("4 잠긴 시험 그대로: {at}")),
+            Some(_) if l.hash.is_empty() => r.bad(&format!(
+                "4 잠근 지문이 없음: {at} — 고치기: cargo pi task test {} {} 로 다시 잠근다",
+                l.item, l.file
+            )),
+            Some(_) => r.bad(&format!(
+                "4 잠긴 시험이 바뀜: {at} — 고치기: 시험을 잠근 때로 되돌리고 src 를 고친다. 시험이 틀렸으면 멈추고 사람에게 알린다"
+            )),
+            None => r.bad(&format!("4 잠긴 시험이 없어짐: {at} — 고치기: 시험 파일을 되살린다")),
         }
+    }
+    if !any {
+        println!("- 4 잠긴 시험 없음(이 범위에 작업이 잠근 시험이 없다)");
     }
 }
 
-/// 지시서의 `## <절>` 아래 줄들.
-fn section(doc: &str, name: &str) -> Vec<String> {
+/// 도메인 문서 `### <모듈>` 아래 줄들(다음 `###` · `##` 앞까지).
+fn module_section(doc: &str, m: &str) -> Vec<String> {
+    let head = format!("### {m}");
     let mut on = false;
     let mut out = Vec::new();
     for l in doc.lines() {
-        if l.starts_with(&format!("## {name}")) {
+        if l.trim_end() == head {
             on = true;
-        } else if l.starts_with("## ") {
+        } else if l.starts_with("## ") || l.starts_with("### ") {
             on = false;
         } else if on {
             out.push(l.to_string());
@@ -126,52 +119,25 @@ fn section(doc: &str, name: &str) -> Vec<String> {
     out
 }
 
-/// 지시서의 "필수 번호" 가운데 시험의 `// 검증:` 주석에 없는 것(이름 순).
-#[must_use]
-pub fn missing_ids(repo: &Repo, m: &str, doc: &str) -> Vec<String> {
-    let id = rx(ID_RX);
-    let need: std::collections::BTreeSet<String> =
-        section(doc, "필수 번호").iter().flat_map(|l| found(id.as_ref(), l)).map(str::to_string).collect();
-    let mut have = std::collections::BTreeSet::new();
-    for f in files_under(&repo.path(&test_dir(m)), &[]) {
-        for l in text_of(&f).unwrap_or_default().lines().filter(|l| l.trim_start().starts_with("// 검증:")) {
-            have.extend(found(id.as_ref(), l).into_iter().map(str::to_string));
-        }
-    }
-    need.difference(&have).cloned().collect()
-}
-
 /// 모듈 시험에서 실제 바깥 주소를 쓰는 줄(`경로:줄:글`).
 #[must_use]
 pub fn outside_hits(repo: &Repo, m: &str) -> Vec<String> {
     grep(&repo.root, &files_under(&repo.path(&test_dir(m)), &[]), rx(OUTSIDE_RX).as_ref())
 }
 
-/// 5 필수 번호 · 5b 원본 동작 근거.
-pub fn ids(r: &mut Run<'_>, mods: &[String]) {
-    let mut docs = Vec::new();
+/// 5b 원본 동작 근거: `docs/domain/origins.md`의 `### <모듈>` 절에 조사 문서나 "원본에 없음"이 있는가(AGENTS 8).
+pub fn origins(r: &mut Run<'_>, mods: &[String]) {
+    let path = format!("{DOMAIN}/origins.md");
+    let Ok(doc) = crate::core::util::read(&r.repo.path(&path)) else {
+        r.bad(&format!("5b {path} 없음 — 고치기: tools/pi-dev/templates/domain/origins.md 틀로 만든다"));
+        return;
+    };
+    let origin = rx(ORIGIN_RX);
     for m in mods {
-        let Ok(doc) = crate::core::util::read(&r.repo.path(&format!("docs/dev/modules/{m}.md"))) else {
-            r.bad(&format!("5 지시서 없음: {m}"));
-            continue;
-        };
-        let miss = missing_ids(r.repo, m, &doc);
-        if miss.is_empty() {
-            r.ok(&format!("5 필수 번호: {m}"));
-        } else {
-            r.bad(&format!(
-                "5 필수 번호 빠짐 ({m}): {} — 고치기: 그 번호를 확인하는 테스트에 '// 검증: 번호' 주석을 단다",
-                miss.join(" ")
-            ));
-        }
-        docs.push((m.clone(), doc));
-    }
-    let origin = rx(r"docs/research/[a-z-]+\.md|원본에 없음");
-    for (m, doc) in docs {
-        if section(&doc, "원본 동작 근거").iter().any(|l| origin.as_ref().is_some_and(|o| o.is_match(l))) {
+        if module_section(&doc, m).iter().any(|l| origin.as_ref().is_some_and(|o| o.is_match(l))) {
             r.ok(&format!("5b 원본 동작 근거: {m}"));
         } else {
-            r.bad(&format!("5b 원본 동작 근거 없음 ({m}) — 고치기: 지시서에 '## 원본 동작 근거' 절을 두고 따르는 조사 문서(docs/research/…)의 절을 적는다. 원본에 없는 기능이면 '원본에 없음(우리 고유)'이라고 적는다"));
+            r.bad(&format!("5b 원본 동작 근거 없음 ({m}) — 고치기: {path} 에 '### {m}' 절을 두고 따른 원본을 '원본: Hermes · OpenClaw · DeskRPG' 꼴로 적는다. 원본에 없는 기능이면 '원본에 없음(우리 고유)'이라고 적는다"));
         }
     }
 }
@@ -317,12 +283,12 @@ pub fn install(r: &mut Run<'_>, p: &Plan) {
 
 #[cfg(test)]
 mod tests {
-    use super::{ID_RX, OUTSIDE_RX, RUST_OFF_RX, SECRET_RX, WEB_OFF_RX, section};
+    use super::{ORIGIN_RX, OUTSIDE_RX, RUST_OFF_RX, SECRET_RX, WEB_OFF_RX, module_section};
     use regex::Regex;
 
     #[test]
     fn fixed_regexes_compile_and_catch() {
-        for r in [ID_RX, OUTSIDE_RX, RUST_OFF_RX, SECRET_RX, WEB_OFF_RX] {
+        for r in [ORIGIN_RX, OUTSIDE_RX, RUST_OFF_RX, SECRET_RX, WEB_OFF_RX] {
             assert!(Regex::new(r).is_ok(), "{r}");
         }
         let off = Regex::new(RUST_OFF_RX).ok();
@@ -337,8 +303,10 @@ mod tests {
     }
 
     #[test]
-    fn section_lines() {
-        let doc = "# x\n## 필수 번호\n- E1, E2\n## 원본 동작 근거\n- 원본에 없음\n";
-        assert_eq!(section(doc, "필수 번호"), ["- E1, E2"]);
+    fn module_section_lines() {
+        let doc = "# x\n### ai\n- 따른 것: a — 원본: Hermes\n### agent\n- 원본에 없음\n## 끝\n- y\n";
+        assert_eq!(module_section(doc, "ai"), ["- 따른 것: a — 원본: Hermes"]);
+        assert_eq!(module_section(doc, "agent"), ["- 원본에 없음"]);
+        assert!(module_section(doc, "a").is_empty());
     }
 }

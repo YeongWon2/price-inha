@@ -174,36 +174,9 @@ pub fn write(p: &Path, s: &str) -> Result<(), String> {
     std::fs::rename(&tmp, p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
-/// glob 한 조각(`*`는 `/`도 넘는다 — 옛 `fnmatch`와 같다, `?`는 한 글자).
-#[must_use]
-pub fn fnmatch(pat: &str, s: &str) -> bool {
-    let (p, t): (Vec<char>, Vec<char>) = (pat.chars().collect(), s.chars().collect());
-    let (mut pi, mut ti, mut star, mut mark) = (0usize, 0usize, None::<usize>, 0usize);
-    while ti < t.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
-            pi += 1;
-            ti += 1;
-        } else if pi < p.len() && p[pi] == '*' {
-            star = Some(pi);
-            mark = ti;
-            pi += 1;
-        } else if let Some(sp) = star {
-            pi = sp + 1;
-            mark += 1;
-            ti = mark;
-        } else {
-            return false;
-        }
-    }
-    while pi < p.len() && p[pi] == '*' {
-        pi += 1;
-    }
-    pi == p.len()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{digest, fnmatch, iso_from_unix, unix_from_iso};
+    use super::{digest, iso_from_unix, unix_from_iso};
 
     #[test]
     fn digest_is_20_hex() {
@@ -218,13 +191,5 @@ mod tests {
         assert_eq!(unix_from_iso("2026-11-21T19:20:30+09:00"), t);
         assert_eq!(unix_from_iso("2026-11-21T10:20:30.123456Z"), t);
         assert_eq!(unix_from_iso("2000-02-29T00:00:00Z"), Some(951_782_400));
-    }
-
-    #[test]
-    fn fnmatch_star_crosses_slash() {
-        assert!(fnmatch("crates/store/**", "crates/store/src/a.rs"));
-        assert!(fnmatch("docs/research/*", "docs/research/a/b.md"));
-        assert!(!fnmatch("crates/store/*", "crates/stores/x"));
-        assert!(fnmatch("Cargo.lock", "Cargo.lock"));
     }
 }

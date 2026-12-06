@@ -155,7 +155,7 @@ fn supply(fx: &Fx) {
     let secfix = |f: &Fx| {
         new_lock(f, "9.9.9");
         f.replace(
-            "docs/dev/architecture.toml",
+            "tools/pi-dev/architecture.toml",
             "security_fixes = [\n",
             "security_fixes = [\n  { crate = \"leftpad\", version = \"9.9.9\", advisory = \"RUSTSEC-0000-0000\", reason = \"시험\" },\n",
         );

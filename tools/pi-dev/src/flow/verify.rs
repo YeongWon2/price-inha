@@ -74,10 +74,6 @@ impl Run<'_> {
     }
 }
 
-pub fn has(list: &str, x: &str) -> bool {
-    list.split_whitespace().any(|w| w == x)
-}
-
 fn inter(a: &str, picks: &[String]) -> String {
     a.split_whitespace().filter(|x| picks.iter().any(|p| p == x)).collect::<Vec<_>>().join(" ")
 }
@@ -115,7 +111,6 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     o.full = !affected_mode;
     let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
     let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root) };
-    let picked = !picks.is_empty();
     header(&mut p, &picks);
     selftest_check(&mut r);
     rust_checks(&mut r, &p, &picks);
@@ -123,8 +118,8 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
         web::module(&mut r, &p, &m);
     }
     let statics = p.list("STATIC_MODS");
-    statics::locked(&mut r, &statics, picked, p.get("FOCUS"));
-    statics::ids(&mut r, &statics);
+    statics::locked(&mut r, &statics);
+    statics::origins(&mut r, &statics);
     statics::arch(&mut r, &picks);
     statics::secrets(&mut r);
     statics::outside(&mut r, &statics);
@@ -268,12 +263,10 @@ pub fn test_dir(m: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{has, inter};
+    use super::inter;
 
     #[test]
     fn word_lists() {
-        assert!(has("a bb c", "bb"));
-        assert!(!has("a bb c", "b"));
         assert_eq!(inter("a b c", &["c".into(), "a".into()]), "a c");
     }
 }

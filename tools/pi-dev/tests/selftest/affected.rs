@@ -53,9 +53,9 @@ pub fn cases(fx: &Fx) {
     );
     fx.case(
         "영향 범위: 문서만 고치면 시험은 없고 정적 검사만 돈다",
-        |f| f.append("docs/dev/decisions.md", "고침"),
+        |f| f.append("docs/domain/decisions.md", "고침"),
         vaff,
-        &["바뀐 코드 없음", "✓ 5 필수 번호: store", "G2 통과"],
+        &["바뀐 코드 없음", "✓ 5b 원본 동작 근거: store", "G2 통과"],
         false,
     );
     tests(fx);
@@ -105,13 +105,13 @@ fn tests(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 시험: 정적 검사(필수 번호 · 원본 근거 · 아키텍처)는 영향 없는 모듈에도 늘 돈다",
+        "영향 시험: 정적 검사(원본 근거 · 아키텍처)는 영향 없는 모듈에도 늘 돈다",
         |f| {
             touch(f, "market");
             f.rm("crates/ai/src/error.rs");
         },
         vaff,
-        &["✓ 5 필수 번호: ai", "✓ 5b 원본 동작 근거: ai", "[CONV-ERROR-FILE]"],
+        &["✓ 5b 원본 동작 근거: ai", "[CONV-ERROR-FILE]"],
         true,
     );
 }

@@ -5,12 +5,11 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 /// 절 이름(순서대로). `대조` · `흐름`은 있을 때만.
-pub const REQUIRED: &[&str] = &["요구사항", "작업내용", "필수 번호", "원본 동작 근거", "AI가 정한 것", "기술 참고"];
+pub const REQUIRED: &[&str] = &["요구사항", "작업내용", "원본 동작 근거", "AI가 정한 것", "기술 참고"];
 pub const VERDICTS: &[&str] = &["유지", "고침", "지움", "열어둠"];
 
 static BLANK: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"<[^<>\n]+>").ok());
-static IDS: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\b[A-Z]{1,2}[0-9]+(-[0-9]+)?\b").ok());
-static ORIGIN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"docs/research/[a-z-]+\.md|원본에 없음").ok());
+pub static ORIGIN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(crate::flow::verify::statics::ORIGIN_RX).ok());
 static EVIDENCE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r#"사용자[^|"“]*["“][^"”]+["”]|결정\s*\d+|지시서\s*\d+차|작업\s*\d{4}-\d{2}-\d{2}-[a-z0-9-]+"#).ok()
 });
@@ -219,14 +218,9 @@ fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
 }
 
 fn check_refs(spec: &Spec, out: &mut Vec<String>) {
-    let ids = spec.section("필수 번호").map(|b| b.join("\n")).unwrap_or_default();
-    let has_ids = IDS.as_ref().is_some_and(|r| r.is_match(&ids));
-    if !has_ids && !ids.contains("없음") {
-        out.push("[spec-ids] 필수 번호에 dev.md 번호나 \"없음\"을 써요".into());
-    }
     let origin = spec.section("원본 동작 근거").map(|b| b.join("\n")).unwrap_or_default();
     if !ORIGIN.as_ref().is_some_and(|r| r.is_match(&origin)) {
-        out.push("[spec-origin] 원본 동작 근거에 docs/research/<문서>.md 나 \"원본에 없음\"을 써요(AGENTS 8번)".into());
+        out.push("[spec-origin] 원본 동작 근거에 \"원본: Hermes · OpenClaw · DeskRPG\" 가운데 따른 것이나 \"원본에 없음\"을 써요(AGENTS 8번)".into());
     }
 }
 
@@ -288,7 +282,7 @@ pub fn add_work_item(text: &str, module: &str, item: &str) -> String {
 mod tests {
     use super::{Spec, add_work_item, check, check_item, check_note};
 
-    const GOOD: &str = "# 빈 주문 막기\n\n> 팀장이 빈 주문을 보내지 않게 돼요.\n\n## 요구사항\n\n- 수량 0 주문은 거절돼야 해요.\n\n## 작업내용\n\n### paper\n\n- 수량이 0이면 주문을 받지 않고 이유를 돌려줘요.\n\n## 필수 번호\n\n- E34\n\n## 원본 동작 근거\n\n- 원본에 없음\n\n## AI가 정한 것\n\n## 기술 참고\n";
+    const GOOD: &str = "# 빈 주문 막기\n\n> 팀장이 빈 주문을 보내지 않게 돼요.\n\n## 요구사항\n\n- 수량 0 주문은 거절돼야 해요.\n\n## 작업내용\n\n### paper\n\n- 수량이 0이면 주문을 받지 않고 이유를 돌려줘요.\n\n## 원본 동작 근거\n\n- 원본에 없음\n\n## AI가 정한 것\n\n## 기술 참고\n";
 
     fn mods() -> Vec<String> {
         vec!["paper".into(), "store".into()]

@@ -7,7 +7,7 @@
 
 MIT 라이선스의 무료 오픈소스입니다. 서버는 Rust 실행 파일 하나이고, 화면은 웹 브라우저로 봅니다.
 
-![사무실 화면 — 담당들이 자리에서 일하고 팀 방에서 논의한다](docs/images/office.png)
+![사무실 화면 — 담당들이 자리에서 일하고 팀 방에서 논의한다](assets/screens/office.png)
 
 > **개발 중입니다.** 계좌는 직접 만든 모의계좌(`pi-paper`)뿐이고 실제 돈은 움직이지 않습니다. 실제 증권사로 주문을 보내는 기능은 없습니다.
 
@@ -206,13 +206,13 @@ price-inha open office  # 도는 서버의 사무실 화면을 연다
 
 | 설정 | 계좌 |
 |---|---|
-| ![설정 화면](docs/images/setup.png) | ![계좌 화면](docs/images/account.png) |
+| ![설정 화면](assets/screens/setup.png) | ![계좌 화면](assets/screens/account.png) |
 
 | 규칙 — 팀 지침 묶음 | 히스토리 |
 |---|---|
-| ![규칙 화면의 팀 지침](docs/images/rules.png) | ![히스토리 화면](docs/images/history.png) |
+| ![규칙 화면의 팀 지침](assets/screens/rules.png) | ![히스토리 화면](assets/screens/history.png) |
 
-<p align="center"><img src="docs/images/phone.png" alt="폰 화면" width="300"></p>
+<p align="center"><img src="assets/screens/phone.png" alt="폰 화면" width="300"></p>
 
 ### 명령
 

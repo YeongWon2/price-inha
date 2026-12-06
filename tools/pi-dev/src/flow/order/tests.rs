@@ -1,43 +1,29 @@
-//! 규칙마다 막는 경우 · 막지 않는 경우(P8b).
+//! 규칙마다 막는 경우 · 막지 않는 경우.
 
 use std::collections::BTreeSet;
 
-use super::{Act, Ctx, TaskView, judge};
+use super::{Act, Ctx, TaskView, git_sub, judge};
 use crate::model::Graph;
 
-const GRAPH: &str = r#"
-max_same_failure = 3
-escalate_model_at = 2
-max_review_rounds = 2
+const GRAPH: &str = r"
 max_agents = 1
-outside_graph = ["docs/research/**"]
 
 [modules.store]
 needs = []
 [modules.ai]
 needs = []
-
-[nodes.R]
-name = "r"
-prompt = "p"
-writes = ["docs/dev/modules/{module}.md"]
-gate = "GR"
-[nodes.N1]
-name = "n1"
-prompt = "p"
-writes = ["{dir}/**", "Cargo.lock"]
-gate = "G1"
-[nodes.N2]
-name = "n2"
-prompt = "p"
-writes = ["{dir}/src/**", "Cargo.lock"]
-gate = "G2"
-"#;
+";
 
 fn ctx() -> Ctx {
     let graph = Graph::parse(GRAPH).unwrap_or_else(|e| unreachable!("{e}"));
-    let stages = graph.order.iter().map(|m| (m.clone(), "reviewed".to_string())).collect();
-    Ctx { graph, stages, tasks: Vec::new(), tests_started: BTreeSet::new(), sub: false, agents: 0 }
+    Ctx {
+        graph,
+        tasks: Vec::new(),
+        locked_files: BTreeSet::new(),
+        tests_started: BTreeSet::new(),
+        sub: false,
+        agents: 0,
+    }
 }
 
 fn task(pending: &[(&str, &str, bool)]) -> TaskView {
@@ -63,7 +49,7 @@ fn bash(s: &str) -> Act {
 fn intake_blocks_crates_without_task_but_not_docs_or_tools() {
     let c = ctx();
     assert_eq!(rule(&c, &edit("crates/store/src/lib.rs")), Some("order-intake"));
-    assert_eq!(rule(&c, &edit("docs/dev/pipeline.md")), None);
+    assert_eq!(rule(&c, &edit("docs/domain/decisions.md")), None);
     assert_eq!(rule(&c, &edit("tools/pi-dev/src/main.rs")), None);
     assert_eq!(rule(&c, &edit("AGENTS.md")), None);
     let mut c2 = ctx();
@@ -89,38 +75,27 @@ fn progress_and_ledger_only_by_command() {
     let c = ctx();
     assert_eq!(rule(&c, &edit("docs/tasks/2026-12-06-x/progress.md")), Some("order-progress"));
     assert_eq!(rule(&c, &edit("docs/tasks/2026-12-06-x/spec.md")), None);
-    assert_eq!(rule(&c, &edit(".pipeline/state.json")), Some("order-ledger"));
+    assert_eq!(rule(&c, &edit(".pipeline/tasks/x.json")), Some("order-ledger"));
     assert_eq!(rule(&c, &bash("rm -rf .pipeline/cache")), Some("order-ledger"));
-    assert_eq!(rule(&c, &bash("echo '{}' > .pipeline/state.json")), Some("order-ledger"));
-    assert_eq!(rule(&c, &bash("cat .pipeline/state.json 2>&1 | head")), None, "읽기는 된다");
+    assert_eq!(rule(&c, &bash("echo '{}' > .pipeline/tasks/x.json")), Some("order-ledger"));
+    assert_eq!(rule(&c, &bash("cat .pipeline/agents.json 2>&1 | head")), None, "읽기는 된다");
     assert_eq!(rule(&c, &bash("cargo pi cache clear")), None);
-    assert_eq!(rule(&c, &bash("git tag -d red/store")), Some("order-ledger"));
-    assert_eq!(rule(&c, &bash("git tag -f red/store HEAD")), Some("order-ledger"));
-    assert_eq!(rule(&c, &bash("git tag -l 'red/*'")), None);
     assert_eq!(rule(&c, &bash("sed -i '' 's/a/b/' docs/tasks/x/progress.md")), Some("order-progress"));
     assert_eq!(rule(&c, &bash("printf x | tee docs/tasks/x/progress.md")), Some("order-progress"));
     assert_eq!(rule(&c, &bash("grep -n 남은 docs/tasks/x/progress.md")), None);
+    assert_eq!(rule(&c, &bash("git -C . rm -r --cached .pipeline")), Some("order-ledger"), "git 앞 옵션");
 }
 
 #[test]
-fn tests_locked_after_g1() {
+fn locked_test_files_cannot_change() {
     let mut c = ctx();
     c.tasks.push(task(&[]));
-    c.stages.insert("store".into(), "n2".into());
-    assert_eq!(rule(&c, &edit("crates/store/tests/t.rs")), Some("order-tests-locked"));
+    c.locked_files.insert(("crates/store/tests/t.rs".into(), "2026-12-06-x 1-1".into()));
+    let b = judge(&c, &edit("crates/store/tests/t.rs"));
+    assert_eq!(b.as_ref().map(|b| b.rule), Some("order-tests-locked"));
+    assert!(b.is_some_and(|b| b.line().contains("2026-12-06-x 1-1")));
+    assert_eq!(rule(&c, &edit("crates/store/tests/new.rs")), None, "새 시험은 쓸 수 있다");
     assert_eq!(rule(&c, &edit("crates/store/src/lib.rs")), None);
-    c.stages.insert("store".into(), "reviewed".into());
-    assert_eq!(rule(&c, &edit("crates/store/tests/t.rs")), None, "끝난 모듈은 새 작업이 시험을 쓴다");
-}
-
-#[test]
-fn scope_follows_active_node_writes() {
-    let mut c = ctx();
-    c.stages.insert("store".into(), "n2".into());
-    assert_eq!(rule(&c, &edit("crates/store/src/lib.rs")), None);
-    assert_eq!(rule(&c, &edit("crates/ai/src/lib.rs")), Some("order-scope"));
-    assert_eq!(rule(&c, &edit("docs/research/x.md")), None, "그래프 밖");
-    assert_eq!(rule(&c, &edit("docs/tasks/2026-12-06-x/spec.md")), None, "작업 스펙");
 }
 
 #[test]
@@ -132,6 +107,29 @@ fn bypass_no_verify_and_sub_agent_commit() {
     assert_eq!(rule(&c, &bash("git commit -qm x")), Some("order-bypass"));
     assert_eq!(rule(&c, &bash("cd a && git -c core.quotePath=false push")), Some("order-bypass"));
     assert_eq!(rule(&c, &bash("git log -1")), None);
+    assert_eq!(rule(&c, &bash("git log --grep commit")), None, "하위 명령이 아닌 낱말");
+}
+
+/// 보안 검토: git 앞 전역 옵션으로 하위 명령 판정을 비껴가지 못한다.
+#[test]
+fn git_global_options_do_not_hide_the_subcommand() {
+    let mut c = ctx();
+    c.sub = true;
+    for cmd in [
+        "git -C . commit -m x",
+        "git -C /tmp/r push origin main",
+        "git --git-dir=.git --work-tree=. commit -m x",
+        "git --git-dir .git commit -m x",
+        "git --no-pager -c a=b -C . push",
+        "GIT_DIR=.git git commit -m x",
+        "env A=1 /usr/bin/git -C . commit",
+        "(git -C . push)",
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), Some("order-bypass"), "{cmd}");
+    }
+    assert_eq!(git_sub("git -C dir status").map(|x| x.0), Some("status"));
+    assert_eq!(git_sub("git --version"), None);
+    assert_eq!(git_sub("legit commit"), None);
 }
 
 #[test]

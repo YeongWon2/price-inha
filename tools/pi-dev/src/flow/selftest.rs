@@ -10,8 +10,8 @@ use crate::core::util;
 const RULE_FILES: [&str; 7] = [
     "tools/pi-dev/Cargo.toml",
     "tools/pi-dev/Cargo.lock",
-    "docs/dev/architecture.toml",
-    "docs/dev/graph.toml",
+    "tools/pi-dev/architecture.toml",
+    "tools/pi-dev/graph.toml",
     "Cargo.toml",
     "clippy.toml",
     "deny.toml",

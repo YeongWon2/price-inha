@@ -154,10 +154,8 @@ struct Rules {
 }
 
 fn rules(repo: &Repo) -> Rules {
-    let t: toml::Table = util::read(&repo.path("docs/dev/architecture.toml"))
-        .ok()
-        .and_then(|s| toml::from_str(&s).ok())
-        .unwrap_or_default();
+    let t: toml::Table =
+        util::read(&repo.path(crate::core::ARCH_TOML)).ok().and_then(|s| toml::from_str(&s).ok()).unwrap_or_default();
     let sup = t.get("supply").and_then(toml::Value::as_table);
     let days = sup.and_then(|s| s.get("min_age_days")?.as_integer()).unwrap_or(14);
     let mut fixes = BTreeMap::new();

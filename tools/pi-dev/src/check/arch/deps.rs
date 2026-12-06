@@ -69,7 +69,7 @@ pub fn direction(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
                 "ARCH-CRATE",
                 &p.manifest,
                 "규칙 표에 없는 크레이트다",
-                "docs/dev/architecture.toml 의 [crates]에 더할지 사용자에게 묻는다",
+                "tools/pi-dev/architecture.toml 의 [crates]에 더할지 사용자에게 묻는다",
             );
             continue;
         };

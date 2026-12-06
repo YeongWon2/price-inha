@@ -7,6 +7,13 @@ pub mod util;
 
 use std::path::{Path, PathBuf};
 
+/// 아키텍처 · 컨벤션 규칙 파일(기계가 읽는다).
+pub const ARCH_TOML: &str = "tools/pi-dev/architecture.toml";
+/// 모듈 순서 · 에이전트 한도 파일.
+pub const GRAPH_TOML: &str = "tools/pi-dev/graph.toml";
+/// 도메인 문서 폴더(코드에 없는 지식).
+pub const DOMAIN: &str = "docs/domain";
+
 /// 저장소 루트와 자주 쓰는 경로.
 #[derive(Debug, Clone)]
 pub struct Repo {

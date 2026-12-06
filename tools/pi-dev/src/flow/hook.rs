@@ -1,13 +1,13 @@
-//! Claude Code 훅 `pi-dev hook <사건>`(PD35 ~ PD37, PD50). 저장소에 커밋한 `.claude/settings.json`이 빌드된 바이너리를 직접 부른다(PD36).
-//! 파일 몇 개(`graph.toml` · `state.json` · 작업 장부 · `agents.json`)만 읽고 git · cargo를 부르지 않는다(PD37).
+//! Claude Code 훅 `pi-dev hook <사건>`. 저장소에 커밋한 `.claude/settings.json`이 빌드된 바이너리를 직접 부른다.
+//! 파일 몇 개(`graph.toml` · 작업 장부 · `agents.json`)만 읽고 git · cargo를 부르지 않는다.
 //! 거부만 내고(`permissionDecision: "deny"`) 허용은 내지 않는다. 판정이 안 서면(설정을 못 읽음) 막지 않는다 — 관문이 뒤에서 잡는다.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::core::{Repo, util};
 use crate::flow::order::{self, Act, Ctx, TaskView};
@@ -51,19 +51,13 @@ pub fn main(args: &[String]) -> i32 {
     0
 }
 
-/// 저장소 루트: `CLAUDE_PROJECT_DIR` 또는 훅 입력의 `cwd`에서 위로 `docs/dev/graph.toml`이 있는 곳.
+/// 저장소 루트: `CLAUDE_PROJECT_DIR` 또는 훅 입력의 `cwd`에서 위로 `tools/pi-dev/graph.toml`이 있는 곳.
 fn find_root(v: &Value) -> Option<PathBuf> {
     let start = std::env::var("PI_ROOT")
         .ok()
         .or_else(|| std::env::var("CLAUDE_PROJECT_DIR").ok())
         .or_else(|| v.get("cwd").and_then(Value::as_str).map(str::to_string))?;
-    Path::new(&start).ancestors().find(|d| d.join("docs/dev/graph.toml").is_file()).map(Path::to_path_buf)
-}
-
-fn stages(repo: &Repo) -> BTreeMap<String, String> {
-    let st: Map<String, Value> =
-        util::read(&repo.state("state.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    st.iter().filter_map(|(m, d)| Some((m.clone(), d.get("stage")?.as_str()?.to_string()))).collect()
+    Path::new(&start).ancestors().find(|d| d.join(crate::core::GRAPH_TOML).is_file()).map(Path::to_path_buf)
 }
 
 fn tasks(repo: &Repo) -> Vec<(TaskView, Option<SystemTime>)> {
@@ -114,31 +108,47 @@ fn ctx(repo: &Repo, v: &Value, module: Option<&str>) -> Option<Ctx> {
         started.insert(m.to_string());
     }
     let sub = v.get("agent_id").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+    let locked_files =
+        task::locked_tests(repo).into_iter().map(|l| (l.file, format!("{} {}", l.task, l.item))).collect();
     Some(Ctx {
         graph,
-        stages: stages(repo),
         tasks: tv.into_iter().map(|(t, _)| t).collect(),
+        locked_files,
         tests_started: started,
         sub,
         agents: 0,
     })
 }
 
-/// 루트 기준 `/` 경로. 저장소 밖이면 `None`.
-fn rel_path(root: &Path, file: &str) -> Option<String> {
-    let f = util::slash(file);
-    let roots = [Some(root.to_path_buf()), root.canonicalize().ok()];
-    for r in roots.into_iter().flatten() {
-        let r = util::slash(&r.to_string_lossy());
-        if let Some(rest) = f.strip_prefix(&format!("{}/", r.trim_end_matches('/'))) {
-            return Some(rest.to_string());
+/// `.` · `..`를 글자로 푼 경로(디스크를 보지 않는다). 루트 위로 올라가는 `..`는 루트에서 멈춘다.
+fn lexical(p: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            other => out.push(other.as_os_str()),
         }
     }
-    let p = Path::new(&f);
-    if p.is_relative() {
-        return Some(f.trim_start_matches("./").to_string());
+    out
+}
+
+/// 루트 기준 `/` 경로(`.` · `..`를 푼 것). 저장소 밖이면 `None`.
+/// 보안 검토: `crates/../.pipeline/x`처럼 `..`로 판정을 비껴가지 못하게 먼저 푼다.
+fn rel_path(root: &Path, file: &str) -> Option<String> {
+    let f = PathBuf::from(util::slash(file));
+    let abs = lexical(&if f.is_relative() { root.join(&f) } else { f });
+    let roots = [Some(lexical(root)), root.canonicalize().ok()];
+    for r in roots.into_iter().flatten() {
+        if let Ok(rest) = abs.strip_prefix(&r) {
+            return Some(util::slash(&rest.to_string_lossy()));
+        }
     }
-    let canon = p.parent().and_then(|d| d.canonicalize().ok())?.join(p.file_name()?);
+    let canon = abs.parent().and_then(|d| d.canonicalize().ok())?.join(abs.file_name()?);
     let rc = root.canonicalize().ok()?;
     canon.strip_prefix(&rc).ok().map(|x| util::slash(&x.to_string_lossy()))
 }
@@ -262,12 +272,6 @@ fn agent_event(repo: &Repo, v: &Value, start: bool) {
 /// SessionStart(3줄) · UserPromptSubmit(상태 한 줄 + 요청 종류 기준).
 fn session(repo: &Repo, prompt: bool) {
     let tv: Vec<TaskView> = tasks(repo).into_iter().map(|(t, _)| t).collect();
-    let st = stages(repo);
-    let active: Vec<String> = st
-        .iter()
-        .filter(|(_, s)| ["r", "n1", "n2", "n3"].contains(&s.as_str()))
-        .map(|(m, s)| format!("{} {m}", s.to_uppercase()))
-        .collect();
     let work = if tv.is_empty() {
         "채운 작업 없음".to_string()
     } else {
@@ -276,7 +280,6 @@ fn session(repo: &Repo, prompt: bool) {
             tv.iter().map(|t| format!("{}(남은 일 {})", t.id, t.pending.len())).collect::<Vec<_>>().join(", ")
         )
     };
-    let graph = if active.is_empty() { "없음".to_string() } else { active.join(", ") };
     let next = tv.iter().flat_map(|t| &t.pending).find(|(_, _, l)| !l).map_or_else(
         || {
             if tv.is_empty() {
@@ -288,9 +291,9 @@ fn session(repo: &Repo, prompt: bool) {
         },
         |(id, m, _)| format!("{id} ({m}) 시험 먼저 — `cargo pi task test {id} <시험 파일>`"),
     );
-    println!("가격인하 실행기: {work} · 그래프 진행 {graph}");
+    println!("가격인하 실행기: {work}");
     if prompt {
-        println!("요청 종류: 조사 · 질문이면 파이프라인을 열지 않고 근거를 붙여 답한다. 다음: {next}");
+        println!("요청 종류: 조사 · 질문이면 작업을 열지 않고 근거를 붙여 답한다. 다음: {next}");
     } else {
         println!("다음: {next}");
         let a = Agents::load(repo);
@@ -309,6 +312,22 @@ mod tests {
         let root = Path::new("/r/repo");
         assert_eq!(rel_path(root, "/r/repo/crates/store/src/lib.rs").as_deref(), Some("crates/store/src/lib.rs"));
         assert_eq!(rel_path(root, "crates/a.rs").as_deref(), Some("crates/a.rs"));
+        assert_eq!(rel_path(root, "./crates/a.rs").as_deref(), Some("crates/a.rs"));
         assert_eq!(rel_path(root, "/other/x.rs"), None);
+    }
+
+    /// 보안 검토: `..`로 기록 · 잠근 시험 판정을 비껴가지 못한다.
+    #[test]
+    fn rel_path_resolves_dot_dot_before_judging() {
+        let root = Path::new("/r/repo");
+        assert_eq!(rel_path(root, "crates/../.pipeline/tasks/x.json").as_deref(), Some(".pipeline/tasks/x.json"));
+        assert_eq!(rel_path(root, "/r/repo/crates/x/../../.pipeline/a").as_deref(), Some(".pipeline/a"));
+        assert_eq!(rel_path(root, "crates/store/src/../tests/t.rs").as_deref(), Some("crates/store/tests/t.rs"));
+        assert_eq!(
+            rel_path(root, "/r/repo/../repo/docs/tasks/a/progress.md").as_deref(),
+            Some("docs/tasks/a/progress.md")
+        );
+        assert_eq!(rel_path(root, "../outside.rs"), None, "루트 밖");
+        assert_eq!(rel_path(root, "/r/repo-other/x.rs"), None, "이름만 비슷한 옆 폴더");
     }
 }

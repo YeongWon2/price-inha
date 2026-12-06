@@ -1,63 +1,83 @@
 # 원본에서 가져온 것
 
-가격인하는 Hermes Agent · OpenClaw · DeskRPG의 **동작**을 따라 만들었어요(코드는 옮기지 않아요). 모듈마다 무엇을 따랐고, 무엇을 왜 다르게 했는지 적어요. 자세한 원본 조사는 `docs/research/`에 있어요.
+가격인하는 세 원본의 **동작**을 따라 만들었어요. 코드는 옮기지 않아요(사무실 그림 자산만 예외 — 결정 2026-11-24 13). 모듈마다 무엇을 따랐고, 무엇을 왜 다르게 했는지 적어요.
 
-원본과 다르게 만들려면 까닭(사용자 결정 · 결정 번호)이 있어야 해요. 새로 다르게 한 것은 해당 모듈 아래에 이어 적어요.
+원본과 다르게 만들려면 까닭(사용자 결정 · 결정 번호)이 있어야 해요. 새로 다르게 한 것은 해당 모듈 아래에 이어 적어요. 원본을 뜯어 본 자세한 조사 원문은 git 기록에 있어요(2026-12-06 문서 정리 전의 `docs/research/`).
+
+## 원본 세 가지
+
+| 원본 | 무엇인가 | 조사한 판 | 라이선스 | 가져온 것 |
+|---|---|---|---|---|
+| Hermes Agent | 에이전트 실행기(Python) — https://github.com/NousResearch/hermes-agent | 커밋 `5c1abd25` (2026-11-13) | MIT | 한 턴의 순서, 팀 논의 방, 저장 방식, 예약 실행, 설치 · 서비스 등록, 다시 시도 |
+| OpenClaw | 에이전트 실행기(TypeScript) — `openclaw/openclaw` | 커밋 `c19ae286a` (2026-11-14), 판 2026.11.3 | MIT | 승인 상태 기계, 예약 실행 영수증, 기억 검색, 구독 CLI(`claude-cli`), 메신저 페어링 |
+| DeskRPG | 가상 사무실(TypeScript) — `dandacompany/deskrpg` | 커밋 `5d80963`, 판 2026.1019.1 | Sustainable Use License 1.0(개인 · 비상업만) | 사무실 장면 · 캐릭터 · 회의 · 채팅 단계 · 실시간 이벤트, 그림 자산 |
+
+두 원본(Hermes · OpenClaw)의 설치 방식은 같아요: 한 줄 설치 스크립트 → 명령 하나 → 설치 끝에 이어지는 처음 설정 → 운영체제의 사용자 서비스 등록. 가격인하도 이 흐름을 따라요.
+
+## 참고만 한 것
+
+동작을 따르지 않고 생각만 빌렸어요.
+
+- 사무실 화면: pixel-agents(MIT) · Star-Office-UI(코드 MIT, 그림 비상업) · PixelOffice(Apache-2.0) · ai-town(MIT).
+- 메타버스 느낌(내 캐릭터 · 멘션 · 공지 · 부르기): WorkAdventure · SkyOffice.
+- 투자 AI 팀: TradingAgents · ai-hedge-fund · FinRobot. 어느 것도 담당별 점수 · 합의 점수 · 팀장 판단 턴을 이 모양으로 갖고 있지 않아, 그 부분은 우리가 정했어요.
+- 투자 원칙(P1~P16): 포지션 크기 · 손절 · 낙폭 관리 · 비용을 뺀 기대값 · 과최적화 피하기 같은 널리 알려진 원칙을 모은 조사예요. 숫자는 추정값이라 템플릿에서 상한 안으로 조정해요.
+- 접속 보안(P17~P22): 집 서버에 본인만 들어오게 하는 방법 조사예요. VPN(Tailscale 등)은 사용자가 고르고, 일회용 비밀번호(OTP)는 쓰지 않고, 키는 Hermes처럼 권한을 좁힌 파일에 둬요.
+
+## 모듈별
 
 ### agent
 
-- 따른 것: 한 턴이 도는 순서(끼어들기 확인 → 예산 → 준비 → 호출 → 도구 · 끝), 실행 전에 먼저 저장하기, 오류 횟수 상한, 오래 조용하면 깨우기 — `docs/research/agent-runtime-deep.md` 1장.
-- 따른 것: 시스템 프롬프트 세 층(공통 · 담당 성격 · 팀 규칙) — `docs/research/agent-runtime-deep.md` 2장, `docs/research/deskrpg.md` 4-5.
-- 따른 것: 팀 논의 방(처음은 지명, 그 뒤는 멘션. 3라운드 · 10글 · 6명) — `docs/research/agent-runtime-deep.md` 7장, `docs/research/hermes-agent.md` 6.5.
-- 따른 것: 겹친 입력은 담당마다 8개까지 기다려요 — `docs/research/agent-runtime-deep.md` 9.1.
-- 다르게 한 것: 한 프로그램 안에서 담당별 잠금을 써요. 도구 호출은 글 안의 JSON 형식이에요(결정 2026-11-16 12, 사용자). 점수 턴과 합의 점수는 원본에 없어요(결정 2026-11-16 15).
+- 따른 것: 한 턴이 도는 순서(끼어들기 확인 → 예산 → 준비 → 호출 → 도구 · 끝), 실행 전에 먼저 저장하기, 오류 횟수 상한, 오래 조용하면 깨우기 — 원본: Hermes.
+- 따른 것: 시스템 프롬프트 세 층(공통 · 담당 성격 · 팀 규칙) — 원본: Hermes · DeskRPG.
+- 따른 것: 팀 논의 방(처음은 지명, 그 뒤는 멘션. 3라운드 · 10글 · 6명), 겹친 입력은 담당마다 8개까지 — 원본: Hermes. DeskRPG는 회의 순서를 스스로 짜지만(매 바퀴 손들기), 다시 켜도 견디는 Hermes 쪽을 골랐어요.
+- 다르게 한 것: 한 프로그램 안에서 담당별 잠금을 써요. 도구 호출은 글 안의 JSON 형식이에요(결정 2026-11-16 12). 점수 턴과 합의 점수는 원본에 없어요(결정 2026-11-16 15).
 
 ### ai
 
-- 따른 것: Hermes의 공급자 구조와 API 키 인증 — `docs/research/hermes-agent.md` 4.1 · 4.3. 다시 시도 간격(2초부터 두 배 · 상한 60초 · 흔들기)도 원본대로예요.
-- 따른 것: 구독은 OpenClaw의 `claude-cli` 방식 — `docs/research/cli-backend.md` 2 · 4 · 5장.
-- 다르게 한 것: 구독 토큰을 API에 직접 보내지 않아요(Anthropic 금지). CLI는 도구 없는 한 번 호출만 써요(결정 2026-11-15).
+- 따른 것: 공급자 구조와 API 키 인증, 다시 시도 간격(2초부터 두 배 · 상한 60초 · 흔들기) — 원본: Hermes.
+- 따른 것: 구독은 공식 Claude Code CLI를 부르는 "도구 없는 한 번 호출" — 원본: OpenClaw(`claude-cli`). Hermes에는 이 기능이 없어요.
+- 다르게 한 것: 구독 토큰을 API에 직접 보내지 않아요(Anthropic 금지). CLI는 세션을 이어 가지 않아요(결정 2026-11-15).
 
 ### approval
 
-- 따른 것: 승인은 기다림 → 승인 · 거절 · 답 없음 · 만료 중 한 번만 바뀌고, 모르는 답은 거절이에요. 실행 직전에 지문을 다시 비교하고 한 번만 써요 — `docs/research/triggers-approval-memory-deep.md` 3.2 · 3.4, `docs/research/openclaw.md` 2.2.
-- 따른 것: 화면에 띄우고 답을 돌려보내기, 같은 요청 합치기 — `docs/research/deskrpg.md` 4-7, `docs/research/deskrpg-hermes-plugin.md` 4-1, `docs/research/hermes-agent.md` 5.2.
-- 따른 것: 위험을 줄이는 쪽은 바로 — `docs/research/remote-access-security.md` 5.3.
-- 다르게 한 것: 답이 없으면 줄여서 다시 점검해요(원본은 거절). 다시 켠 뒤에도 유효 시간 안의 승인은 유지해요(결정 2026-11-16 6). 실전 승격 · 규칙 개선 · 다시 시작도 승인 대상이에요.
+- 따른 것: 승인은 기다림 → 승인 · 거절 · 답 없음 · 만료 중 한 번만 바뀌고, 모르는 답은 거절이에요. 실행 직전에 내용 지문을 다시 비교하고 한 번만 써요 — 원본: OpenClaw(대기 승인을 DB에 두는 것은 OpenClaw뿐이에요).
+- 따른 것: 화면에 띄우고 답을 돌려보내기, 같은 요청 합치기 — 원본: DeskRPG · Hermes.
+- 다르게 한 것: 답이 없으면 줄여서 다시 점검해요(원본은 거절). 다시 켠 뒤에도 유효 시간 안의 승인은 유지해요(결정 2026-11-16 6 — 어느 원본에도 없어요). 실전 승격 · 규칙 개선 · 다시 시작도 승인 대상이에요. 위험을 줄이는 쪽은 바로 해요(P18).
 
 ### backup
 
-- 따른 것: SQLite 백업, 목록 파일과 검증(경로 탈출 · 빠진 것 · 온전함), 깨지면 아무것도 쓰지 않기, 보존 일 7 · 주 4 · 월 12, 빈 폴더에만 되살리기 — `docs/research/triggers-approval-memory-deep.md` 6장, `docs/research/hermes-agent.md` 7.1 · 7.5, `docs/research/deskrpg.md` 5-1.
-- 다르게 한 것: age로 암호화하고 비밀키는 빼요 — `docs/research/remote-access-security.md` 6.3. 되살린 뒤에는 멈춘 상태로 시작해요.
+- 따른 것: SQLite 백업, 목록 파일과 검증(경로 탈출 · 빠진 것 · 온전함), 깨지면 아무것도 쓰지 않기, 보존 일 7 · 주 4 · 월 12, 빈 폴더에만 되살리기 — 원본: Hermes · OpenClaw.
+- 다르게 한 것: age로 암호화하고 비밀키는 빼요(P22). 되살린 뒤에는 멈춘 상태로 시작해요(어느 원본에도 없어요).
 
 ### channel
 
-- 따른 것: 채널 · 페어링 · 1:1 대화만 받기, 글 길이와 나누기 — `docs/research/onboarding-messenger.md` 2.4 · 2.5 · 5장. 원본은 OpenClaw(채널 · 페어링 저장)와 Hermes(메신저 관문 · 페어링 잠금)예요.
-- 다르게 한 것: 메신저로는 돈이 움직이는 승인을 받지 않아요(결정 2026-11-24 24 · 26) — `docs/research/onboarding-messenger.md` 2.6.
+- 따른 것: 채널 · 페어링 코드 · 1:1 대화만 받기, 글 길이와 나누기 — 원본: OpenClaw(채널 · 페어링 저장) · Hermes(메신저 관문 · 페어링 잠금).
+- 다르게 한 것: 메신저로는 돈이 움직이는 승인을 받지 않아요(결정 2026-11-24 24 · 26). 텔레그램 하나만 해요.
 
 ### data
 
 - 원본에 없음(우리 고유): 원본들에는 재무 · 거시 · 공시 · 뉴스 자료가 없어요.
-- 기준: 각 공식 API의 공개 명세(DART · 한국은행 ECOS · FRED · 네이버 뉴스)와, 판단 시점까지 알 수 있던 자료만 쓰기 — `docs/research/stock-investing-principles.md` 3장.
+- 기준: 각 공식 API의 공개 명세(DART · 한국은행 ECOS · FRED · 네이버 뉴스). 판단 시점까지 알 수 있던 자료만 써요(P10).
 
 ### exec
 
 - 원본에 없음(우리 고유): 주문 실행은 원본에 없어요.
-- 따른 것 하나: 실행하기 전에 먼저 저장하고, 저장에 실패하면 실행하지 않아요 — `docs/research/agent-runtime-deep.md` 1장.
+- 따른 것 하나: 실행하기 전에 먼저 저장하고, 저장에 실패하면 실행하지 않아요 — 원본: Hermes.
 
 ### gate
 
-- 따른 것: 실시간 이벤트 — `docs/research/deskrpg.md` 3-2. 서버와 스트리밍 전달 — `docs/research/hermes-agent.md` 5.2 · 5.3. 다시 잇기 — `docs/research/deskrpg-hermes-plugin.md` 3-4 · 5장. 로컬 접속 — `docs/research/remote-access-security.md`.
-- 다르게 한 것: 실시간 연결은 WebSocket 하나와 REST로 단순하게 해요. 기본은 그 컴퓨터에서만 열고 밖은 접속 키로 들어와요. 처음 설정은 브라우저 화면이에요(사용자).
+- 따른 것: 실시간 이벤트, 스트리밍 전달, 다시 잇기 — 원본: DeskRPG · Hermes. 키를 여러 번 틀리면 잠그고, 키를 바꾸면 기존 연결을 끊어요 — 원본: OpenClaw.
+- 다르게 한 것: 실시간 연결은 WebSocket 하나와 REST로 단순하게 해요. 이벤트에 번호를 붙여 다시 이을 때 빠진 것만 받아요(원본은 통째로 다시 받아요 — 우리 쪽이 더 강해요). 기본은 그 컴퓨터에서만 열고 밖은 접속 키로 들어와요(P17). 처음 설정은 브라우저 화면이에요(사용자).
 
 ### journal
 
-- 따른 것: 복기를 기억으로 남기기, 줄이기 전에 저장하기 — `docs/research/agent-runtime-deep.md` 6장, `docs/research/hermes-agent.md` 3.4 · 3.6, `docs/research/openclaw.md` 2.3. 하루 보고 — `docs/research/office-deep.md` 7-3.
-- 원본에 없음(우리 고유): 쉬운 말 근거 요약, 실수 세기, 규칙 개선안의 냉각 기간(P15). 2층 팀 지침(결정 2026-11-24 30).
+- 따른 것: 복기를 기억으로 남기기, 줄이기 전에 저장하기 — 원본: Hermes · OpenClaw. 하루 보고 — 원본: DeskRPG.
+- 원본에 없음(우리 고유): 쉬운 말 근거 요약, 실수 세기, 규칙 개선안의 냉각 기간(P15), 2층 팀 지침(결정 2026-11-24 30).
 
 ### knowledge
 
-- 따른 것: 조각 나누기와 줄 번호 인용, 키워드 · 뜻 점수 합치기, 오래된 것 덜 쳐주기, 비슷한 결과 줄이기, 한글 검색, 결과가 없으면 조건 넓히기, 임베딩이 없으면 키워드만 — `docs/research/triggers-approval-memory-deep.md` 4장, `docs/research/openclaw.md` 2.3, `docs/research/hermes-agent.md` 3.5 · 7.1.
+- 따른 것: 조각 나누기(400자 · 겹침 80)와 줄 번호 인용, 키워드 · 뜻 점수 합치기(뜻 0.7 · 키워드 0.3), 오래된 것 덜 쳐주기(반감기 30일), 비슷한 결과 줄이기, 한글은 세 글자 묶음 검색(세 글자 미만은 그대로 찾기), 결과가 없으면 조건 넓히기, 임베딩이 없으면 키워드만 — 원본: OpenClaw · Hermes.
 - 원본에 없음(우리 고유): 종목 · 기간 · 손익 조건으로 찾기. 임베딩은 내 컴퓨터의 Ollama예요(결정 2026-11-21 15).
 
 ### market
@@ -67,49 +87,54 @@
 
 ### notify
 
-- 따른 것: 승인 웹 푸시, 조용한 시간 · 종류별 설정 — `docs/research/triggers-approval-memory-deep.md` 3.4(OpenClaw). 알림함 — `docs/research/office-deep.md` 7-4, `docs/research/deskrpg.md` 7-1. 폰 화면을 따로 묶기 — `docs/research/office-deep.md` 8-3 · 9-4.
-- 따른 것: 위협과 보호 — `docs/research/remote-access-security.md` 5장. 웹 푸시 암호화는 표준(RFC 8291 · 8292)을 따라요.
+- 따른 것: 승인 웹 푸시, 조용한 시간 · 종류별 설정 — 원본: OpenClaw. 알림함, 폰 화면을 따로 묶기 — 원본: DeskRPG.
+- 따른 것: 웹 푸시 암호화는 표준(RFC 8291 · 8292)을 따라요.
 - 다르게 한 것: 멈춤 · 접속 잠금 알림은 조용한 시간에도 바로 보내요(결정 2026-11-16 그 밖에 정한 것).
 
 ### office
 
-- 따른 것: 장면 · 격자 · 자리 · 카메라 · 탭이 숨으면 멈추기 — `docs/research/office-deep.md` 1 · 2 · 9장, `docs/research/deskrpg.md` 7 · 9-2. 회의 모습 — `docs/research/office-deep.md` 3장, `docs/research/deskrpg.md` 6. 채팅 단계 — `docs/research/office-deep.md` 4장.
+- 따른 것: 장면 · 격자 · 자리 · 카메라 · 탭이 숨으면 멈추기, 회의 모습, 채팅 단계(대기 → 생각 중 → 완료, 끝난 뒤 바뀌지 않음) — 원본: DeskRPG.
+- 따른 것: 걷기는 화면이 계산하고 서버는 자리만 쥐어요 — 원본: DeskRPG.
 - 따른 것: 캐릭터 · 사무실 · 가구 자산은 원본 DeskRPG 것을 그대로 써요(결정 2026-11-24 13). 내 캐릭터는 방향키로 움직여요(결정 2026-11-24 17).
 - 다르게 한 것: 회의 때 말풍선을 쓰고(결정 2026-11-24 16), 카메라는 돌지 않아요(결정 2026-11-24 18). 멘션하면 담당이 내 앞으로 모여요(결정 2026-11-24 29). 서버는 지도를 모르고 자리 이름만 보내요. 위치 저장은 1초 간격이에요(원본 66ms).
 
 ### paper
 
 - 원본에 없음(우리 고유): 원본들에는 모의계좌가 없어요. 토스증권에 모의투자가 없어서 직접 만들었어요.
-- 기준: 토스증권 주문 · 계좌 API의 모양과 시장 규칙 — `docs/research/stock-investing-principles.md` 5장.
+- 기준: 토스증권 주문 · 계좌 API의 모양과 국내 · 미국 시장 규칙(가격제한 · 호가 단위 · 수수료 · 세금).
 
 ### rules
 
 - 원본에 없음(우리 고유): 원본들에는 매매 규칙 엔진이 없어요.
-- 따른 생각 하나: 어떤 자동 승인 설정으로도 풀리지 않는 "바닥" 금지를 먼저 봐요 — `docs/research/triggers-approval-memory-deep.md` 3.4.
-- 숫자의 근거: `docs/research/stock-investing-principles.md` 2.2 · 2.4 · 2.5 · 2.6 · 5장 · 8.1.
+- 따른 생각 하나: 어떤 자동 승인 설정으로도 풀리지 않는 "바닥" 금지를 먼저 봐요 — 원본: OpenClaw.
+- 숫자의 근거: 투자 원칙 조사(위 "참고만 한 것")와 `docs/domain/product.md`의 P1~P16.
 
 ### secrets
 
-- 따른 것: Hermes의 `.env` 파일 보관(위치 · 권한 · 한 번에 쓰기) — `docs/research/hermes-agent.md` 3.8 · 4.2 · 7.5.
+- 따른 것: `.env` 파일 보관(위치 · 권한 0600 · 한 번에 쓰기) — 원본: Hermes. 사용자 결정 "Hermes 방식 파일".
 - 다르게 한 것: 등록하기 전에 실제로 닿는지 확인하고, 실패한 키는 저장하지 않아요. 기록 · 화면에서 비밀값을 가려요.
 
 ### server
 
-- 따른 것: 설치와 실행, 처음 설정 — `docs/research/install-and-cli.md`. 로컬 접속 — `docs/research/remote-access-security.md`. CLI 조립 — `docs/research/cli-backend.md` 5.6 · 5.7. 설치 마법사 · 메신저 — `docs/research/onboarding-messenger.md`.
+- 따른 것: 설치와 실행, 처음 설정, 서비스 등록 — 원본: Hermes · OpenClaw. CLI 조립 — 원본: OpenClaw. 설치 마법사 · 메신저 등록 — 원본: OpenClaw · Hermes.
 - 다르게 한 것: 설치 스크립트가 셸 설정을 고치지 않고 안내만 해요(결정 2026-11-24 27). 체험판이 있어요(결정 2026-11-24 36).
 
 ### store
 
-- 따른 것: Hermes `state.db`의 저장 방식 — `docs/research/hermes-agent.md` 3.5 · 7.1. 이벤트 기록과 다시 잇기 — `docs/research/deskrpg-hermes-plugin.md` 3-4.
+- 따른 것: `state.db`의 저장 방식 — 원본: Hermes. 이벤트 기록과 다시 잇기 — 원본: DeskRPG · Hermes.
 - 다르게 한 것: SQLite 파일 하나예요. 더 새 판의 파일은 열지 않아요(원본은 열어요 — 우리 쪽이 더 안전해서). 감사 기록은 지우지 않아요(결정 2026-11-24 31).
 
 ### template
 
-- 따른 것: 템플릿은 설정 묶음을 통째로 고르고 사본 위에서 값을 바꾸는 것 — `docs/research/hermes-agent.md` 3.8, `docs/research/deskrpg.md` 5-3, `docs/research/deskrpg-hermes-plugin.md` 4-1 · 4-2 · 4-5.
-- 원본에 없음(우리 고유): 값과 상한. 기본값은 `docs/research/stock-investing-principles.md` 8.1 · 8.2 · 9장의 추정값이에요.
+- 따른 것: 템플릿은 설정 묶음을 통째로 고르고 사본 위에서 값을 바꾸는 것(프로필 배포) — 원본: Hermes · DeskRPG.
+- 원본에 없음(우리 고유): 값과 상한. 기본값은 투자 원칙 조사의 추정값이에요.
 
 ### trigger
 
-- 따른 것: 도는 순서(잠금 → 전체 정지 확인 → 다시 읽기 → 기한 판정 → 먼저 옮기고 실행), 놓친 회차는 한 번만 — `docs/research/triggers-approval-memory-deep.md` 1.1, `docs/research/hermes-agent.md` 6.1.
-- 따른 것: 같은 작업은 하나만 돌고, 다시 켜면 돌던 것은 중단으로 닫아요. 오류가 이어지면 점점 늦추고 10번이면 꺼요. 대기열 상한과 중복 합치기 — `docs/research/triggers-approval-memory-deep.md` 1.2 · 2.2, `docs/research/openclaw.md` 2.1.
+- 따른 것: 도는 순서(잠금 → 전체 정지 확인 → 다시 읽기 → 기한 판정 → 먼저 표시하고 실행), 놓친 회차는 한 번만, 죽었다 켜지면 돌던 것을 다시 돌리지 않기 — 원본: Hermes · OpenClaw.
+- 따른 것: 같은 작업은 하나만 돌고, 오류가 이어지면 점점 늦추다(30초 · 1분 · 5분 · 15분 · 60분) 10번이면 꺼요. 대기열 상한과 중복 합치기 — 원본: OpenClaw.
 - 원본에 없음(우리 고유): 장 시간 밖 따라잡기, 시세 조건 다시 걸기, 휴장일(결정 2026-11-16 20 · 21).
+
+## 작업에서 더한 근거
+
+<!-- cargo pi task close가 여기에 덧붙여요 -->

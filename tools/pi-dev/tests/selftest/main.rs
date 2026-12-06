@@ -5,9 +5,7 @@
 
 mod affected;
 mod arch;
-mod graph;
 mod lint;
-mod reconcile;
 mod verify;
 
 use std::path::{Path, PathBuf};
@@ -27,7 +25,7 @@ pub fn bin() -> &'static str {
 /// architecture.toml.
 #[must_use]
 pub fn rules() -> toml::Table {
-    let text = std::fs::read_to_string(root().join("docs/dev/architecture.toml")).unwrap_or_default();
+    let text = std::fs::read_to_string(root().join("tools/pi-dev/architecture.toml")).unwrap_or_default();
     toml::from_str(&text).unwrap_or_default()
 }
 
@@ -44,14 +42,6 @@ pub fn crates() -> Vec<(String, String)> {
 #[must_use]
 pub fn modules() -> Vec<String> {
     crates().into_iter().map(|(_, d)| d.rsplit('/').next().unwrap_or_default().to_string()).collect()
-}
-
-/// 지시서의 필수 번호.
-pub fn required_ids(m: &str) -> Vec<String> {
-    let text = std::fs::read_to_string(root().join(format!("docs/dev/modules/{m}.md"))).unwrap_or_default();
-    let part = text.split_once("## 필수 번호").map_or("", |x| x.1);
-    let part = part.split_once("\n## ").map_or(part, |x| x.0);
-    part.split_whitespace().map(str::to_string).collect()
 }
 
 /// 바깥 저장소를 가리키거나 판정을 바꾸는 환경 변수(PD39: 새어 들면 거짓 통과 · 진짜 저장소를 건드림).
@@ -162,9 +152,6 @@ impl Fx {
         self.git(&["checkout", "-q", "--", "."]);
         self.git(&["clean", "-fdq", "-e", "target"]);
         self.git(&["reset", "-q", "--hard", "base"]);
-        for m in modules() {
-            self.git(&["tag", "-f", &format!("red/{m}"), "base"]);
-        }
         let _ = std::fs::remove_dir_all(self.p(".pipeline"));
         let _ = std::fs::remove_dir_all(self.tmp.join("vendor"));
     }
@@ -218,7 +205,10 @@ fn build(fx: &Fx) {
     for f in ["Cargo.toml", "clippy.toml", ".gitignore", "deny.toml", "install.sh", "install.ps1"] {
         let _ = std::fs::copy(r.join(f), fx.p(f));
     }
-    copy_dir(&r.join("docs/dev"), &fx.p("docs/dev"));
+    for f in ["tools/pi-dev/architecture.toml", "tools/pi-dev/graph.toml"] {
+        fx.write(f, &std::fs::read_to_string(r.join(f)).unwrap_or_default());
+    }
+    copy_dir(&r.join("docs/domain"), &fx.p("docs/domain"));
     // 검사기 자리: 바뀌면 영향 범위가 전체이고 규칙 지문(캐시 키)이 바뀐다(PD18 · PD32).
     fx.write("tools/pi-dev/src/main.rs", "// 가짜 검사기.\n");
     for (name, dir) in crates() {
@@ -247,10 +237,7 @@ fn build(fx: &Fx) {
         let call = if m == "server" { "1 + 2".to_string() } else { format!("pi_{m}::add(1, 2)") };
         fx.write(
             &format!("crates/{m}/tests/t.rs"),
-            &format!(
-                "// 검증: {}\n#[test]\nfn adds() {{\n    assert_eq!({call}, 3);\n}}\n",
-                required_ids(&m).join(", ")
-            ),
+            &format!("#[test]\nfn adds() {{\n    assert_eq!({call}, 3);\n}}\n"),
         );
     }
     fx.git(&["init", "-q", "-b", "main"]);
@@ -262,9 +249,6 @@ fn build(fx: &Fx) {
     fx.git(&["add", "-A"]);
     fx.git(&["commit", "-q", "-m", "base"]);
     fx.git(&["tag", "base"]);
-    for m in modules() {
-        fx.git(&["tag", &format!("red/{m}")]);
-    }
 }
 
 fn real_repo_state() -> (String, String) {
@@ -293,8 +277,6 @@ fn selftest() {
     verify::cases(&fx);
     lint::cases(&fx);
     affected::cases(&fx);
-    graph::cases(&fx);
-    reconcile::cases(&fx);
 
     let _ = std::fs::remove_dir_all(&tmp);
     assert_eq!(real_repo_state(), before, "자체 시험이 진짜 저장소를 바꿨다");

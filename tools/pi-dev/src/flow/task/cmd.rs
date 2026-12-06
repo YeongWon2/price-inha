@@ -1,7 +1,6 @@
 //! `task` 하위 명령 본체. 쓰기 전에 판정하고(PD47), 막히면 푸는 명령을 알린다(PD38).
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,18 +9,18 @@ use super::spec::{self, Spec};
 use super::{TaskPaths, active};
 use crate::core::args::Args;
 use crate::core::proc::{Cmd, tail};
-use crate::core::{Repo, git, util};
+use crate::core::{Repo, util};
 use crate::model::{self, Graph};
 
-const COAUTHOR: &str = "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
+pub(super) const COAUTHOR: &str = "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
 
 /// `.pipeline/tasks/<id>.json` — 할 일마다 잠근 시험.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-struct State {
+pub(super) struct State {
     #[serde(default)]
     tests: BTreeMap<String, Locked>,
     #[serde(default)]
-    moved: bool,
+    pub(super) moved: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,19 +29,58 @@ struct Locked {
     module: String,
     lock: bool,
     at: String,
+    /// 잠글 때 시험 파일의 SHA-256(검사 4가 비교한다).
+    #[serde(default)]
+    hash: String,
 }
 
-type R = Result<String, String>;
+/// 잠근 시험 하나(검사 4 · 수정 전 훅이 본다).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LockedTest {
+    pub task: String,
+    pub item: String,
+    pub file: String,
+    pub module: String,
+    pub hash: String,
+}
+
+/// 시험 파일의 지문. 줄 끝(CRLF · LF)은 같게 본다 — 윈도에서 꺼내도 같은 지문.
+#[must_use]
+pub fn file_hash(repo: &Repo, file: &str) -> Option<String> {
+    let bytes = std::fs::read(repo.path(file)).ok()?;
+    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+    Some(util::sha256_hex(text.as_bytes()))
+}
+
+/// 있는 모든 작업의 잠근 시험.
+#[must_use]
+pub fn locked_tests(repo: &Repo) -> Vec<LockedTest> {
+    super::list(repo)
+        .into_iter()
+        .flat_map(|id| {
+            let t = TaskPaths::new(repo, &id);
+            load_state(&t).tests.into_iter().map(move |(item, l)| LockedTest {
+                task: id.clone(),
+                item,
+                file: l.file,
+                module: l.module,
+                hash: l.hash,
+            })
+        })
+        .collect()
+}
+
+pub(super) type R = Result<String, String>;
 
 fn modules(repo: &Repo) -> Result<Vec<String>, String> {
     Ok(Graph::load(repo)?.order)
 }
 
-fn load_state(t: &TaskPaths) -> State {
+pub(super) fn load_state(t: &TaskPaths) -> State {
     util::read(&t.state).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-fn save_state(t: &TaskPaths, s: &State) -> Result<(), String> {
+pub(super) fn save_state(t: &TaskPaths, s: &State) -> Result<(), String> {
     let text = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
     util::write(&t.state, &(text + "\n"))
 }
@@ -269,7 +307,8 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
         _ => {}
     }
     let mut st = load_state(&t);
-    st.tests.insert(id.clone(), Locked { file: file.clone(), module, lock, at: util::now_iso() });
+    let hash = file_hash(repo, &file).ok_or_else(|| format!("시험 파일을 읽지 못했어요: {file}"))?;
+    st.tests.insert(id.clone(), Locked { file: file.clone(), module, lock, at: util::now_iso(), hash });
     save_state(&t, &st)?;
     let how = if lock { "지금 통과(동작 잠금)" } else { "실패(red)" };
     Ok(format!("✓ {id}: {file} {how} 확인, 시험을 잠갔어요 — 구현 뒤 `cargo pi task done {id}`"))
@@ -382,70 +421,6 @@ pub fn note(repo: &Repo, sub: &str, mut a: Args) -> R {
     };
     save_progress(&t, &p)?;
     Ok(msg)
-}
-
-pub fn move_out(repo: &Repo, mut a: Args) -> R {
-    let id = a.next().ok_or("작업 id를 줘요")?;
-    let t = TaskPaths::new(repo, &id);
-    let p = load_progress(&t)?;
-    if p.remaining_count() > 0 {
-        return Err(format!("{id}: 남은 일이 {}개 있어요", p.remaining_count()));
-    }
-    let mut st = load_state(&t);
-    if st.moved {
-        return Ok(format!("✓ {id}: 이미 옮겼어요 — 다음: `cargo pi task close {id}`"));
-    }
-    let date = &util::now_iso()[..10];
-    if !p.decisions.is_empty() {
-        let path = repo.path("docs/dev/decisions.md");
-        let mut text = util::read(&path)?.trim_end().to_string();
-        let _ = write!(text, "\n\n## {date} {} (작업 {id})\n\n", p.title);
-        for d in &p.decisions {
-            let _ = writeln!(text, "- {d}");
-        }
-        util::write(&path, &text)?;
-    }
-    let mut mods: Vec<&String> = p.done.iter().map(|d| &d.module).collect();
-    mods.sort();
-    mods.dedup();
-    for m in mods {
-        let n = p.done.iter().filter(|d| &d.module == m).count();
-        append_finished(repo, m, &format!("- {date} 작업 {id} {} — 할 일 {n}개", p.title))?;
-    }
-    st.moved = true;
-    save_state(&t, &st)?;
-    Ok(format!("✓ {id}: 약속과 결정 · 끝난 일을 옮겼어요 — 다음: `cargo pi task close {id}`"))
-}
-
-fn append_finished(repo: &Repo, m: &str, line: &str) -> Result<(), String> {
-    let path = repo.path(&format!("docs/dev/modules/{m}.md"));
-    let mut text = util::read(&path)?.trim_end().to_string();
-    if !text.lines().any(|l| l == "## 끝난 작업") {
-        text.push_str("\n\n## 끝난 작업\n");
-    }
-    text.push('\n');
-    text.push_str(line);
-    text.push('\n');
-    util::write(&path, &text)
-}
-
-pub fn close(repo: &Repo, mut a: Args) -> R {
-    let id = a.next().ok_or("작업 id를 줘요")?;
-    let t = TaskPaths::new(repo, &id);
-    if !load_state(&t).moved {
-        return Err(format!("{id}: 먼저 `cargo pi task move {id}`"));
-    }
-    let rel = format!("docs/tasks/{id}");
-    git::out(&repo.root, &["rm", "-r", "-q", "--", &rel])?;
-    let mut paths = vec![rel, "docs/dev/decisions.md".to_string(), "docs/dev/modules".to_string()];
-    paths.retain(|p| repo.path(p).exists() || p.starts_with("docs/tasks/"));
-    git::out(&repo.root, &["add", "--", "docs/dev/decisions.md", "docs/dev/modules"])?;
-    let msg = format!("docs(tasks): {id} 작업 문서 정리{COAUTHOR}");
-    let mut args = vec!["commit", "-q", "-m", &msg, "--"];
-    args.extend(paths.iter().map(String::as_str));
-    git::out(&repo.root, &args)?;
-    let _ = std::fs::remove_file(&t.state);
-    Ok(format!("✓ {id}: 작업 문서를 지우는 커밋을 만들었어요"))
 }
 
 #[cfg(test)]

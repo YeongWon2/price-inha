@@ -17,19 +17,10 @@ use fp::{Ids, RULE_INPUTS, Tools};
 use graph::{Graph, closure};
 
 /// 바뀌면 전체를 도는 곳(앞부분이 같으면).
-const ALL_PREFIXES: [&str; 9] = [
-    "Cargo.toml",
-    "clippy.toml",
-    "tools/",
-    ".github/",
-    ".cargo/",
-    "docs/dev/architecture.toml",
-    "docs/dev/graph.toml",
-    "rust-toolchain",
-    "deny.toml",
-];
+const ALL_PREFIXES: [&str; 7] =
+    ["Cargo.toml", "clippy.toml", "tools/", ".github/", ".cargo/", "rust-toolchain", "deny.toml"];
 /// 코드 검사와 상관없는 곳. 여기 말고 crates/ 밖에서 모르는 파일이 바뀌면 안전하게 전체를 돈다.
-const NO_CODE_PREFIXES: [&str; 3] = ["docs/", ".githooks/", ".pipeline/"];
+const NO_CODE_PREFIXES: [&str; 4] = ["docs/", "assets/", ".githooks/", ".pipeline/"];
 const NO_CODE_FILES: [&str; 2] = [".gitignore", "LICENSE"];
 
 /// 검사 계획: 이름 → 값(옛 셸 대입문과 같은 순서)과 알림 줄.
@@ -141,11 +132,10 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
             d.files.push(f);
             continue;
         }
-        let module_doc = f.strip_prefix("docs/dev/modules/").is_some_and(|r| !r.contains('/') && r.ends_with(".md"));
         let no_code = NO_CODE_PREFIXES.iter().any(|p| f.starts_with(p))
             || NO_CODE_FILES.contains(&f.as_str())
             || (!f.contains('/') && f.ends_with(".md"));
-        if module_doc || no_code {
+        if no_code {
             continue;
         }
         return Err(format!("모르는 곳이 바뀜: {f}"));

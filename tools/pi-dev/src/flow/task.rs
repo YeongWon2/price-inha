@@ -1,7 +1,8 @@
 //! 작업 문서 명령 `cargo pi task …`(PD40 ~ PD49). 장부(`progress.md`)는 이 명령만 쓴다.
 
 mod cmd;
-pub use cmd::{load_progress, locked_ids};
+mod promote;
+pub use cmd::{file_hash, load_progress, locked_ids, locked_tests};
 pub mod progress;
 pub mod spec;
 
@@ -20,8 +21,8 @@ cargo pi task add \"<문장>\" --module <모듈> [--after <번호> | --first]
 cargo pi task note \"<글>\" [--decision]        확인요청에 남길 것(--decision: 약속과 결정)
 cargo pi task edit-note <순번> \"<글>\" [--decision]
 cargo pi task remove-note <순번> [--decision]
-cargo pi task move <id>                        약속과 결정 → decisions.md, 끝난 일 → 모듈 지시서
-cargo pi task close <id>                       작업 문서를 지우는 커밋
+cargo pi task move <id>                        약속과 결정 · 원본 근거 → docs/domain/
+cargo pi task close <id>                       작업 문서를 지우고 도메인 문서와 함께 커밋
 ";
 
 /// 작업 폴더 경로들.
@@ -80,8 +81,8 @@ pub fn run(repo: &Repo, mut args: Args) -> i32 {
         "done" => cmd::done(repo, args),
         "add" => cmd::add(repo, args),
         "note" | "edit-note" | "remove-note" => cmd::note(repo, &sub, args),
-        "move" => cmd::move_out(repo, args),
-        "close" => cmd::close(repo, args),
+        "move" => promote::move_out(repo, args),
+        "close" => promote::close(repo, args),
         _ => {
             print!("모르는 task 명령: {sub}\n{USAGE}");
             return 2;
