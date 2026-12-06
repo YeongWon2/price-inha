@@ -148,13 +148,23 @@ P0 · P10에서 채운다. 같은 맥(Apple Silicon), 경과 시간.
 |---|---|---|
 | `verify --affected --base origin/main` (문서만 바뀜, 캐시 있음) | 5.9초 | |
 | `verify --full` (캐시 있음) | 377초 | |
-| `check_arch` | 0.13초 | |
-| `affected --plan --base HEAD~5` | 0.14초 | |
+| `check_arch` → `cargo pi arch` | 1.66초 (P10에 다시 잼 — P0의 0.13초는 잘못 잰 값) | 0.49초 (출력 바이트 같음) |
+| `affected --plan --base HEAD~5` | 0.14초 | 0.04초 |
 | CLI 깨끗한 빌드 (뼈대, release) | — | 11.7초 (P0) |
 | `cargo pi --help` (빌드 끝난 뒤) / 바이너리 직접 | — | 0.30초 / 0.013초 (P0) |
-| release 바이너리 크기 | — | 0.54MB (P0 뼈대) |
+| release 바이너리 크기 | — | 0.54MB (P0 뼈대) → 3.8MB (P10 전부) |
+| 수정 전 훅 한 번 (`hook pre-edit`) | — | 약 7ms (목표 50ms) |
+| 자체 시험 (옛 123건 + P5 그래프 사례, 고정 사본 하나에서 차례로) | — | 257초, 실패 0 |
 
 P0 의존 확인: `Cargo.lock`은 루트 lock에서 시작해 같은 판을 쓰고(regex 1.13.1 · sha2 0.11.1 등), 새로 들어온 것은 `toml 1.2.2`(2026-11-21) · `toml_parser 1.1.6`(11-21) · `serde_spanned 1.1.3`(11-06) · `toml_writer 1.2.0`(11-04, lock에만 있고 빌드에는 안 쓰임)뿐이다. 모두 MIT OR Apache-2.0, 14일 지남. `toml` · `regex`는 `=`로 판을 고정했다(해결기가 14일 안의 새 판을 고르지 않게). 루트에서 `cargo deny --offline --manifest-path tools/pi-dev/Cargo.toml check licenses bans sources` 통과.
+
+P10 정리:
+- `regex`에 `perf-dfa` 기능을 켰다. 새 크레이트는 없고 `Cargo.lock`도 같다. 기능을 끈 채로는 모든 검사가 느린 PikeVM으로 돌았다.
+- 유니코드 `\b`가 든 규칙은 ASCII 줄에서 유니코드를 끈 바이트 판으로 본다. 뜻은 같다.
+- 규칙마다 같은 파일을 다시 읽지 않는다.
+- 폴더를 훑을 때 `node_modules` · `.git`을 건너뛴다.
+- `graph.toml` 노드의 `writes`에 `docs/tasks/{task}/**`를 더하지 않았다. 순서 판정이 작업 스펙(`docs/tasks/*/spec.md`)을 늘 허용하고, `progress.md`는 명령만 쓰기 때문이다(13장 order-progress).
+- 윈도 실기 확인은 이 맥에서 할 수 없어 남았다(`docs/dev/backlog.md`).
 
 ## 5. 정할 것
 

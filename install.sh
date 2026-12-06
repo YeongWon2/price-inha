@@ -53,7 +53,7 @@ uninstall=0
 no_setup=0
 release_url="${PRICE_INHA_RELEASE_URL:-}"
 repo_url="${PRICE_INHA_REPO_URL:-$REPO_URL_DEFAULT}"
-# 시험용: 묻는 터미널을 바꾼다(scripts/test-install.sh).
+# 시험용: 묻는 터미널을 바꾼다(cargo pi test-install).
 tty_dev="${PRICE_INHA_TTY:-/dev/tty}"
 
 while [ "$#" -gt 0 ]; do
