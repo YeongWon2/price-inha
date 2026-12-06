@@ -60,6 +60,20 @@ export async function myPlace(page: Page): Promise<{ x: number; y: number }> {
   return { x: body.x, y: body.y };
 }
 
+/**
+ * 화면을 열고 그 화면이 세션을 얻을 때까지(`POST /api/session` 응답) 기다린다. 화면과 같은 세션으로 API를
+ * 직접 부르기(`page.request`) 전에 쓴다 — 세션 전에 부르면 401을 받는다.
+ */
+export async function openWithSession(page: Page, path: string): Promise<void> {
+  const session = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/session" && r.request().method() === "POST",
+  );
+  await page.goto(path);
+  const res = await session;
+  expect(res.ok(), `POST /api/session → ${res.status()}`).toBe(true);
+  await res.finished();
+}
+
 /** 템플릿이 없으면 "단타"를 고른다(사무실에 내 캐릭터가 서려면 고른 템플릿이 있어야 한다). */
 export async function ensureTemplate(page: Page): Promise<void> {
   await page.goto("/templates/");
