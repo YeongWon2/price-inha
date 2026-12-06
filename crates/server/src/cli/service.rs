@@ -1,6 +1,6 @@
 //! 사용자 서비스 정의(macOS launchd 사용자 에이전트 · Linux systemd 사용자 unit · Windows 예약 작업).
 //!
-//! 원본 동작: `docs/research/install-and-cli.md` 2.4(Hermes) · 3.4(OpenClaw). 칸은 지시서 "서비스 정의" 표.
+//! 원본 동작: `docs/domain/origins.md`.4(Hermes) · 3.4(OpenClaw). 칸은 지시서 "서비스 정의" 표.
 //! 바깥 명령은 [`CommandRunner`] 뒤에서 부르고, 정의를 쓰는 폴더는 [`ServiceSetup::definition_dir`]로 받는다.
 
 use std::path::{Path, PathBuf};

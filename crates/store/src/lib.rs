@@ -1,4 +1,4 @@
-//! pi-store: docs/dev/modules/store.md 를 따른다.
+//! pi-store: docs/domain/origins.md 의 store 절을 따른다.
 //!
 //! SQLite 파일 하나에 투자 팀 상태 · 매매 · 이벤트 · 접속 기록을 둔다.
 //! (9차) 템플릿 · 승인 요청 · 규칙 개선안 · 모의계좌 상태 값 · 접속 키 해시도 둔다(스키마 버전 5).

@@ -1,4 +1,4 @@
-//! pi-journal: `docs/dev/modules/journal.md` 를 따른다. 복기 · 규칙 개선안 · 하루 정리(A4, T12 · T15).
+//! pi-journal: `docs/domain/origins.md` 를 따른다. 복기 · 규칙 개선안 · 하루 정리(A4, T12 · T15).
 //!
 //! 순수 계산과 저장소 호출만 한다. 시각은 모두 인자로 받는다. AI 호출 · 알림 · 화면은 하지 않는다.
 

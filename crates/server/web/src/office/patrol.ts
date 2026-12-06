@@ -1,4 +1,4 @@
-// 순찰(server 24차 1번, additions.md R5-13 · N16 · V65 — 원본 동작: docs/research/agent-office-refs.md 3-C · F 3,
+// 순찰(server 24차 1번, additions.md R5-13 · N16 · V65 — 원본 동작: docs/domain/origins.md 3-C · F 3,
 // PixelOffice의 한가할 때 순찰): 자리에서 한가한 지 20~45초가 지나면 사무실의 정해진 곳 최대 3곳을 다녀온다
 // (한 곳에 3.0초 머묾, 산책 걷기 초당 55px ≈ 1.7칸). 진짜 일이 오면 바로 멈추고 자리로 간다.
 // 화면만의 일이다: 서버 · 기록 · AI에 보내지 않는다(호출 0). 여러 화면에서 달라도 된다.

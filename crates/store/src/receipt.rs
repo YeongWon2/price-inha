@@ -1,4 +1,4 @@
-//! 트리거 작업 상태와 영수증(10차 2번). 원본 근거: `docs/research/triggers-approval-memory-deep.md` 1.2
+//! 트리거 작업 상태와 영수증(10차 2번). 원본 근거: `docs/domain/origins.md`
 //! (OpenClaw `cron_run_receipts`).
 //!
 //! `pi-trigger`의 `TriggerStore` 포트를 조립에서 이 저장소로 끼울 수 있게 모양과 규칙을 맞춘다

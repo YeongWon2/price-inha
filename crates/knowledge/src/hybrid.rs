@@ -1,5 +1,5 @@
 //! (6차, 4차 4번) 뜻 검색 몸통: 키워드 + 벡터 하이브리드(원본 OpenClaw `memory_search`,
-//! `docs/research/triggers-approval-memory-deep.md` 4.1의 1~9).
+//! `docs/domain/origins.md`.1의 1~9).
 //!
 //! - 1번: 벡터 후보 · 키워드 후보를 각각 `max × candidate_multiplier`개 뽑는다. 벡터 점수는 현재 모델의 조각
 //!   벡터(정수 양자화면 되살린 것)와 질의 벡터의 코사인(0 아래는 0)이다.

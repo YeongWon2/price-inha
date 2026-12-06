@@ -1,8 +1,8 @@
 //! 접속 키 · 잠금 · 원격 세션 (9차, T17).
 //!
-//! 근거: `docs/dev/modules/gate.md` "9차 작업", `dev.md` C1 · M6 · E1 · E2 · N3 · V37~V41,
-//! 원본 근거 `docs/research/triggers-approval-memory-deep.md` 5장,
-//! `docs/research/remote-access-security.md` 4.5 · 4.6, 결정 2026-11-16 8 · 9 · 10번.
+//! 근거: `docs/domain/origins.md` "9차 작업", `dev.md` C1 · M6 · E1 · E2 · N3 · V37~V41,
+//! 원본 근거 `docs/domain/origins.md`,
+//! `docs/domain/origins.md`, 결정 2026-11-16 8 · 9 · 10번.
 //!
 //! # 누가 "그 컴퓨터"인가
 //!

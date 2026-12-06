@@ -1,7 +1,7 @@
 //! 6차 작업: AI 연결을 "API 키 또는 Claude Code CLI(구독)" 가운데 사용자가 고른 하나로 잇는다.
 //!
-//! 근거: `docs/dev/modules/gate.md` "6차 작업", `docs/dev/decisions.md` 2026-11-15, `dev.md` D4,
-//! `docs/research/cli-backend.md` 5.7.
+//! 근거: `docs/domain/origins.md` "6차 작업", `docs/domain/decisions.md` 2026-11-15, `dev.md` D4,
+//! `docs/domain/origins.md`.
 //!
 //! - 구독 OAuth 토큰을 받는 칸 · 단추 · 등록 길은 없다. 로그인은 사용자가 터미널에서 공식 CLI로 한다.
 //! - **사용자가 고른 하나만 쓴다.** 둘 다 있어도 넘어가기는 없다(원본 OpenClaw 2.8).

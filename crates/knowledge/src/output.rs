@@ -1,4 +1,4 @@
-//! 검색 도구가 돌려주는 모양(원본 `memory_search`: `docs/research/triggers-approval-memory-deep.md` 4.1).
+//! 검색 도구가 돌려주는 모양(원본 `memory_search`: `docs/domain/origins.md`).
 
 use serde::Serialize;
 

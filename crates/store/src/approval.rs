@@ -1,5 +1,5 @@
 //! 승인 표 (9차 2번, M5). 원본: OpenClaw `operator_approvals`
-//! (`docs/research/triggers-approval-memory-deep.md` 3.2 · 3.4).
+//! (`docs/domain/origins.md`).
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 

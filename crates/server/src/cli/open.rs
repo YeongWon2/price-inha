@@ -1,6 +1,6 @@
 //! (37차) `price-inha open [화면] [--print]`: 도는 서버의 대시보드를 브라우저로 연다.
 //!
-//! 지시서 `docs/dev/modules/server.md` "37차" 8번, 결정 24. 원본 동작 근거: `docs/research/onboarding-messenger.md`
+//! 지시서 `docs/domain/origins.md` "37차" 8번, 결정 24. 원본 동작 근거: `docs/domain/origins.md`
 //! 2.1(OpenClaw Quick start 7단계 "브라우저 대시보드를 연다").
 //!
 //! # 계약

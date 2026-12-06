@@ -3,7 +3,7 @@
 - 원본 저장소: dandacompany/deskrpg (GitHub)
 - 원본 커밋: 5d80963
 - 들인 날짜: 2026-11-24
-- 들인 까닭: 결정 13 (`docs/dev/decisions.md` 13번 — "사무실 자산은 원본 DeskRPG 것을 그대로"), server 20차 1번
+- 들인 까닭: 결정 13 (`docs/domain/decisions.md` 13번 — "사무실 자산은 원본 DeskRPG 것을 그대로"), server 20차 1번
 - 들인 것: 원본 `public/assets/` 가운데 `characters/office/*.glb`(외형 50종) · `characters/LICENSES.md` ·
   `environments/` · `furniture/` · `shared/`, 그리고 원본 저장소 꼭대기의 `LICENSE.md`.
   파일은 고치지 않고 같은 상대 경로에 바이트 그대로 두었다(해시 표: `crates/server/tests/round23/deskrpg_assets.txt`).

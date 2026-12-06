@@ -1,5 +1,5 @@
 // 사무실 이름표 · 말풍선 · 말풍선 줄의 자리(server 23차 1 · 2 · 4 · 5번, 원본 DeskRPG `label-layout` 수치 —
-// docs/research/deskrpg.md 11절). 장면 없이 시험할 수 있게 투영한 화면 점(px)만 받는 순수 함수로 둔다.
+// docs/domain/origins.md). 장면 없이 시험할 수 있게 투영한 화면 점(px)만 받는 순수 함수로 둔다.
 import {
   LANE_AREA_RATIO,
   bubbleCandidates,

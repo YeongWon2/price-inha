@@ -1,5 +1,5 @@
 // 담당 부르기 · 멘션 걸어오기의 그리기 정보(server 33차 2번 · 7번, C20 · E47 · N10 · V59 · V60). 원본 DeskRPG 동작
-// (docs/research/metaverse-office-refs.md F절 · C절):
+// (docs/domain/origins.md):
 // - 단계 `office.summon` `{"agent", "phase", "reason", "at"}`: 자리(idle) → 오는 중(called) → 곁에서 기다림(waiting) →
 //   돌아가는 중(returning) → 자리. 이벤트로 단계가 바뀌면 그대로 그린다(다른 화면에서 불러도 보인다).
 // - 오는 중: 이미 1.125칸(원본 36px) 안이면 걷지 않고 바로 도착. 아니면 내 곁 빈 칸까지 초당 9.4칸(원본 300px/s)으로

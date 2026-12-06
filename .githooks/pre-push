@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# 로컬 pre-push 관문 (QMIT 결정 4). docs/dev/pipeline.md 5장.
+# 로컬 pre-push 관문 (QMIT 결정 4). tools/pi-dev/src/flow/gate.rs.
 # 판정은 실행기(tools/pi-dev, `cargo pi gate pre-push`)가 한다: push되는 범위의 영향 검사 · 공급망 발행일 · 보안 공지.
 # 켜기(한 번): git config core.hooksPath .githooks
 # 실행기를 빌드하지 못하면 push를 막는다(fail-closed).

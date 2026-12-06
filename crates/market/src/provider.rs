@@ -1,7 +1,7 @@
 //! 공급자 ID · 자산 종류 · 시세 공급자 등록부 (결정 2026-11-21 2번).
 //!
 //! 공급자는 이름(공급자 ID)과 자기 키 칸을 선언한다. 같은 `(공급자, 시장)`을 다시 등록하면
-//! 앞의 것을 바꾼다(Hermes `ProviderProfile`의 last-writer-wins, `docs/research/hermes-agent.md` 4.1).
+//! 앞의 것을 바꾼다(Hermes `ProviderProfile`의 last-writer-wins, `docs/domain/origins.md`).
 
 use std::collections::HashMap;
 use std::fmt;

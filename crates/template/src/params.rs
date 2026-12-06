@@ -1,7 +1,7 @@
 //! 템플릿 값(`RiskParams`)과 스타일별 프리셋(`dev.md` C4 · V27, `principles.md` "템플릿에서 조정하는 값").
 //!
-//! 기본값 출처: `docs/research/stock-investing-principles.md` 9장 표 · `dev.md` N2 · N4 ·
-//! `docs/dev/decisions.md` 2026-11-16 30번. 모두 **추정값(미확정)** 이며 모의투자로 검증한 뒤 확정한다.
+//! 기본값 출처: `docs/domain/origins.md` 표 · `dev.md` N2 · N4 ·
+//! `docs/domain/decisions.md` 2026-11-16 30번. 모두 **추정값(미확정)** 이며 모의투자로 검증한 뒤 확정한다.
 
 use std::time::Duration;
 

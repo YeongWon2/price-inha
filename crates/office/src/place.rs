@@ -1,6 +1,6 @@
 //! 담당과 "있어야 할 곳".
 //!
-//! 서버는 지도를 모르고 자리 이름만 정한다(`docs/research/office-deep.md` 1-4 · 11-3).
+//! 서버는 지도를 모르고 자리 이름만 정한다(`docs/domain/origins.md`).
 
 pub use pi_store::TeamState;
 use pi_store::UnixMillis;

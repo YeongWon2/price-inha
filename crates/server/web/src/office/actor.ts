@@ -1,6 +1,6 @@
 // 담당 캐릭터 만들기(server 20차 2번 · 4번): 원본 DeskRPG 외형 GLB를 불러와 그리고, 불러오기에 실패하면 코드 인형으로 바꾼다.
 // 장면(WebGL) 없이 시험할 수 있게 "불러오기 함수"를 넘겨받는 모양이다.
-// 원본 동작(docs/research/office-deep.md 2-6절, 원본 gltf-actor): 클립은 idle · walk · sit, 바꿀 때 0.22초 교차,
+// 원본 동작(docs/domain/origins.md, 원본 gltf-actor): 클립은 idle · walk · sit, 바꿀 때 0.22초 교차,
 // 앉음은 상태가 아니라 "걷지 않고 좌석 가까우면" 고르는 클립이다. 불러오기에 실패하면 코드 인형으로 그린다.
 
 import { DEFAULT_LOOKS, LOOKS } from "./looks";

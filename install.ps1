@@ -9,7 +9,7 @@
 # %LOCALAPPDATA%\price-inha\bin\price-inha.exe 에 놓고, 그 폴더를 사용자 PATH(관리자 권한 없이)에 더하고,
 # 끝에 `price-inha setup` 을 실행한다(대화형일 때).
 # 하지 않는 일: 관리자 권한 · 소스로 짓기(Rust 가 없다고 본다) · 남의 설치 스크립트 실행 · 비밀값 묻기.
-# 근거: docs/dev/decisions.md 결정 24 · 27, docs/research/install-and-cli.md 8.2(원본 Hermes · OpenClaw 의 install.ps1).
+# 근거: docs/domain/decisions.md 결정 24 · 27, docs/domain/origins.md(원본 Hermes · OpenClaw 의 install.ps1).
 # iex 로 돌 때 `exit` 는 창을 닫으므로, 파일로 돌 때만 종료 코드로 끝낸다.
 param(
   [string]$Version = "",

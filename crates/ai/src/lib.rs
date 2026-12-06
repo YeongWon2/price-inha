@@ -1,4 +1,4 @@
-//! pi-ai: docs/dev/modules/ai.md 를 따른다.
+//! pi-ai: docs/domain/origins.md 의 ai 절을 따른다.
 //!
 //! AI 공급자 어댑터(A11). 에이전트 실행기는 [`AiProvider`]만 안다.
 //! 구독은 자격이 아니라 공급자로 고른다: [`ClaudeCliProvider`]가 공식 Claude Code CLI를 부른다.

@@ -1,5 +1,5 @@
 //! (2차, 결정 31) 오래된 바깥 자료 조각을 요약 하나로 바꾼다. 원문은 부르는 쪽이 보관 파일로 빼낸 뒤에 부른다.
-//! 원본 동작: OpenClaw 3.6 — 기억은 "요약, 원문 기록 아님"(`docs/research/openclaw.md`).
+//! 원본 동작: OpenClaw 3.6 — 기억은 "요약, 원문 기록 아님"(`docs/domain/origins.md`).
 
 use pi_store::{ChunkId, KnowledgeKind, KnowledgeSource, NewKnowledgeRecord, UnixMillis};
 

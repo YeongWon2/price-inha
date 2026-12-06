@@ -4689,7 +4689,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-c8s3z7jm.js");
+		const { webglAvailable, createScene } = await import("./scene3d-bxy7gps2.js");
 		return {
 			webglAvailable,
 			createScene

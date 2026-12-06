@@ -1,7 +1,7 @@
 //! (58차) 운영체제마다 다른 자리를 **순수 함수**로 모은다 — 윈도 컴퓨터에서 한 줄로 설치하고 setup까지.
 //!
-//! 근거: `docs/dev/decisions.md` 결정 24 · 27(윈도를 범위에 넣는다 — 사용자 말 "윈도우 컴퓨터에서 cli를 설치해서
-//! 알아서 다 setup이 되게끔"), `docs/research/install-and-cli.md`(원본 OpenClaw · Hermes의 윈도 길).
+//! 근거: `docs/domain/decisions.md` 결정 24 · 27(윈도를 범위에 넣는다 — 사용자 말 "윈도우 컴퓨터에서 cli를 설치해서
+//! 알아서 다 setup이 되게끔"), `docs/domain/origins.md`(원본 OpenClaw · Hermes의 윈도 길).
 //! 실제 윈도 컴퓨터 없이도 시험할 수 있게, 운영체제를 인자([`Os`])로 받아 명령 줄 · 경로 글자만 만든다.
 //! 부르는 쪽은 [`this_os`]를 넘긴다.
 
@@ -10,7 +10,7 @@ use crate::cli::{CommandLine, Os};
 /// Claude Code CLI가 `PATH`에 없을 때의 안내(설치는 사용자가 한다 — 결정 27, 남의 설치 스크립트를 받아 돌리지 않는다).
 pub const SETUP_CLI_INSTALL_HINT: &str =
     "Claude Code를 설치한 뒤 `claude auth login`으로 로그인하고 Enter를 누르세요(다시 찾습니다)";
-/// Claude Code 공식 문서 주소(`docs/research/cli-backend.md`에 적힌 공식 문서 자리).
+/// Claude Code 공식 문서 주소(`docs/domain/origins.md`에 적힌 공식 문서 자리).
 pub const CLAUDE_CODE_DOCS_URL: &str = "https://code.claude.com/docs/en/";
 /// 윈도에서 보관 폴더 권한을 따지지 않는다는 표시(doctor · setup의 글).
 pub const WINDOWS_PERMISSION_NOTE: &str = "윈도에서는 권한을 검사하지 않음";

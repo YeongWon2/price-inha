@@ -1,6 +1,6 @@
 //! pi-data: 자료 어댑터(공시 · 재무 · 거시). 구성 요소 A10.
 //!
-//! 작업 지시서: `docs/dev/modules/data.md` (1차: DART · ECOS · FRED, 4차: 뉴스 공급자 · 네이버 뉴스).
+//! 작업 지시서: `docs/domain/origins.md` (1차: DART · ECOS · FRED, 4차: 뉴스 공급자 · 네이버 뉴스).
 //!
 //! 판단 쪽은 [`DataAdapter`] trait만 안다. 받은 자료([`Fact`])마다 출처 · 주소 · 공표일 ·
 //! 알게 된 시각(주입한 [`Clock`])이 붙는다(P10). 자료 키는 [`KeySource`]로 받는다.

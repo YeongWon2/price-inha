@@ -1,7 +1,7 @@
 //! (기능 L · 결정 30) 팀 지침 잇기: 논의를 열 때 판단 글에 넣을 지침 줄 · 논의가 끝난 뒤 쓰임 · 하루 정리 때 승격 ·
 //! 성적 세기 · 회고, 바뀔 때마다 [`super::KIND_GUIDELINE`] 이벤트.
 //!
-//! 원본 동작 근거: `docs/research/hermes-agent.md` 3.6 · `docs/research/openclaw.md` 3.6 (pi_journal `guideline` 모듈 문서).
+//! 원본 동작 근거: `docs/domain/origins.md` `docs/domain/origins.md` (pi_journal `guideline` 모듈 문서).
 //!
 //! - 지침의 승격 · 고침 · 내림은 승인 없이 돈다(2층). 주문은 지금처럼 1층 검사를 그대로 거친다(여기서 바꾸지 않는다).
 //! - AI를 부르지 않는다: 글은 기존 복기 · 교훈 · 계기 글과 고정 틀에서 만든다(결정 15 · N14).

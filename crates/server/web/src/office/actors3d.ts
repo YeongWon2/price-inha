@@ -31,7 +31,7 @@ const SEAT_RADIUS = 0.22;              // 좌석에서 이만큼 안이면 앉�
 const RETRY_MS = 1000;
 const RUN_LEAN = 0.18;                 // 원본 달리기 기울기 · 튐
 const RUN_BOUNCE = 0.05;
-// 원본 캐릭터 키 2.7에서 말풍선 기준점: 서 있음 2.7 · 앉음 2.0(docs/research/deskrpg.md 11절). 우리 키에 비례해 쓴다.
+// 원본 캐릭터 키 2.7에서 말풍선 기준점: 서 있음 2.7 · 앉음 2.0(docs/domain/origins.md). 우리 키에 비례해 쓴다.
 const ORIGIN_HEIGHT = 2.7;
 const ORIGIN_HEAD_STAND = 2.7;
 const ORIGIN_HEAD_SIT = 2.0;

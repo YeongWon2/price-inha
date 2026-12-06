@@ -149,7 +149,7 @@ price-inha setup        # 터미널 마법사: AI 연결 · 증권 키 · 종목
 price-inha open         # 화면을 브라우저로 연다
 ```
 
-한 줄 설치는 끝에 터미널이 있으면 `price-inha setup`을 지금 실행할지 묻습니다. 필요한 키와 계정은 [docs/dev/keys-needed.md](docs/dev/keys-needed.md)에 있습니다.
+한 줄 설치는 끝에 터미널이 있으면 `price-inha setup`을 지금 실행할지 묻습니다. 필요한 키와 계정은 [docs/domain/external.md](docs/domain/external.md)에 있습니다.
 
 ### 지우기
 
@@ -315,14 +315,14 @@ cargo pi verify            # 기계 검사 전체 (모양 · clippy · 테스트
 cargo pi verify server     # 한 모듈만
 ```
 
-명세를 먼저 쓰고, 테스트를 먼저 쓰고(red), 그 테스트를 통과하도록 구현합니다(green). 테스트는 실제 증권사 · AI를 부르지 않고 로컬 가짜 서버만 씁니다. 기여하기 전에 [구현 파이프라인](docs/dev/pipeline.md)을 읽어 주세요. 문서 지도는 [AGENTS.md](AGENTS.md)입니다.
+명세를 먼저 쓰고, 테스트를 먼저 쓰고(red), 그 테스트를 통과하도록 구현합니다(green). 테스트는 실제 증권사 · AI를 부르지 않고 로컬 가짜 서버만 씁니다. 기여하기 전에 [AGENTS.md](AGENTS.md)의 작업 흐름(`cargo pi task …`)을 읽어 주세요. Codex와 Claude Code가 같은 지도를 읽습니다.
 
 | 문서 | 내용 |
 |---|---|
-| [기본 원칙](docs/product/principles.md) | 규칙 엔진이 강제하는 원칙 |
-| [기획](docs/product/stock-team/prd.md) · [상세 스펙](docs/product/stock-team/spec.md) · [흐름](docs/product/stock-team/flow.md) | 무엇을 왜 만드는지 |
-| [개발 스펙](docs/product/stock-team/dev.md) | 구조 · 계약 · 검증 |
-| [구현 파이프라인](docs/dev/pipeline.md) | 테스트 먼저 → 구현 → 기계 검사 → 검토 |
+| [무엇을 왜 만드나](docs/domain/product.md) | 목표 · 할 수 있는 일 · 바꿀 수 없는 원칙 |
+| [정한 것](docs/domain/decisions.md) | 사용자와 정한 것과 그 까닭 |
+| [원본에서 가져온 것](docs/domain/origins.md) | 따른 동작과 다르게 한 까닭 |
+| [바깥 서비스](docs/domain/external.md) | 토스 · AI · 자료 · 키 |
 
 ## 알아 둘 것
 

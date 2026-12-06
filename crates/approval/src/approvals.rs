@@ -1,6 +1,6 @@
 //! 승인 관리(A7): 요청(C12) · 답(C7) · 소비 · 답 없음(E22) · 다시 켠 뒤.
 //!
-//! 원본: OpenClaw `operator_approvals`의 상태 기계(`docs/research/triggers-approval-memory-deep.md` 3.2),
+//! 원본: OpenClaw `operator_approvals`의 상태 기계(`docs/domain/origins.md`),
 //! 같은 요청 합치기(Hermes · DeskRPG, 3.4). 저장은 `pi-store`의 승인 표를 쓴다.
 //!
 //! 의도해서 다름: 답 없음의 처리(FN2 3b), 다시 켠 뒤 신호 유효 시간 안의 기다림 유지(결정 6번),

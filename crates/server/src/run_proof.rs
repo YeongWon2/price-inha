@@ -1,7 +1,7 @@
 //! (38차) 실행 증표: CLI(`setup` · `access-key` · `open`)가 설정의 포트에서 답하는 것이 **이 보관 폴더의
 //! 서버**인지 비밀값을 보내기 전에 확인한다. 같은 컴퓨터의 다른 프로세스가 그 포트를 먼저 차지하고 세션 모양
 //! (`POST /api/session`에 204 + 쿠키)만 흉내 내도 키를 넘기지 않게 하는 우리 안전장치다(원본에 없음 —
-//! 37차 보안 검토, `docs/research/remote-access-security.md`. 원본 OpenClaw의 게이트웨이 토큰 파일과 같은 생각).
+//! 37차 보안 검토, `docs/domain/origins.md`. 원본 OpenClaw의 게이트웨이 토큰 파일과 같은 생각).
 //!
 //! # 계약
 //!

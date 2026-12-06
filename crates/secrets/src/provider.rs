@@ -1,7 +1,7 @@
 //! 8차에 더한 길: 공급자가 이름과 자기 키 칸을 선언한다 (결정 2026-11-21 2 · 3 · 4번, D9 · C3 · E4 · E38 · N8).
 //!
 //! 원본 동작 근거: Hermes `ProviderProfile`의 `name` · `env_vars`(같은 이름은 last-writer-wins) —
-//! `docs/research/hermes-agent.md` 4.1. 보관 방식(`.env` 줄, 0600, 원자 쓰기)은 옛 칸과 같다.
+//! `docs/domain/origins.md`. 보관 방식(`.env` 줄, 0600, 원자 쓰기)은 옛 칸과 같다.
 //!
 //! 옛 [`KeyKind`](crate::KeyKind) · [`KeySlot`](crate::KeySlot)과 그 등록 · 읽기 · 상태는 그대로 두고,
 //! 새 공급자는 [`ProviderKeys`] 선언 하나로 붙는다. 선언은 그 공급자를 가진 모듈이 상수로 둔다.

@@ -1,5 +1,5 @@
 //! 지식(11차 1번, D10 · M7). 원본: OpenClaw 기억 색인
-//! (`docs/research/triggers-approval-memory-deep.md` 4.1).
+//! (`docs/domain/origins.md`).
 //!
 //! 기록(매매 기록 · 복기 · 실수 기록 · 시장 메모)을 조각으로 나눠 FTS5 trigram 색인에 둔다.
 //! 임베딩은 조각마다 BLOB으로 둔다(뜻 검색 자리만: 임베딩을 만드는 공급자는 이 저장소 밖이다).

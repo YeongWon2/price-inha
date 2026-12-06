@@ -1,8 +1,8 @@
 //! (37차) `price-inha setup [구역]`: 터미널 전용 처음 설정 마법사.
 //!
-//! 지시서 `docs/dev/modules/server.md` "37차", 결정 24. 원본 동작 근거: `docs/research/onboarding-messenger.md`
+//! 지시서 `docs/domain/origins.md` "37차", 결정 24. 원본 동작 근거: `docs/domain/origins.md`
 //! 2.1(OpenClaw `onboard` · Hermes `setup`의 단계 · 다시 실행 · 비대화형 종료 코드 2 · 구역 인자),
-//! 2.2(CLI 로그인 재사용을 먼저 권함), 5장 (가) · (나), `docs/research/install-and-cli.md`.
+//! 2.2(CLI 로그인 재사용을 먼저 권함), 5장 (가) · (나), `docs/domain/origins.md`.
 //!
 //! # 계약
 //!

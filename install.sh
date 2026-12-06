@@ -6,7 +6,7 @@
 # 하는 일: 운영체제 · CPU를 알아내고, 릴리스 묶음을 받아 SHA-256으로 확인한 뒤 실행 파일 하나를
 # ~/.local/bin/price-inha 에 놓는다. 릴리스가 없거나 --from-source 면 cargo 로 소스에서 짓는다.
 # 하지 않는 일: sudo · 셸 설정 파일 고치기 · 남의 설치 스크립트 실행 · 비밀값 묻기(그것은 `price-inha setup`).
-# 근거: docs/dev/decisions.md 결정 24 · 27, docs/research/install-and-cli.md 8.2.
+# 근거: docs/domain/decisions.md 결정 24 · 27, docs/domain/origins.md.
 set -eu
 umask 077
 

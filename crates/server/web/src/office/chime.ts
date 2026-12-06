@@ -1,4 +1,4 @@
-// 승인 알림음(server 34차 2번, additions.md N12 · E49 · E50 · V62 — 원본 동작: docs/research/agent-office-refs.md
+// 승인 알림음(server 34차 2번, additions.md N12 · E49 · E50 · V62 — 원본 동작: docs/domain/origins.md
 // 1-B 알림음 · F 추가 후보, pixel-agents의 권한 알림음): 새 승인 요청에 짧은 알림음을 한 번 낸다. 소리 파일 없이
 // Web Audio 사인파로 만든다(A5 880Hz → 0.12초 뒤 E5 659.25Hz, 음마다 0.15초, 음량 0.12).
 //

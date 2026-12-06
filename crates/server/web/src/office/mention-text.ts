@@ -1,6 +1,6 @@
 // 팀 방 멘션 글(server 33차 1번 · 5번, C18 · E43 · E44 · N11 · V58): 글 조각 ↔ 보낼 글 `@[이름]`, `@` 목록 거르기,
-// 서버 안내(`hint`) → 보이는 글. 원본 DeskRPG 동작 그대로(docs/research/metaverse-office-refs.md D절,
-// docs/research/deskrpg.md 10절):
+// 서버 안내(`hint`) → 보이는 글. 원본 DeskRPG 동작 그대로(docs/domain/origins.md,
+// docs/domain/origins.md):
 // - 보낼 때만 칩을 `@[이름]`으로 바꾼다. 이름 속 `\` `[` `]` 앞에 `\`를 붙인다(서버 `pi_office::mention_tag`와 같다).
 // - `@` 목록은 `@`가 줄 처음이거나 빈칸 바로 뒤일 때만 뜨고, `@` 뒤 글(찾는 말)에 빈칸이 들어오면 닫힌다(`a@b` 제외).
 // - 거르기는 소문자로 바꾼 이름의 부분 포함(`includes`). 목록 이동은 ↑↓ 순환.

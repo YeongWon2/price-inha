@@ -3,6 +3,6 @@
 [build]
 incremental = false
 
-# 개발 도구 CLI 부르기: 저장소 루트에서 `cargo pi <명령>` (docs/dev/cli.md PD2).
+# 개발 도구 CLI 부르기: 저장소 루트에서 `cargo pi <명령>` (설계: docs/domain/decisions.md "2026-12-06 검사 도구를 Rust 하나로").
 [alias]
 pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"

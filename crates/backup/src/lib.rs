@@ -1,4 +1,4 @@
-//! pi-backup: 백업과 되살리기 (구성 요소 A14, T19). `docs/dev/modules/backup.md`를 따른다.
+//! pi-backup: 백업과 되살리기 (구성 요소 A14, T19). `docs/domain/origins.md`를 따른다.
 //!
 //! 매일 장 마감 뒤(일정은 `pi-trigger`가 정한다) 저장소를 SQLite 백업 API로 임시 폴더에 뜨고,
 //! manifest(판 번호 · 파일 · SHA-256)와 함께 묶어 age 수신자 공개키로 암호화한 뒤 비공개 GitHub

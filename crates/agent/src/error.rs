@@ -8,7 +8,7 @@ use crate::role::Role;
 
 /// 한 턴이 끝내 답을 내지 못한 까닭. 어느 것이든 그 담당은 응답 실패(E6)다.
 ///
-/// 오류 상한은 원본(Hermes)의 숫자를 그대로 쓴다(`docs/research/agent-runtime-deep.md` 1장).
+/// 오류 상한은 원본(Hermes)의 숫자를 그대로 쓴다(`docs/domain/origins.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum TurnFailure {

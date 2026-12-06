@@ -1,4 +1,4 @@
-// 지나가며 잡담(server 22차 4번, 원본 DeskRPG `npc-smalltalk` 동작 — docs/research/deskrpg.md 10절). 화면만:
+// 지나가며 잡담(server 22차 4번, 원본 DeskRPG `npc-smalltalk` 동작 — docs/domain/origins.md). 화면만:
 // 서버 · 기록 · AI에 보내지 않는다. 대사는 우리 것(주식 사무실 잡담 16쌍)이다. 시각은 부르는 쪽이 넘기는 밀리초.
 
 /** 잡담 수치(원본과 같다). 시간은 밀리초, 거리는 세계 단위. */

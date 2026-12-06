@@ -1,4 +1,4 @@
-//! 다시 색인하는 조건(메타 비교: `docs/research/triggers-approval-memory-deep.md` 4.1).
+//! 다시 색인하는 조건(메타 비교: `docs/domain/origins.md`).
 
 /// 색인의 정체. 저장소 메타에 남기고 다음에 현재 설정과 견준다.
 #[derive(Debug, Clone, PartialEq, Eq)]

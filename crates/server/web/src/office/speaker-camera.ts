@@ -1,4 +1,4 @@
-// 회의 발언자 카메라(server 23차 7번 (나), 결정 16 덧붙임 — 원본 DeskRPG `meeting-camera`, docs/research/deskrpg.md
+// 회의 발언자 카메라(server 23차 7번 (나), 결정 16 덧붙임 — 원본 DeskRPG `meeting-camera`, docs/domain/origins.md
 // 11절. 25차 1번 · 결정 18로 순하게 고침: 원본의 고도 15° · 발언자 정면으로 돌기 · 상반신 당기기를 쓰지 않는다).
 // three.js 없이 시험할 수 있게 "지금 누구를 · 어떤 샷으로" 보는지만 내는 상태 기계로 둔다. 카메라를 실제로 옮기는
 // 일(보간)은 장면이 한다. 시각은 부르는 쪽이 넘기는 밀리초(`now`)다.

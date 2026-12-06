@@ -1,5 +1,5 @@
 // 누르기와 끌기 가르기(server 32차 5번): 원본 DeskRPG `pointer-gesture`와 같게 누른 뒤 포인터가 5px 이상 움직였으면
-// 끌기(카메라 이동)이고 누르기(걷기 · 담당 누르기)로 치지 않는다(docs/research/metaverse-office-refs.md B절).
+// 끌기(카메라 이동)이고 누르기(걷기 · 담당 누르기)로 치지 않는다(docs/domain/origins.md).
 
 /** 이만큼(px) 이상 움직이면 끌기다. */
 export const DRAG_THRESHOLD_PX = 5;

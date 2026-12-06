@@ -1,4 +1,4 @@
-// 화면 아래 자막 · 회의 "발언 중" 표시(server 23차 6번 · 7번 (가), 원본 DeskRPG 화면 — docs/research/deskrpg.md 11절).
+// 화면 아래 자막 · 회의 "발언 중" 표시(server 23차 6번 · 7번 (가), 원본 DeskRPG 화면 — docs/domain/origins.md).
 // 시각은 부르는 쪽이 넘기는 밀리초(`now`)다.
 import { trimSpeech, type Said } from "./speech";
 

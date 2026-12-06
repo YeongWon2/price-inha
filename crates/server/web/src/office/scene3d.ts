@@ -1,5 +1,5 @@
 // 3D 사무실 장면(server 20차 · 결정 13). 원본 DeskRPG의 동작을 따르고 코드는 새로 썼다
-// (docs/research/office-deep.md 1 · 2 · 9 · 11절, 원본 trading-scene · gltf-actor).
+// (docs/domain/origins.md, 원본 trading-scene · gltf-actor).
 // - 배경은 원본 "종합상사"(trading v3) 배치와 원본 가구 자산, 캐릭터는 원본 외형 GLB(실패하면 코드 인형).
 // - 격자 1칸 = 3D 1단위(1m), 칸 (col, row)의 중심은 (col + 0.5, 0, row + 0.5).
 // - 원근 카메라 38도, 처음에는 사무 공간이 화면 가로를 채운다(camera.ts). 끌어 돌리기 · 바퀴/두 손가락 확대 ·
@@ -13,7 +13,7 @@
 // - (32차) 내 캐릭터(player-scene.ts): 카메라는 기본으로 내 캐릭터를 따라간다(follow.ts — 원본 0.08/프레임).
 //   끌기(화면 이동) · 오른쪽 끌기(돌리기) · 확대 · 도구 줄의 돌리기 · 각도 · 전체 보기에 풀리고 "따라가기"나 바닥
 //   누르기에 다시 켜진다. 따라가는 동안 발언자 카메라는 끼어들지 않는다. 원본처럼 왼쪽 끌기는 화면 이동, 오른쪽 ·
-//   Shift 끌기는 돌리기다(docs/research/metaverse-office-refs.md B절).
+//   Shift 끌기는 돌리기다(docs/domain/origins.md).
 
 import * as THREE from "three";
 import { buildFloor, type Floor } from "./architecture";

@@ -1,4 +1,4 @@
-//! 글을 조각으로 나눈다(조각 400/80, 줄 번호 인용: `docs/research/triggers-approval-memory-deep.md` 4.1 · 4.3).
+//! 글을 조각으로 나눈다(조각 400/80, 줄 번호 인용: `docs/domain/origins.md`).
 
 /// 한 조각의 크기(낱말 수). 낱말은 공백으로 끊은 덩어리다.
 pub const CHUNK_TOKENS: usize = 400;

@@ -1,5 +1,5 @@
 // 팀 방 글 칸의 멘션 칩 에디터(server 33차 5번, C18 · N11 · V58). 원본 DeskRPG `MentionEditor`와 같은 동작
-// (docs/research/metaverse-office-refs.md D절):
+// (docs/domain/origins.md):
 // - 글 칸은 `contenteditable` 요소 하나. 내용은 글 조각과 멘션 칩(`span.mention-chip`, `contenteditable="false"`,
 //   보이는 글 `@이름`, `data-agent` · `data-name`)의 줄이다. 요소는 DOM 함수(createElement · textContent ·
 //   append · replaceWith)로만 만든다(HTML 글자를 넣지 않는다).

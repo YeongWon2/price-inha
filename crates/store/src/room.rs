@@ -1,4 +1,4 @@
-//! 팀 논의 방 로그(10차 1번). 원본 근거: `docs/research/agent-runtime-deep.md` 7.1(Hermes hosted rooms).
+//! 팀 논의 방 로그(10차 1번). 원본 근거: `docs/domain/origins.md`.1(Hermes hosted rooms).
 //!
 //! - 방마다 번호(`seq`)가 1부터 빠짐없이 커진다. `(방, seq)`가 한 줄을 가리킨다.
 //! - `(방, event_id)`는 겹치지 않는다: `event_id`가 멱등 키다. 같은 `event_id`로 같은 내용을 다시

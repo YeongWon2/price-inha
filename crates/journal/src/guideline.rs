@@ -1,8 +1,8 @@
 //! (결정 30) 2층 팀 지침: 지침 한 줄 · 장부 · 문턱 · 판단 글에 넣을 것 고르기.
 //!
-//! 원본 동작 근거: Hermes `MEMORY.md`(글자 상한 안에서 프롬프트의 정해진 자리에 넣는다, `docs/research/hermes-agent.md`
+//! 원본 동작 근거: Hermes `MEMORY.md`(글자 상한 안에서 프롬프트의 정해진 자리에 넣는다, `docs/domain/origins.md`
 //! 3.6) · OpenClaw `MEMORY.md`("오래 갈 사실 · 결정 · 요약, 원문 기록 아님", 예산을 넘으면 주입본만 자른다, "기억은
-//! 정책을 강제하지 않는다" — 행동 기억은 조건 · 피할 행동을 같이, `docs/research/openclaw.md` 3.6). Hermes 스킬 curator의
+//! 정책을 강제하지 않는다" — 행동 기억은 조건 · 피할 행동을 같이, `docs/domain/origins.md`). Hermes 스킬 curator의
 //! 승격 · 내림은 결정 30으로 들인다(우리 것은 스킬 파일이 아니라 지침 목록이다).
 //!
 //! 지침은 참고다: 주문은 지금처럼 1층(pi-rules · 절대 상한 · 금지 종목 · 업종표 · 주문 단위 · AI 호출 상한) 검사를 그대로

@@ -2,7 +2,7 @@
 //!
 //! 상태를 주는 공급자가 있으면 그것을 먼저 쓰고, 없으면 시세로 추정한다. 추정은 시세가 늦지
 //! 않고 가격이 움직이며 가격제한에서 멀 때만 정상이고, 그 밖은 모르는 것(`Unknown`)으로 막는다.
-//! 시장 규칙의 숫자는 `docs/research/stock-investing-principles.md` 5장을 따른다.
+//! 시장 규칙의 숫자는 `을 따른다.
 
 use std::time::Duration;
 
@@ -112,7 +112,7 @@ impl StatusPolicy {
 /// 한 종목의 최근 시세로 거래 상태를 추정한다(순수 함수).
 ///
 /// `recent`의 순서는 받은 시각으로 맞춘다. `reference_price`는 가격제한의 기준가다.
-/// 규칙은 `docs/dev/modules/market.md` 7차 4번을 따른다.
+/// 규칙은 `docs/domain/origins.md` 7차 4번을 따른다.
 pub fn estimate_status(
     recent: &[Quote],
     reference_price: Option<Decimal>,

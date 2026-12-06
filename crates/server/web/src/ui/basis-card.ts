@@ -1,5 +1,5 @@
 // 근거 카드의 순수 모델(server 50차 · additions.md C23 · E53 · R6-4 · R6-5 · V68 · V69, 모양 근거
-// docs/research/invest-agent-teams.md F 1 · 2): 서버가 내려 준 담당별 의견 · 팀장 요약 · 찬반 수 · 자료 이름을
+// docs/domain/origins.md F 1 · 2): 서버가 내려 준 담당별 의견 · 팀장 요약 · 찬반 수 · 자료 이름을
 // 화면에 보일 글로 바꾼다. 세기 · 정렬은 서버가 하고, 여기서는 받은 차례 그대로 글만 만든다.
 // 히스토리 화면의 매매 하나(`GET /api/trades/{id}`의 `basis`)와 사무실(`GET /api/trades/{id}/basis`)이 같은 것을 쓴다.
 

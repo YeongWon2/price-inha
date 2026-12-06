@@ -1,4 +1,4 @@
-//! pi-gate: docs/dev/modules/gate.md 를 따른다.
+//! pi-gate: docs/domain/origins.md 의 gate 절을 따른다.
 //!
 //! 구성 요소 A2 접속 관문과 실시간 연결. 화면의 모든 요청은 여기를 거친다(D11).
 //!

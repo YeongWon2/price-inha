@@ -1,4 +1,4 @@
-//! pi-secrets: 비밀 보관 (구성 요소 A13). `docs/dev/modules/secrets.md`를 따른다.
+//! pi-secrets: 비밀 보관 (구성 요소 A13). `docs/domain/origins.md`를 따른다.
 //!
 //! 증권사 · AI(API 키) · 자료 키를 홈 폴더 아래 파일에 본인만 읽는 권한으로 두고(D3),
 //! 등록할 때 확인기로 실제로 닿는지 본 뒤에만 저장하며(C3 · C16 · E4),

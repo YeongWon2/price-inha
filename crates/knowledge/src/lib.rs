@@ -1,4 +1,4 @@
-//! pi-knowledge: `docs/dev/modules/knowledge.md` 를 따른다. 지식 검색(A12의 검색 부분, T16).
+//! pi-knowledge: `docs/domain/origins.md` 를 따른다. 지식 검색(A12의 검색 부분, T16).
 //!
 //! 이번 차수는 키워드 · 조건 검색이다. 임베딩은 [`Embedder`] 포트로 받고, 없으면 뜻 검색은
 //! "쓸 수 없음"을 결과로 돌려준다(오류가 아니다, D10). 시각은 모두 인자로 받는다.

@@ -1,4 +1,4 @@
-//! pi-paper: docs/dev/modules/paper.md 를 따른다.
+//! pi-paper: docs/domain/origins.md 의 paper 절을 따른다.
 //!
 //! 구성 요소 A8 주문 실행기 가운데 **모의계좌와 체결**. 토스증권 Open API에는 모의투자가
 //! 없어서, 실제 돈이 움직이는 것과 같은 흐름으로 도는 모의계좌를 직접 만든다.

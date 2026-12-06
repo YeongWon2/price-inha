@@ -1,6 +1,6 @@
 //! pi-office: 사무실 서버(구성 요소 A3). 시각은 Clock으로, 이벤트 보내기는 포트로 받는다. 화면은 server(`crates/server/web`)에 있다.
 //!
-//! 작업 지시서: `docs/dev/modules/office.md`.
+//! 작업 지시서: `docs/domain/origins.md`.
 
 pub mod chat;
 pub mod error;

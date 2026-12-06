@@ -1,6 +1,6 @@
-//! price-inha 서버: docs/dev/modules/gate.md 를 따른다.
+//! price-inha 서버: docs/domain/origins.md 를 따른다.
 //!
-//! 얇은 실행 파일이다: 하위 명령을 읽는다(9차, `docs/dev/modules/server.md` "9차 작업").
+//! 얇은 실행 파일이다: 하위 명령을 읽는다(9차, `docs/domain/origins.md` "9차 작업").
 //! 인자 없이 띄우거나 `run`이면 설정을 읽고, 띄우고, Ctrl+C를 기다렸다가 끈다(지금 동작 그대로).
 //! `service` · `doctor` · `access-key` · `restore`는 라이브러리의 같은 이름 함수를 부르고 끝난다.
 //! `--version`은 설정 · 보관 폴더를 읽기 전에 답한다. 조립은 `lib.rs` 쪽에 있다.

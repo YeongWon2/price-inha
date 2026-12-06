@@ -1,5 +1,5 @@
 // 익절 · 손절 연출 줄(server 24차 3번, additions.md R5-14 · C26 · E60 · N12 · V66 — 원본 동작:
-// docs/research/agent-office-refs.md 3-E · F 2, PixelOffice의 성공 1.5초 · 실패 2.0초): 체결 이벤트 `office.effect`가
+// docs/domain/origins.md 3-E · F 2, PixelOffice의 성공 1.5초 · 실패 2.0초): 체결 이벤트 `office.effect`가
 // 익절이면 매매 담당 머리 위에 기쁨 표시와 "+n%"가 1.5초, 손절이면 차분한 표시와 "-n%"가 2.0초 뜬다.
 // - 여러 연출이 겹치면 줄 세워 하나씩 보인다(E60).
 // - 화면이 숨어 있으면 쌓지 않고 버린다. 숨기면 줄을 비운다(E60 — 채팅 · 히스토리에는 남는다, 연출은 화면만의 일).

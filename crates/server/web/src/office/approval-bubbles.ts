@@ -1,5 +1,5 @@
 // 승인 ✋ 말풍선의 상태(server 34차 1번 · 5번, additions.md R5-10 · C27 · E49 · V62 — 원본 동작:
-// docs/research/agent-office-refs.md 1-B · F 1, pixel-agents의 권한 말풍선은 지울 때까지 남는다).
+// docs/domain/origins.md 1-B · F 1, pixel-agents의 권한 말풍선은 지울 때까지 남는다).
 // 장면 없이 시험할 수 있게 순수 클래스로 둔다. 시각은 부르는 쪽이 넘기는 밀리초(`now`)다.
 //
 // - 이벤트: `office.approval` `{number, summary, short_code, status, agent?, state?}`(C27). `state`가 `"waiting"`이면

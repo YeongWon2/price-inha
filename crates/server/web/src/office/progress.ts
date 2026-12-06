@@ -1,5 +1,5 @@
 // 논의 진행 단계 모델(server 51차, C21 · E51 · V63 · R5-11). DOM 없이 받은 내용을 그리기 값으로 바꾼다.
-// 원본(docs/research/invest-agent-teams.md F 5): 담당별 상태(대기 · 진행 · 완료 · 오류) + 아래 한 줄 요약
+// 원본(docs/domain/origins.md F 5): 담당별 상태(대기 · 진행 · 완료 · 오류) + 아래 한 줄 요약
 // ("담당 n/6 · 호출 n · 경과 m:ss"), 다시 시도 중이면 "다시 시도 n/3"을 보여 멈춘 게 아님을 알린다.
 // - 내용은 이벤트 `office.progress`와 `GET /api/office`의 `progress` 칸(같은 모양). 끝난 담당 수(`done`)는 서버가 센다.
 // - 경과는 서버가 준 `at - started_at`에 받은 뒤로 흐른 시간을 더한다(서버 · 화면 시계가 달라도 맞다).

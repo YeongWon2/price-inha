@@ -1,4 +1,4 @@
-//! pi-agent: docs/dev/modules/agent.md 를 따른다.
+//! pi-agent: docs/domain/origins.md 의 agent 절을 따른다.
 //!
 //! 에이전트 실행(A4, T9). 담당 6명의 턴, 팀 논의 방, 점수 · 합의 점수, 팀장 판단, 주문 안.
 //! AI는 `pi_ai::AiProvider`로, 기록은 `pi_store::Store`로, 도구는 [`Tools`] 포트로 받는다.

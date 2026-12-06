@@ -1,5 +1,5 @@
 // 3D 사무실의 이름표 · 머리 위 말풍선 · 말풍선 줄 층(server 22차 3 · 4번, 23차 1~5번 — 원본 DeskRPG `label-layout`,
-// docs/research/deskrpg.md 10 · 11절). 매 프레임 담당마다 발 · 머리 투영점(actors3d `spots`)을 받아 layout.ts
+// docs/domain/origins.md). 매 프레임 담당마다 발 · 머리 투영점(actors3d `spots`)을 받아 layout.ts
 // `layoutOffice`로 이름표 · 말풍선 · 말풍선 줄의 자리를 한 번에 정한다. 말풍선 글은 `이름 · 글`(speech.ts `bubbleText`),
 // 글 없는 상태(생각 중 · 기다림 · 실패 표시만)는 머리 위가 아니라 줄에 `이름 · 💭`, 쉬는 중은 아무것도 없다.
 // 지나가며 잡담(smalltalk.ts)도 여기서 돌린다(화면만, 서버에 보내지 않는다).

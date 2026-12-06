@@ -1,6 +1,6 @@
 //! (W5 2차) 에이전트 · 자료 · 트리거 · 복기 잇기: T9 · T10 · T11 · T12 · T15 연결.
 //!
-//! 작업 지시서: `docs/dev/modules/server.md` "2차"와 "트리거를 조립할 때".
+//! 작업 지시서: `docs/domain/origins.md` "2차"와 "트리거를 조립할 때".
 //!
 //! - 에이전트(`pi_agent::Team`): 담당 6명. AI는 고른 연결의 공급자(시연 모드면 [`DemoAi`])를 쓰되,
 //!   **가리기 공급자**로 감싼다: 나가는 글뿐 아니라 받은 답 · 공급자 오류 글도 비밀 보관소로 가린 뒤에
@@ -176,7 +176,7 @@ pub const TRADE_ROOM_PREFIX: &str = "trade-";
 /// 전략 · 리스크)의 평균 60점을 넘어야 한다(합 180 초과, E27).
 pub const DEFAULT_CONSENSUS_REQUIRED: i32 = 180;
 
-/// 담당이 쓰는 모델 이름의 기본값. 조정자 결정, docs/dev/modules/server.md 2차 보강.
+/// 담당이 쓰는 모델 이름의 기본값. 조정자 결정, docs/domain/origins.md 2차 보강.
 pub const DEFAULT_TEAM_MODEL: &str = "claude-sonnet-5-5";
 
 /// (10차 10b 8번) 자료(새 공시 · 새 뉴스 · 재무/거시 값)를 다시 보는 간격의 기본값(시계 기준).

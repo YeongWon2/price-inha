@@ -1,5 +1,5 @@
 // 내 캐릭터 이름표(server 32차 3번): 담당과 같은 이름표(`.tag`, 발 아래 자리 잡기는 `layout.ts` 그대로)이되
-// 원본 DeskRPG의 내 이름표처럼 녹색 바탕(#4e745b)에 흰 글자다(docs/research/deskrpg.md 11절). 색은 `office.css`의
+// 원본 DeskRPG의 내 이름표처럼 녹색 바탕(#4e745b)에 흰 글자다(docs/domain/origins.md). 색은 `office.css`의
 // `.tag.me` 규칙에 둔다. 글은 `textContent`로만 넣는다.
 
 /** 내 이름표 바탕색(원본). */

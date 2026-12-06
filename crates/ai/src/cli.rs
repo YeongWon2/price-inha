@@ -1,6 +1,6 @@
 //! 구독용 공급자: 공식 Claude Code CLI를 "도구 없는 한 번 호출"로 부른다(ai.md 2차).
 //!
-//! 원본은 OpenClaw `claude-cli`의 곁가지 한 번 호출이다(`docs/research/cli-backend.md` 2.5 · 5장).
+//! 원본은 OpenClaw `claude-cli`의 곁가지 한 번 호출이다(`docs/domain/origins.md`).
 //! 구독 토큰을 직접 다루지 않는다. 로그인은 CLI가 쥔다. 세션 이어 가기 · 오래 사는 프로세스 ·
 //! MCP 도구 넘기기는 하지 않는다.
 

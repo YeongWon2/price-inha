@@ -1,4 +1,4 @@
-// 끝남 표시(server 34차 3번, additions.md N12 · V62 — 원본 동작: docs/research/agent-office-refs.md 1-B ·
+// 끝남 표시(server 34차 3번, additions.md N12 · V62 — 원본 동작: docs/domain/origins.md 1-B ·
 // F 1, pixel-agents의 완료 말풍선): 담당의 일이 끝나면 머리 위 ✓가 2.0초 보이고 0.5초 동안 흐려져 사라진다.
 // 그 사이 새 일이 시작되면 바로 지운다. 장면 없이 시험할 수 있게 시각은 부르는 쪽이 넘기는 밀리초(`now`, 가짜 시계)다.
 // 글자 · 색은 legend.ts의 `done` 표시를 쓴다.

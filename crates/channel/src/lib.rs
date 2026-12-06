@@ -1,6 +1,6 @@
 //! 메신저 채널(텔레그램 · 슬랙)로 글을 주고받는 한 겹. 결정 24.
 //!
-//! 지시서: `docs/dev/modules/channel.md`. 원본 동작 근거: `docs/research/onboarding-messenger.md`
+//! 지시서: `docs/domain/origins.md`. 원본 동작 근거: `docs/domain/origins.md`
 //! 2.4 · 2.5 · 5장 (다).
 //!
 //! - [`Channel`]: 채널 한 겹(확인 · 받기 · 보내기 · 한도). 1차 구현은 [`Telegram`](long polling).

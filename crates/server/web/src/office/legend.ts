@@ -1,5 +1,5 @@
 // 머리 위 표시의 정의 한 벌과 아이콘 범례(server 34차 4번, additions.md V62 · R5-10 — 원본 동작:
-// docs/research/agent-office-refs.md F 2 "말풍선 아이콘 어휘 + 범례"). 머리 위 표시(speech.ts 상태 표시 ·
+// docs/domain/origins.md F 2 "말풍선 아이콘 어휘 + 범례"). 머리 위 표시(speech.ts 상태 표시 ·
 // approval-bubbles.ts ✋ · done-mark.ts ✓)와 범례는 모두 여기 [`OVERHEAD_MARKS`]의 글자 · 색을 쓴다(한곳에서 정의).
 //
 // 범례 모양(시험이 보는 약속):

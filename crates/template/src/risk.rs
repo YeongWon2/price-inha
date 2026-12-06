@@ -5,7 +5,7 @@
 //! store · approval · journal · server 가 한다. 절대 상한은 승인이 있어도 넘지 않는다([`crate::adjust`]).
 //!
 //! 원본에 없는 우리 고유 기능이다(사용자 결정 2026-11-21 9번 · 13번, PRD R14-1).
-//! "줄이는 쪽은 바로, 키우는 쪽은 더 확인"의 비대칭은 `docs/research/remote-access-security.md` 5.3.
+//! "줄이는 쪽은 바로, 키우는 쪽은 더 확인"의 비대칭은 `docs/domain/origins.md`.
 
 use serde::{Deserialize, Serialize};
 

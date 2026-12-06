@@ -1,6 +1,6 @@
 //! (W5 1차) 규칙 · 주문 · 템플릿 · 멈춤 · 승인 잇기: T6 · T7 · T8 · T13 · T14 연결.
 //!
-//! 작업 지시서: `docs/dev/modules/server.md` "1차".
+//! 작업 지시서: `docs/domain/origins.md` "1차".
 //!
 //! - 주문 실행기(`pi_exec::Executor::open`)가 돌려주는 점검 권한(`pi_paper::CheckAuthority`)은
 //!   **규칙 엔진의 길에만** 건넨다(`pi_rules::issue`). 다른 어디에도 보관하거나 내주지 않는다.

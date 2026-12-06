@@ -1,7 +1,7 @@
 //! 승인 대상과 내용 지문.
 //!
 //! 원본: OpenClaw `system-run-approval-binding` — 승인할 때 묶은 내용을 실행 직전에 다시 비교한다
-//! (`docs/research/triggers-approval-memory-deep.md` 3.2 · 3.4). 우리 지문은 주문 내용의 SHA-256이다.
+//! (`docs/domain/origins.md`). 우리 지문은 주문 내용의 SHA-256이다.
 
 use pi_store::{AccountKind, ProposalId, TemplateId, UnixMillis};
 use rust_decimal::Decimal;

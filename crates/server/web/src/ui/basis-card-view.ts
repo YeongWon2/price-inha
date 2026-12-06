@@ -1,6 +1,6 @@
 // 근거 카드 그리기(server 50차 · C23 · V68 · V69): basis-card.ts가 만든 글을 DOM으로. 글은 모두 글자(textContent)로 넣는다.
 // 히스토리 화면의 매매 상세와 사무실의 근거 패널이 같은 카드를 쓴다. 모양은 basis-card.css(토큰만).
-// 확신도는 방향 색과 다른 채널(칸 수 막대)로 보인다(docs/research/invest-agent-teams.md F 보조 원칙).
+// 확신도는 방향 색과 다른 채널(칸 수 막대)로 보인다(docs/domain/origins.md F 보조 원칙).
 //
 // 카드 모양(시험이 고르는 표시):
 // - 뿌리 `section.basis-card[data-role="basis-card"]`, 제목 "근거 카드".

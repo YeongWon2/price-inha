@@ -1,4 +1,4 @@
-//! 토스증권 어댑터. `docs/dev/toss-api-notes.md`와 공식 명세(OpenAPI v1.2.28)를 따른다.
+//! 토스증권 어댑터. `docs/domain/external.md`와 공식 명세(OpenAPI v1.2.28)를 따른다.
 //!
 //! 쓰는 것은 셋뿐이다: `POST /oauth2/token`, `GET /api/v1/prices`,
 //! `GET /api/v1/market-calendar/{KR|US}`. 주문 · 계좌 · 보유는 부르지 않는다.

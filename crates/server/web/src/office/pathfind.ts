@@ -1,7 +1,7 @@
 // 내 캐릭터 길 찾기(server 32차 5번 · 3번, 9번): 바닥 누르기 · 담당 옆 빈 칸 · 처음 서는 자리.
 // 길은 지금의 `nav.ts`(원본 DeskRPG A* 8방향 · 4096회 한도 · 꺾이는 점만)를 그대로 쓰고, 여기서는 담당이 선 칸을 막힌
 // 칸으로 더하고 목표 칸을 고른다. 원본: 담당을 누르면 그 담당의 네 이웃 칸 가운데 걸을 수 있고 비어 있는 칸으로 걸어간다
-// (docs/research/metaverse-office-refs.md C절). 장면 없이 칸 좌표만 다룬다.
+// (docs/domain/origins.md). 장면 없이 칸 좌표만 다룬다.
 
 import { findPath, type Grid, type Point } from "./nav";
 

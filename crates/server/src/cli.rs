@@ -1,7 +1,7 @@
 //! (9차) 하위 명령: 홈서버 · 미니 PC · VPN에서 쓰는 `service` · `doctor` · `access-key` · `restore` · `--version`.
 //! (37차) 처음 설정 마법사 `setup`과 대시보드 열기 `open`.
 //!
-//! 지시서 `docs/dev/modules/server.md` "9차 작업". 원본 동작 근거: `docs/research/install-and-cli.md`
+//! 지시서 `docs/domain/origins.md` "9차 작업". 원본 동작 근거: `docs/domain/origins.md`
 //! 2.2~2.7(Hermes) · 3.2~3.7(OpenClaw). 인자 없이 띄우는 지금 동작은 [`Command::Run`]으로 그대로 간다.
 
 mod access;

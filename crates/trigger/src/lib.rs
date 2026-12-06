@@ -1,6 +1,6 @@
 //! pi-trigger: 깨우기(일정 · 시세 조건 · 영수증). 구성 요소 A5.
 //!
-//! 작업 지시서: `docs/dev/modules/trigger.md`.
+//! 작업 지시서: `docs/domain/origins.md`.
 //!
 //! - 일정(장 시작 전 브리핑 · 장 시작 · 장 마감 · 마감 뒤)은 [`pi_market::MarketCalendar`]에서 낸다.
 //! - 시세 조건(넘음 · 내려감 · 변동률)과 다시 걸기(결정 21), 늦은 시세 감시(N6).

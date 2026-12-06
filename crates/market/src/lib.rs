@@ -1,4 +1,4 @@
-//! pi-market: docs/dev/modules/market.md 를 따른다.
+//! pi-market: docs/domain/origins.md 의 market 절을 따른다.
 //!
 //! 구성 요소 A9 시장 어댑터. 시세와 장 시간을 시장마다 감싼다(D5).
 //! 에이전트와 규칙 엔진은 [`MarketAdapter`] trait만 안다.

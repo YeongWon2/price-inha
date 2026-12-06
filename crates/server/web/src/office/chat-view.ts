@@ -1,4 +1,4 @@
-// 채팅 패널 줄 그리기(server 23차 8번, 원본 DeskRPG 화면 — docs/research/deskrpg.md 11절): chat-lines.ts `chatLine`이
+// 채팅 패널 줄 그리기(server 23차 8번, 원본 DeskRPG 화면 — docs/domain/origins.md): chat-lines.ts `chatLine`이
 // 정한 쪽 · 이름 · 글을 DOM으로. 내 글은 오른쪽 녹색 말풍선(흰 글자), 담당 글 · 논의 줄은 왼쪽에 굵은 이름 + 글,
 // 답을 기다리는 담당은 `○○: 생각 중` 한 줄.
 
