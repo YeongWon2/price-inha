@@ -90,7 +90,10 @@ fn dist_fresh(w: &Path, wrel: &str) -> Output {
     if dist_hash(&w.join("dist")) == before {
         return done(0, o.stdout);
     }
-    done(1, format!("{}빌드하니 dist 가 바뀌었다 — 고치기: npm --prefix {wrel} run build 결과를 함께 커밋한다\n", o.stdout))
+    done(
+        1,
+        format!("{}빌드하니 dist 가 바뀌었다 — 고치기: npm --prefix {wrel} run build 결과를 함께 커밋한다\n", o.stdout),
+    )
 }
 
 fn tmpdir() -> String {
@@ -112,7 +115,8 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         r.bad(&format!("3w 화면: npm 없음 ({m}) — 고치기: Node.js LTS 를 설치한다"));
         return;
     }
-    if !r.show(&format!("3w 화면 의존성 (npm ci — package-lock 지문이 같으면 건너뜀): {m}"), None, &web_deps(&w)) {
+    if !r.show(&format!("3w 화면 의존성 (npm ci — package-lock 지문이 같으면 건너뜀): {m}"), None, &web_deps(&w))
+    {
         return;
     }
     let npm = || Cmd::new("npm").cwd(&r.repo.root).args(["--prefix", wrel.as_str()]);
@@ -195,10 +199,16 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
                 return;
             }
             let t = tmpdir();
-            let fix = format!("아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다");
+            let fix = format!(
+                "아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다"
+            );
             let build = r.cargo().args(["build", "-q", "-p", &package(m), "--bins"]).run_merged();
             let o = if build.ok() {
-                Cmd::new("npm").cwd(&r.repo.root).args(["--prefix", wrel, "run", "--silent", "e2e", "--"]).args(sel).run_merged()
+                Cmd::new("npm")
+                    .cwd(&r.repo.root)
+                    .args(["--prefix", wrel, "run", "--silent", "e2e", "--"])
+                    .args(sel)
+                    .run_merged()
             } else {
                 build
             };

@@ -18,6 +18,9 @@ pub struct Graph {
     pub escalate_model_at: u32,
     #[serde(default = "two")]
     pub max_review_rounds: u32,
+    /// 동시에 도는 에이전트 수(PD50 — 차례로 돈다).
+    #[serde(default = "one")]
+    pub max_agents: u32,
     #[serde(default)]
     pub outside_graph: Vec<String>,
     /// 파일에 적힌 순서를 지키려고 따로 읽는다(`order`).
@@ -31,6 +34,9 @@ pub struct Graph {
 
 const fn three() -> u32 {
     3
+}
+const fn one() -> u32 {
+    1
 }
 const fn two() -> u32 {
     2

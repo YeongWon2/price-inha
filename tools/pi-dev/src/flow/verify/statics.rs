@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use regex::Regex;
 
 use super::{Run, has, test_dir};
-use crate::core::git;
 use crate::core::proc::{Cmd, Output, self_exe};
+use crate::core::{Repo, git};
 use crate::flow::affected::Plan;
 
 const DENY_VERSION: &str = "0.20.2";
@@ -126,24 +126,36 @@ fn section(doc: &str, name: &str) -> Vec<String> {
     out
 }
 
+/// 지시서의 "필수 번호" 가운데 시험의 `// 검증:` 주석에 없는 것(이름 순).
+#[must_use]
+pub fn missing_ids(repo: &Repo, m: &str, doc: &str) -> Vec<String> {
+    let id = rx(ID_RX);
+    let need: std::collections::BTreeSet<String> =
+        section(doc, "필수 번호").iter().flat_map(|l| found(id.as_ref(), l)).map(str::to_string).collect();
+    let mut have = std::collections::BTreeSet::new();
+    for f in files_under(&repo.path(&test_dir(m)), &[]) {
+        for l in text_of(&f).unwrap_or_default().lines().filter(|l| l.trim_start().starts_with("// 검증:")) {
+            have.extend(found(id.as_ref(), l).into_iter().map(str::to_string));
+        }
+    }
+    need.difference(&have).cloned().collect()
+}
+
+/// 모듈 시험에서 실제 바깥 주소를 쓰는 줄(`경로:줄:글`).
+#[must_use]
+pub fn outside_hits(repo: &Repo, m: &str) -> Vec<String> {
+    grep(&repo.root, &files_under(&repo.path(&test_dir(m)), &[]), rx(OUTSIDE_RX).as_ref())
+}
+
 /// 5 필수 번호 · 5b 원본 동작 근거.
 pub fn ids(r: &mut Run<'_>, mods: &[String]) {
-    let id = rx(ID_RX);
     let mut docs = Vec::new();
     for m in mods {
         let Ok(doc) = crate::core::util::read(&r.repo.path(&format!("docs/dev/modules/{m}.md"))) else {
             r.bad(&format!("5 지시서 없음: {m}"));
             continue;
         };
-        let need: std::collections::BTreeSet<String> =
-            section(&doc, "필수 번호").iter().flat_map(|l| found(id.as_ref(), l)).map(str::to_string).collect();
-        let mut have = std::collections::BTreeSet::new();
-        for f in files_under(&r.repo.path(&test_dir(m)), &[]) {
-            for l in text_of(&f).unwrap_or_default().lines().filter(|l| l.trim_start().starts_with("// 검증:")) {
-                have.extend(found(id.as_ref(), l).into_iter().map(str::to_string));
-            }
-        }
-        let miss: Vec<String> = need.difference(&have).cloned().collect();
+        let miss = missing_ids(r.repo, m, &doc);
         if miss.is_empty() {
             r.ok(&format!("5 필수 번호: {m}"));
         } else {
@@ -204,10 +216,9 @@ pub fn secrets(r: &mut Run<'_>) {
 
 /// 8 테스트에 바깥 주소.
 pub fn outside(r: &mut Run<'_>, mods: &[String]) {
-    let host = rx(OUTSIDE_RX);
     let mut any = false;
     for m in mods {
-        let hits = grep(&r.repo.root, &files_under(&r.repo.path(&test_dir(m)), &[]), host.as_ref());
+        let hits = outside_hits(r.repo, m);
         if !hits.is_empty() {
             r.bad(&format!("8 테스트에 바깥 주소: {m} — 고치기: 로컬 가짜 서버 주소를 넘긴다"));
             println!("{}", hits.join("\n"));
