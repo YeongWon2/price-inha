@@ -1,0 +1,84 @@
+# 릴리스 짓기 · 올리기(2026-12-07 작업 release-pipeline, 결정 10의 예외).
+# 내 컴퓨터의 `cargo pi release-all <판>`이 검사를 마치고 태그를 push하면 돈다.
+# 여기서는 시험 · 검사를 돌리지 않는다 — 다섯 대상을 짓고, 다섯 묶음이 모두 맞을 때만 올린다.
+# 바깥 액션은 커밋 지문으로 고정하고, 쓰기 권한은 올리는 단계에만 준다.
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 짓기 (${{ matrix.group }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - group: mac
+            os: macos-15
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+          - group: other
+            os: ubuntu-24.04
+            targets: x86_64-pc-windows-gnu x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust 대상 더하기
+        shell: bash
+        run: rustup target add ${{ matrix.targets }}
+      - name: 리눅스 빌더 도구(mingw-w64 · zip · zig 0.17.1)
+        if: matrix.group == 'other'
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64 zip
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/zig.tar.xz" \
+            https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      - name: 짓기 · 묶기
+        shell: bash
+        run: cargo pi release-ci build ${{ matrix.group }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.group }}
+          path: dist/price-inha-*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: 올리기
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: 다섯 묶음 확인 · 릴리스 만들기
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo pi release-ci publish

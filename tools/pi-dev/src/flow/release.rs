@@ -8,6 +8,7 @@
 //! 판 올리기 · 다섯 대상 빌드 · 태그 · 올리기 · 받아서 확인을 한 번에: `cargo pi release-all <판>`(맥 전용, PD14).
 
 mod all;
+mod ci;
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,7 @@ use crate::core::{Repo, git, util};
 use crate::flow::verify;
 
 pub use all::run as run_all;
+pub use ci::run as run_ci;
 
 const HELP: &str = "cargo pi release                                  지금 컴퓨터의 대상으로 짓고 dist/ 에 묶음과 .sha256 을 만든다
 cargo pi release --target x86_64-pc-windows-gnu   윈도 x86_64 로 짓고 .zip(price-inha.exe)으로 묶는다
@@ -67,6 +69,22 @@ pub fn workspace_version(repo: &Repo) -> Option<String> {
     let text = util::read(&repo.path("Cargo.toml")).ok()?;
     let v: toml::Value = toml::from_str(&text).ok()?;
     v.get("workspace")?.get("package")?.get("version")?.as_str().map(str::to_string)
+}
+
+/// 릴리스에 오르는 다섯 대상(맥 둘 · 윈도 · 리눅스 둘). 묶음 이름은 [`archive_name`].
+pub const RELEASE_TARGETS: [&str; 5] = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-gnu",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+];
+
+/// 대상의 묶음 이름(예: `price-inha-v0.1.4-macos-arm64.tar.gz`). 대상이 없으면 지금 컴퓨터.
+pub fn archive_name(tag: &str, target: Option<&str>) -> Result<String, String> {
+    let (os, arch) = os_arch(target)?;
+    let ext = if os == "windows" { "zip" } else { "tar.gz" };
+    Ok(format!("price-inha-{tag}-{os}-{arch}.{ext}"))
 }
 
 /// 대상 → (운영체제, CPU). 대상이 없으면 지금 컴퓨터.
@@ -188,7 +206,7 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
     if let Some(t) = target {
         build.extend(["--target", t]);
     }
-    let archive = if os == "windows" { format!("{name}.zip") } else { format!("{name}.tar.gz") };
+    let archive = archive_name(&tag, target).map_err(die)?;
     let need = missing(target, os);
     let suffix = target.map(|t| format!(" ({t})")).unwrap_or_default();
     println!("판: {tag} · 대상: {os}-{arch}{suffix} · 묶음: dist/{archive}");
@@ -359,11 +377,22 @@ fn done(dry: bool, tag: &str, archive: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{os_arch, readme_excerpt};
+    use super::{RELEASE_TARGETS, archive_name, os_arch, readme_excerpt};
 
     #[test]
     fn targets() {
         assert_eq!(os_arch(Some("x86_64-pc-windows-gnu")), Ok(("windows", "x86_64")));
+        let names: Vec<String> = RELEASE_TARGETS.iter().map(|t| archive_name("v1.2.3", Some(t)).unwrap()).collect();
+        assert_eq!(
+            names,
+            [
+                "price-inha-v1.2.3-macos-arm64.tar.gz",
+                "price-inha-v1.2.3-macos-x86_64.tar.gz",
+                "price-inha-v1.2.3-windows-x86_64.zip",
+                "price-inha-v1.2.3-linux-x86_64.tar.gz",
+                "price-inha-v1.2.3-linux-arm64.tar.gz",
+            ]
+        );
         assert!(os_arch(Some("sparc-unknown-none")).is_err_and(|e| e.contains("모르는 대상")));
     }
 

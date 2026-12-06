@@ -27,7 +27,8 @@ const HELP: &str = "\
   hook <session-start|prompt|pre-edit|pre-bash|pre-agent|agent-start|agent-stop>   Claude Code 훅(stdin JSON)
 릴리스 · 측정
   release [--dry-run] [--verified] [--target T]
-  release-all <판> [--dry-run]                   (맥 전용)
+  release-all <판> [--dry-run]                   (어느 컴퓨터든 · 짓기 · 올리기는 릴리스 워크플로)
+  release-ci <build mac|build other|publish>     (릴리스 워크플로가 부른다)
   test-install
   nightly <audit|mutants|coverage|stress|e2e|all>
 ";
@@ -76,6 +77,7 @@ fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
         "task" => flow::task::run(repo, args),
         "release" => flow::release::run(repo, args),
         "release-all" => flow::release::run_all(repo, args),
+        "release-ci" => flow::release::run_ci(repo, args),
         "test-install" => flow::install_test::run(repo, args),
         "nightly" => flow::nightly::run(repo, args),
         other => {

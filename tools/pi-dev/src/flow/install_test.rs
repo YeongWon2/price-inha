@@ -241,11 +241,11 @@ fn release_dry(t: &mut T) {
     t.take(&o);
     let want = [
         "1. 확인",
-        "4. 다섯 대상 빌드",
-        "x86_64-pc-windows-gnu",
-        "aarch64-unknown-linux-gnu",
+        "릴리스 워크플로(다섯 대상)",
+        "4. 태그 push",
         "[dry-run] git tag v9.9.9",
-        "[dry-run] gh release create v9.9.9",
+        "5. 릴리스 워크플로",
+        "gh run watch",
         "6. 공개 주소로 받아 확인",
     ];
     let pass = t.code == 0 && want.iter().all(|s| t.has(s)) && before == state();
