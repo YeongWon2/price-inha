@@ -13,7 +13,7 @@
 | 번호 | 요구 |
 |---|---|
 | PD1 | CLI는 `tools/pi-dev/`의 크레이트 하나다. 제품 워크스페이스(`crates/*`)와 따로 자기 `[workspace]`를 가진다. 제품 빌드 · 제품 의존 목록 · "실행 파일은 price-inha 하나" 규칙에 섞이지 않는다 |
-| PD2 | 부르는 법은 `cargo pi <명령>` 하나다. `.cargo/config.toml`의 별칭 `pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"`. 소스가 바뀌면 cargo가 다시 빌드하므로 따로 실행기 스크립트를 두지 않는다. 윈도 · 맥이 같다 |
+| PD2 | 부르는 법은 `cargo pi <명령>` 하나다. `.cargo/config.toml`의 별칭 `pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"`. 소스가 바뀌면 cargo가 다시 빌드하므로 따로 실행기 스크립트를 두지 않는다. 윈도 · 맥이 같다. 별칭의 상대 경로는 지금 폴더 기준이라 저장소 루트에서 부른다(P0에서 하위 폴더 동작을 확인하고 여기 적는다). 실행 파일은 지금 폴더가 아니라 `git rev-parse --show-toplevel`로 루트를 찾는다 |
 | PD3 | git 훅(`.githooks/pre-push`)은 `cargo pi gate pre-push` 한 줄만 부르고 결과를 그대로 돌려준다. git 훅에는 제한 시간이 없어 빌드해도 판정이 통과로 바뀌지 않는다. 위키 6번의 "훅에서는 빌드하지 않는다"는 제한 시간이 있는 편집 훅(Claude · Codex)에 쓰는 규칙이고, 그런 훅을 더하면(PD24) 그때 빌드된 바이너리를 직접 부르고 낡았으면 막는다. CLI가 빌드되지 않으면 push를 막는다(fail-closed, 위키 8) |
 | PD4 | 전역 설치를 하지 않는다. 산출물은 `tools/pi-dev/target/`(커밋 제외), 상태 · 캐시는 지금처럼 `.pipeline/`이다 |
 
@@ -21,7 +21,7 @@
 
 | 번호 | 요구 |
 |---|---|
-| PD5 | 바깥 의존은 `serde` · `serde_json` · `sha2` · `hex`(이미 승인된 것)와 새로 `toml` · `regex` 둘뿐이다. `regex`는 기본 기능을 끄고 `std` · `unicode-perl`만 켠다. 인자 해석 · 시각 · 임시 폴더 · 파일 잠금(`File::lock`)은 표준 라이브러리로 한다. clap · chrono · tokio · HTTP 크레이트는 쓰지 않는다 |
+| PD5 | 바깥 의존은 `serde` · `serde_json` · `sha2` · `hex`(이미 승인된 것)와 새로 `toml` · `regex` 둘뿐이다(판은 5장). `toml`은 기본 기능을 끄고 `parse` · `serde` · `std`만, `regex`는 `std` · `unicode-perl`만 켠다. 인자 해석 · 시각 · 임시 폴더 · 파일 잠금(`File::lock`)은 표준 라이브러리로 한다. clap · chrono · tokio · HTTP 크레이트는 쓰지 않는다 |
 | PD6 | 네트워크가 필요한 곳(공급망 발행일)은 운영체제에 들어 있는 `curl`(윈도 10+ `curl.exe`, 맥 `/usr/bin/curl`)을 프로세스로 부른다. TLS 크레이트를 들이지 않는다 |
 | PD7 | 빌드 설정: 자기 코드 `opt-level = 1` · `codegen-units = 256`, 의존 `opt-level = 3`(위키 20). release 프로필도 같은 값이다 |
 | PD8 | 한 크레이트 안을 모듈 층으로 나눈다: `core`(프로세스 · git · 경로 · 지문 · 잠금 · 출력) → `model`(설정 읽기 · 크레이트 그래프) → `check`(arch · fmt · clippy · test · web · 비밀 · 공급망) → `flow`(affected · verify · red · pipeline · release · nightly) → `main`. 아래 층이 위 층을 쓰면 단위 시험이 막는다. 크레이트를 여럿으로 나누지 않는 것은 위키 3번과 다르다 — 까닭: 사용자 "경량성 중요"(빌드 단위와 링크를 줄인다) |
@@ -49,6 +49,8 @@
 | PD20 | 결과가 0건인 시험은 통과가 아니다. G1은 시험 수가 0이면 실패, G2는 고른 모듈의 시험이 한 건도 돌지 않으면 실패다(위키 16) |
 | PD21 | 상태 파일 `.pipeline/state.json`과 잠금 `.pipeline/lock`은 형식 그대로다. 잠금은 지금처럼 명령 전체를 감싼다. 기록 파일은 잠근 뒤 디스크의 최신 내용을 읽어 항목별로 합쳐 쓴다(위키 14) |
 | PD22 | 옛 결함은 따라 하지 않고 고친다(같은 동작의 예외, 고친 내용은 시험으로 잠근다): red 태그 확인은 `.git/refs` 파일 대신 `git rev-parse`, porcelain 경로의 따옴표 · 8진 이스케이프, 공백 있는 파일 이름, 맥 기본 bash 3.2에서 `verify.sh --affected`를 `--base` 없이 부르면 `aff[@]: unbound variable`로 죽는 것(2026-12-06 확인 — 기준 없으면 `origin/main`) |
+| PD31 | CLI는 자기 `tools/pi-dev/Cargo.lock`을 가진다. 공급망 검사(발행일 14일 · `security_fixes`), `cargo deny`(루트 `deny.toml` 그대로), pre-push의 lock 변경 감지가 이 lock도 본다. 판은 `tools/pi-dev/Cargo.toml`의 `[workspace.dependencies]` 한 곳에 둔다(결정 5와 같은 뜻). P0 ~ P6 동안 옛 스크립트는 이 lock을 보지 못하므로, 조정자가 의존을 바꿀 때마다 `cargo deny --manifest-path tools/pi-dev/Cargo.toml check`(루트 `deny.toml`)와 판마다 crates.io 발행일을 손으로 본다 |
+| PD32 | `tools/`는 영향 범위 계산에서 "그 밖의 파일"이라 바뀌면 전체를 돈다(`scripts/`와 같은 대우). P1 ~ P8의 CLI 커밋은 push 때 제품 시험 전체를 돈다 — 알고 받아들이는 비용이다. P9에서 CLI가 자기 영향 범위를 맡으면 `tools/pi-dev/`만 바뀐 경우 CLI 시험 + 정적 검사 + selftest로 줄인다 |
 
 ### 훅 · 관문
 
@@ -118,6 +120,7 @@ P0 · P10에서 채운다.
 
 | 무엇 | 추천 | 상태 |
 |---|---|---|
-| 새 의존 `toml` · `regex` (결정 8: 사용자 승인, 14일 지난 판) | 들인다. `regex`는 아키텍처 규칙 정규식 14개, `toml`은 설정 읽기에 꼭 필요하다. 대신 손으로 짜면 무겁고 틀리기 쉽다 | 사용자 승인 대기 |
+| 새 의존 (결정 8: 사용자 승인, 14일 지난 판 — 기준일 2026-12-06이면 2026-11-22 이전 발행) | `regex 1.13.1`(2026-07-15): 루트 lock에 이미 있다(`regex-syntax` · `regex-automata` · `aho-corasick` · `memchr` 포함) — 새로 들어오는 크레이트 없음. `toml 1.2.2+spec-1.1.0`(2026-11-21, 1.2.3은 11-25라 14일 안): 루트에는 옛 `toml 0.5.11`만 있다. 새로 들어오는 것은 `toml 1.2.2` · `serde_spanned 1.1.3`(11-06) · `toml_parser 1.1.6`(11-21, 루트엔 1.1.5)이고, `toml_datetime 1.1.3` · `winnow 1.0.5` · `serde_core 1.0.229`는 이미 있다. `display` 기능을 끄므로 `toml_writer`는 들어오지 않는다. 라이선스는 모두 MIT/Apache-2.0(P0에서 `cargo deny`로 확인) | 사용자 승인 대기 |
+| AGENTS 7번 "검사 스크립트는 고치지 않는다"의 예외 | 조정자만 이 설계의 차수로 검사기를 바꾼다. 규칙 파일의 뜻은 바꾸지 않는다 | 사용자 확인 대기 |
 | `scripts/` 삭제 (P9) | 짝 시험이 다 같아진 뒤 지운다 | P9에서 사용자에게 묻는다 |
 | Claude · Codex 편집 훅(위키의 훅 7종) | 이번에는 하지 않는다(가볍게). 필요하면 다음 차수 | 후보 |
