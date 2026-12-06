@@ -1,0 +1,65 @@
+# 개발 도구 CLI(`cargo pi`). 설계: docs/dev/cli.md. 제품 워크스페이스(crates/*)와 따로 자기 워크스페이스를 가진다(PD1).
+[workspace]
+resolver = "3"
+
+# 판은 여기 한 곳에서 정한다(PD31, 결정 5와 같은 뜻). 새 바깥 의존은 사용자 승인으로만(결정 8).
+[workspace.dependencies]
+hex = "0.4.3"
+regex = { version = "=1.13.1", default-features = false, features = ["std", "unicode-perl"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+toml = { version = "=1.2.2", default-features = false, features = ["parse", "serde", "std"] }
+
+[package]
+name = "pi-dev"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "가격인하 검사 · 관문 · 파이프라인 CLI"
+
+[dependencies]
+hex = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+toml = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
+wildcard_imports = "deny"
+# 명령 줄 도구라 결과를 표준 출력에 쓰는 것이 일이다.
+print_stdout = "allow"
+print_stderr = "allow"
+# 오류는 사람이 읽는 한 줄 문자열로 낸다(옛 스크립트의 출력 계약, PD16).
+missing_errors_doc = "allow"
+# 모듈 이름과 같은 접두어가 출력 문구 · 명령 이름과 맞아 읽기 쉽다.
+module_name_repetitions = "allow"
+
+# 빌드 시간을 줄인다(PD7, 위키 20): 우리 코드는 낮은 최적화 · 조각 많이, 의존은 높은 최적화.
+[profile.dev]
+opt-level = 1
+codegen-units = 256
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 1
+codegen-units = 256
+debug = 0
+
+[profile.release.package."*"]
+opt-level = 3

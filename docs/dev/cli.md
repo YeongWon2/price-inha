@@ -14,7 +14,7 @@
 | 번호 | 요구 |
 |---|---|
 | PD1 | CLI는 `tools/pi-dev/`의 크레이트 하나다. 제품 워크스페이스(`crates/*`)와 따로 자기 `[workspace]`를 가진다. 제품 빌드 · 제품 의존 목록 · "실행 파일은 price-inha 하나" 규칙에 섞이지 않는다 |
-| PD2 | 부르는 법은 `cargo pi <명령>` 하나다. `.cargo/config.toml`의 별칭 `pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"`. 소스가 바뀌면 cargo가 다시 빌드하므로 따로 실행기 스크립트를 두지 않는다. 윈도 · 맥이 같다. 별칭의 상대 경로는 지금 폴더 기준이라 저장소 루트에서 부른다(P0에서 하위 폴더 동작을 확인하고 여기 적는다). 실행 파일은 지금 폴더가 아니라 `git rev-parse --show-toplevel`로 루트를 찾는다 |
+| PD2 | 부르는 법은 `cargo pi <명령>` 하나다. `.cargo/config.toml`의 별칭 `pi = "run -q --release --manifest-path tools/pi-dev/Cargo.toml --"`. 소스가 바뀌면 cargo가 다시 빌드하므로 따로 실행기 스크립트를 두지 않는다. 윈도 · 맥이 같다. 별칭의 상대 경로는 지금 폴더 기준이라 **저장소 루트에서 부른다**(P0 확인: `crates/server/`에서 부르면 `manifest path … does not exist`). 훅 · 관문은 루트에서 부르므로 문제없다. 실행 파일은 지금 폴더가 아니라 `git rev-parse --show-toplevel`로 루트를 찾는다 |
 | PD3 | git 훅(`.githooks/pre-push`)은 `cargo pi gate pre-push` 한 줄만 부르고 결과를 그대로 돌려준다. git 훅에는 제한 시간이 없어 빌드해도 판정이 통과로 바뀌지 않는다. 위키 6번의 "훅에서는 빌드하지 않는다"는 제한 시간이 있는 편집 훅(Claude · Codex)에 쓰는 규칙이고, 편집 훅(PD35)은 빌드된 바이너리를 직접 부른다(PD36). CLI가 빌드되지 않으면 push를 막는다(fail-closed, 위키 8) |
 | PD4 | 전역 설치를 하지 않는다. 산출물은 `tools/pi-dev/target/`(커밋 제외), 상태 · 캐시는 지금처럼 `.pipeline/`이다 |
 
@@ -141,14 +141,26 @@ QMIT 키트의 작업 문서 구조를 따른다(원본 노트 3 · 4장). 일�
 
 ## 4. 실측
 
-P0 · P10에서 채운다.
+P0 · P10에서 채운다. 같은 맥(Apple Silicon), 경과 시간.
+
+| 무엇 | 옛 스크립트 (P0, 2026-12-06) | `cargo pi` (P10) |
+|---|---|---|
+| `verify --affected --base origin/main` (문서만 바뀜, 캐시 있음) | 5.9초 | |
+| `verify --full` (캐시 있음) | 377초 | |
+| `check_arch` | 0.13초 | |
+| `affected --plan --base HEAD~5` | 0.14초 | |
+| CLI 깨끗한 빌드 (뼈대, release) | — | 11.7초 (P0) |
+| `cargo pi --help` (빌드 끝난 뒤) / 바이너리 직접 | — | 0.30초 / 0.013초 (P0) |
+| release 바이너리 크기 | — | 0.54MB (P0 뼈대) |
+
+P0 의존 확인: `Cargo.lock`은 루트 lock에서 시작해 같은 판을 쓰고(regex 1.13.1 · sha2 0.11.1 등), 새로 들어온 것은 `toml 1.2.2`(2026-11-21) · `toml_parser 1.1.6`(11-21) · `serde_spanned 1.1.3`(11-06) · `toml_writer 1.2.0`(11-04, lock에만 있고 빌드에는 안 쓰임)뿐이다. 모두 MIT OR Apache-2.0, 14일 지남. `toml` · `regex`는 `=`로 판을 고정했다(해결기가 14일 안의 새 판을 고르지 않게). 루트에서 `cargo deny --offline --manifest-path tools/pi-dev/Cargo.toml check licenses bans sources` 통과.
 
 ## 5. 정할 것
 
 | 무엇 | 추천 | 상태 |
 |---|---|---|
-| 새 의존 (결정 8: 사용자 승인, 14일 지난 판 — 기준일 2026-12-06이면 2026-11-22 이전 발행) | `regex 1.13.1`(2026-07-15): 루트 lock에 이미 있다(`regex-syntax` · `regex-automata` · `aho-corasick` · `memchr` 포함) — 새로 들어오는 크레이트 없음. `toml 1.2.2+spec-1.1.0`(2026-11-21, 1.2.3은 11-25라 14일 안): 루트에는 옛 `toml 0.5.11`만 있다. 새로 들어오는 것은 `toml 1.2.2` · `serde_spanned 1.1.3`(11-06) · `toml_parser 1.1.6`(11-21, 루트엔 1.1.5)이고, `toml_datetime 1.1.3` · `winnow 1.0.5` · `serde_core 1.0.229`는 이미 있다. `display` 기능을 끄므로 `toml_writer`는 들어오지 않는다. 라이선스는 모두 MIT/Apache-2.0(P0에서 `cargo deny`로 확인) | 사용자 승인 대기 |
-| AGENTS 7번 "검사 스크립트는 고치지 않는다"의 예외 | 조정자만 이 설계의 차수로 검사기를 바꾼다. 규칙 파일의 뜻은 바꾸지 않는다 | 사용자 확인 대기 |
+| 새 의존 (결정 8: 사용자 승인, 14일 지난 판 — 기준일 2026-12-06이면 2026-11-22 이전 발행) | `regex 1.13.1`(2026-07-15): 루트 lock에 이미 있다(`regex-syntax` · `regex-automata` · `aho-corasick` · `memchr` 포함) — 새로 들어오는 크레이트 없음. `toml 1.2.2+spec-1.1.0`(2026-11-21, 1.2.3은 11-25라 14일 안): 루트에는 옛 `toml 0.5.11`만 있다. 새로 들어오는 것은 `toml 1.2.2` · `serde_spanned 1.1.3`(11-06) · `toml_parser 1.1.6`(11-21, 루트엔 1.1.5)이고, `toml_datetime 1.1.3` · `winnow 1.0.5` · `serde_core 1.0.229`는 이미 있다. `display` 기능을 끄므로 `toml_writer`는 들어오지 않는다. 라이선스는 모두 MIT/Apache-2.0(P0에서 `cargo deny`로 확인) | 승인(2026-12-06) |
+| AGENTS 7번 "검사 스크립트는 고치지 않는다"의 예외 | 조정자만 이 설계의 차수로 검사기를 바꾼다. 규칙 파일의 뜻은 바꾸지 않는다 | 승인(2026-12-06) |
 | `scripts/` 삭제 (P9) | 짝 시험이 다 같아진 뒤 지운다 | P9에서 사용자에게 묻는다 |
 | Claude 훅 · 순서 판정 | 한다(PD33 ~ PD39, 사용자 "이 구조면 좋겠는데") | 정함 |
 | 작업 문서 형식 | spec/progress로 바꾼다(PD40 ~ PD49, 사용자 "spec/progress로" — 조정자는 지시서 유지를 추천했었다). 문장 규칙은 키트와 같은 해요체(조정자) | 정함 |
