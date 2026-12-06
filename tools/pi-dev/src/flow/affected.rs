@@ -20,7 +20,7 @@ use graph::{Graph, closure};
 const ALL_PREFIXES: [&str; 9] = [
     "Cargo.toml",
     "clippy.toml",
-    "scripts/",
+    "tools/",
     ".github/",
     ".cargo/",
     "docs/dev/architecture.toml",

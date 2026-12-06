@@ -263,9 +263,9 @@ fn files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 
 /// 이름만 남은 · 빈 문서(머리 줄 말고 글이 없는 .md)를 지운다. 지키는 곳과 검사기가 읽는 것은 둔다.
 fn empty_docs(p: &St<'_>, dry: bool) -> Vec<String> {
-    // 검사기 소스 · 틀(그리고 옮기는 동안 남은 scripts/)이 이름을 부르는 문서는 지우지 않는다.
+    // 검사기 소스 · 틀이 이름을 부르는 문서는 지우지 않는다.
     let mut refs = String::new();
-    for d in ["scripts", "tools/pi-dev/src", "tools/pi-dev/templates"] {
+    for d in ["tools/pi-dev/src", "tools/pi-dev/templates"] {
         for f in files(&p.repo.path(d)) {
             refs.push_str(&std::fs::read(&f).map(|x| String::from_utf8_lossy(&x).into_owned()).unwrap_or_default());
             refs.push('\n');
