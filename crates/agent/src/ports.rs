@@ -68,6 +68,11 @@ pub trait Tools: Send + Sync {
     /// 그 담당이 부를 수 있는 도구 이름들. 여기에 없는 이름은 "모르는 도구"다.
     fn names(&self, role: Role) -> Vec<String>;
 
+    /// 그 담당에게 줄 도구 사용법(인자 모양 등). 시스템 글에 담긴다. 기본은 없음.
+    fn guide(&self, _role: Role) -> String {
+        String::new()
+    }
+
     /// 도구 하나를 부른다. 돌려준 글은 도구 결과로 담당에게 간다.
     /// 오류의 글도 도구 결과로 간다(턴은 이어진다).
     async fn call(&self, role: Role, call: &ActionCall) -> Result<String, ToolError>;

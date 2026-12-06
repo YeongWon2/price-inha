@@ -1,17 +1,20 @@
 //! Anthropic Messages API를 `reqwest`로 직접 부르는 공급자.
 
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Method, RequestBuilder};
 
+use crate::caps::{self, Effort};
 use crate::credential::{Credential, CredentialSource};
 use crate::error::AiError;
 use crate::http::{self, Failure, Retrier};
 use crate::retry::{RETRY_MAX_DELAY, RetryBackoff};
 use crate::types::{AiProvider, CompletionRequest, CompletionResponse};
+use crate::usage::UsageSink;
 use crate::{ANTHROPIC_DEFAULT_BASE_URL, ANTHROPIC_VERSION, DEFAULT_MAX_RETRIES, wire};
 
 /// 시간 제한의 기본값. 스트리밍 없이 긴 답을 기다릴 수 있게 넉넉히 둔다.
@@ -22,6 +25,14 @@ const DEFAULT_RETRY_BASE_DELAY: Duration = Duration::from_secs(2);
 
 const API_KEY_HEADER: HeaderName = HeaderName::from_static("x-api-key");
 const VERSION_HEADER: HeaderName = HeaderName::from_static("anthropic-version");
+const BETA_HEADER: HeaderName = HeaderName::from_static("anthropic-beta");
+
+/// thinking 블록 묶음 설정(`block_binding`)의 beta.
+const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
+/// 서버 쪽 대체 모델(`fallbacks`)의 beta.
+const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
+/// 되돌려 보낼 내용 블록을 기억하는 최근 응답 수.
+const REPLAY_MEMORY: usize = 64;
 
 /// Anthropic 공급자의 설정. 기본 모델은 없다(모델은 요청마다 받는다).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +113,12 @@ pub struct AnthropicProvider {
     retrier: Retrier,
     /// 나가는 글의 가리기 자리(ai.md 7차 1). 기본은 [`crate::NoRedaction`].
     redactor: Arc<dyn crate::Redactor>,
+    /// 호출마다 사용량을 넘길 자리. 없으면 넘기지 않는다.
+    usage_sink: Option<Arc<dyn UsageSink>>,
+    /// thinking 깊이. 없으면 보내지 않는다(모델의 API 기본값).
+    effort: Option<Effort>,
+    /// 최근 응답의 (글, 내용 블록). 같은 글의 assistant 메시지에 블록을 그대로 되돌려 보낸다.
+    replay: Mutex<VecDeque<(String, serde_json::Value)>>,
 }
 
 impl AnthropicProvider {
@@ -139,6 +156,57 @@ impl AnthropicProvider {
         Self { redactor, ..self }
     }
 
+    /// 호출마다 사용량(캐시 토큰 포함)을 넘길 자리를 끼운 공급자를 돌려준다.
+    #[must_use]
+    pub fn with_usage_sink(self, sink: Arc<dyn crate::UsageSink>) -> Self {
+        Self {
+            usage_sink: Some(sink),
+            ..self
+        }
+    }
+
+    /// thinking 깊이를 정한 공급자를 돌려준다. adaptive thinking을 받는 모델에만 보낸다.
+    #[must_use]
+    pub fn with_effort(self, effort: crate::Effort) -> Self {
+        Self {
+            effort: Some(effort),
+            ..self
+        }
+    }
+
+    /// 그 글로 끝난 최근 응답의 내용 블록.
+    fn replay_for(&self, text: &str) -> Option<serde_json::Value> {
+        let memory = self
+            .replay
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        memory
+            .iter()
+            .rev()
+            .find(|(seen, _)| seen == text)
+            .map(|(_, blocks)| blocks.clone())
+    }
+
+    /// 글이 아닌 블록(thinking 등)이 든 응답만 기억한다. 오래된 것부터 버린다.
+    fn remember(&self, text: &str, content: serde_json::Value) {
+        let has_other = content.as_array().is_some_and(|blocks| {
+            blocks
+                .iter()
+                .any(|block| block.get("type").and_then(|kind| kind.as_str()) != Some("text"))
+        });
+        if !has_other {
+            return;
+        }
+        let mut memory = self
+            .replay
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if memory.len() >= REPLAY_MEMORY {
+            memory.pop_front();
+        }
+        memory.push_back((text.to_string(), content));
+    }
+
     fn build(
         config: AnthropicConfig,
         limits: AnthropicLimits,
@@ -160,6 +228,9 @@ impl AnthropicProvider {
             credentials,
             client,
             redactor: Arc::new(crate::NoRedaction),
+            usage_sink: None,
+            effort: None,
+            replay: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -229,20 +300,49 @@ impl AiProvider for AnthropicProvider {
             .ok_or(AiError::NotConfigured)?;
         // 가린 요청을 한 번 만들어 다시 시도에도 같은 본문을 보낸다(ai.md 7차 1).
         let request = crate::redact::redact_request(self.redactor.as_ref(), request);
-        let body = wire::MessagesBody::from_request(&request);
+        let thinking = caps::thinking(&request.model);
+        let options = wire::BodyOptions {
+            thinking,
+            effort: self.effort,
+            fallback: caps::fallback(&request.model),
+        };
+        let body = wire::MessagesBody::from_request(&request, options, |text| {
+            if thinking {
+                self.replay_for(text)
+            } else {
+                None
+            }
+        });
+        let betas: Vec<&str> = [
+            thinking.then_some(BINDING_BETA),
+            options.fallback.then_some(FALLBACK_BETA),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let betas = (!betas.is_empty()).then(|| HeaderValue::from_str(&betas.join(",")));
+        let betas = betas.transpose().map_err(|_| AiError::InvalidResponse)?;
         // 자격 · 클라이언트 문제는 다시 보내도 같으니 다시 시도에 넣지 않고 먼저 돌려준다.
         drop(self.request(Method::POST, "/v1/messages", &credential)?);
-        let (this, credential, body) = (self, &credential, &body);
+        let (this, credential, body, betas) = (self, &credential, &body, &betas);
         let bytes = self
             .retrier
             .run(move || async move {
-                let builder = this
-                    .request(Method::POST, "/v1/messages", credential)?
-                    .json(body);
-                this.send(builder, credential).await
+                let mut builder = this.request(Method::POST, "/v1/messages", credential)?;
+                if let Some(betas) = betas {
+                    builder = builder.header(BETA_HEADER, betas.clone());
+                }
+                this.send(builder.json(body), credential).await
             })
             .await?;
-        wire::parse_completion(&bytes)
+        let parsed = wire::parse_full(&bytes, &request.model)?;
+        if thinking {
+            self.remember(&parsed.response.text, parsed.content);
+        }
+        if let Some(sink) = &self.usage_sink {
+            sink.record(&parsed.usage);
+        }
+        Ok(parsed.response)
     }
 }
 

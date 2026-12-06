@@ -23,15 +23,21 @@ const TEAM_RULES: &str = "[팀 규칙]\n\
 pub(crate) const MALFORMED_NUDGE: &str = "행동 JSON이 깨졌습니다. \
 {\"action\": \"<도구 이름>\", \"args\": { ... }} 모양으로 다시 쓰거나, 행동 없이 최종 답을 쓰세요.";
 
-/// 시스템 글: 공통 · 담당 SOUL · 팀 규칙.
-pub(crate) fn system(config: &RoleConfig, tools: &[String]) -> String {
+/// 시스템 글: 공통 · 도구(와 사용법) · 담당 SOUL · 팀 규칙.
+pub(crate) fn system(config: &RoleConfig, tools: &[String], guide: &str) -> String {
     let tools = if tools.is_empty() {
         "(없음)".to_string()
     } else {
         tools.join(", ")
     };
+    // 도구 사용법(인자 모양 등)은 도구 목록 바로 밑에 둔다. 없으면 아무것도 넣지 않는다.
+    let guide = if guide.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\n{}", guide.trim_end())
+    };
     format!(
-        "{COMMON}\n담당 id: {id}\n부를 수 있는 도구: {tools}\n\n[담당]\n{soul}\n\n{TEAM_RULES}",
+        "{COMMON}\n담당 id: {id}\n부를 수 있는 도구: {tools}{guide}\n\n[담당]\n{soul}\n\n{TEAM_RULES}",
         id = config.role.id(),
         soul = config.soul,
     )

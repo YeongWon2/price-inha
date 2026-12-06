@@ -4,7 +4,7 @@
 //! 고른다(`[점수]` → 점수, `판단을 JSON 객체 하나로` → 팀장 판단, `[주문 안]` → 주문 안, `[하루 판단]` → 하루 운용 판단,
 //! `[복기]` → 복기, 그 밖 → 논의 글).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -51,6 +51,10 @@ pub enum DemoTurn {
 pub struct DemoAi {
     scripts: Mutex<HashMap<DemoTurn, String>>,
     prompts: Mutex<Vec<String>>,
+    /// (하네스 점검) 받은 요청들의 시스템 글(받은 순서).
+    systems: Mutex<Vec<String>>,
+    /// (하네스 점검) 턴 → 정해 둔 답보다 먼저 한 번씩 꺼내 답할 글들.
+    once: Mutex<HashMap<DemoTurn, VecDeque<String>>>,
     /// (25차 3번) 답마다 두는 뜸.
     pause: Duration,
     /// 서버를 끄는 중이면 참: 기다리던 뜸을 바로 끝내고 이 뒤로 뜸을 두지 않는다.
@@ -145,8 +149,28 @@ impl DemoAi {
         lock(&self.prompts).clone()
     }
 
-    /// 그 턴의 답: 정해 둔 것, 없으면 기본 답.
+    /// (하네스 점검) 그 턴의 다음 답 하나를 정한다. 한 번 답하면 사라지고, 그 뒤로는 [`DemoAi::script`]로
+    /// 정한 답(없으면 기본 답)으로 돌아간다. 여러 번 부르면 부른 차례대로 답한다.
+    pub fn script_once(&self, turn: DemoTurn, reply: impl Into<String>) {
+        lock(&self.once)
+            .entry(turn)
+            .or_default()
+            .push_back(reply.into());
+    }
+
+    /// (하네스 점검) 받은 요청들의 시스템 글(받은 순서). 가리기를 거친 뒤의 글이다.
+    pub fn systems(&self) -> Vec<String> {
+        lock(&self.systems).clone()
+    }
+
+    /// 그 턴의 답: 한 번만 정해 둔 것, 정해 둔 것, 없으면 기본 답.
     fn reply(&self, turn: DemoTurn, conversation: &str) -> String {
+        if let Some(once) = lock(&self.once)
+            .get_mut(&turn)
+            .and_then(VecDeque::pop_front)
+        {
+            return once;
+        }
         if let Some(script) = lock(&self.scripts).get(&turn) {
             return script.clone();
         }
@@ -269,6 +293,7 @@ impl AiProvider for DemoAi {
             .map(|message| message.content.clone())
             .unwrap_or_default();
         lock(&self.prompts).push(last.clone());
+        lock(&self.systems).push(request.system.clone().unwrap_or_default());
         let conversation: String = request
             .messages
             .iter()

@@ -1,7 +1,7 @@
 //! 실행기의 도구 포트: 주문 안을 주문 길로 넘긴다.
 //!
-//! 판단 자료는 논의 요청에 미리 담아 넘긴다. 담당이 부를 도구는 지식 검색([`crate::KNOWLEDGE_TOOL`], T16)
-//! 하나다(모르는 도구는 실행기가 거른다). 진입가 · 손절값 · 근거 · 자료는 저장소의 판단에서(금액은 통화의
+//! 판단 자료는 논의 요청에 미리 담아 넘긴다. 담당이 부를 도구는 지식 검색([`crate::KNOWLEDGE_TOOL`], T16)과
+//! 고장 신고(`report_problem`, 하네스 점검) 둘이다(모르는 도구는 실행기가 거른다). 진입가 · 손절값 · 근거 · 자료는 저장소의 판단에서(금액은 통화의
 //! 최소 단위라 미국은 센트 ÷ 100), 기준가는 그 종목의 마지막 시세에서 읽어 규칙 점검으로 넘긴다. 수량 ·
 //! 가격은 규칙 엔진이 정하고, 매매 담당이 적은 수량 · 가격이 더 작으면 작은 쪽이다(P7).
 
@@ -19,6 +19,24 @@ use rust_decimal::Decimal;
 
 use super::Crew;
 use crate::{KNOWLEDGE_TOOL, OrderRequest, Placed, Trading};
+
+/// (하네스 점검) 고장 신고 도구: 도구 · 자료가 이상하면 담당이 부른다. 매매에는 아무 영향이 없다.
+const REPORT_TOOL: &str = "report_problem";
+
+/// 고장 신고의 고정 확인 글. 신고 글과 상관없이 늘 같다.
+const REPORT_ACK: &str =
+    "신고를 받았습니다. 운영자가 확인합니다. 가진 자료로 하던 일을 이어 가세요.";
+
+/// (하네스 점검) 시스템 글에 담는 도구 사용법. 인자 모양은 [`crate::Crew::search_knowledge`]가 읽는 것과 같다.
+const TOOL_GUIDE: &str = "도구 사용법:\n\
+- knowledge_search: 지난 매매 · 복기 기록을 찾는다. 인자는 셋 가운데 하나다.\n  \
+{\"mode\": \"keyword\", \"query\": \"찾을 낱말\", \"max\": 5}\n  \
+{\"mode\": \"semantic\", \"query\": \"찾을 뜻\", \"max\": 5}\n  \
+{\"mode\": \"condition\", \"symbol\": \"005930\", \"min_pnl\": -5, \"max_pnl\": 0, \
+\"mistake\": \"실수 이름\", \"from\": \"YYYY-MM-DD\", \"to\": \"YYYY-MM-DD\", \"max\": 5} \
+(condition은 칸을 골라 쓴다)\n\
+- report_problem: 도구 결과나 받은 자료가 이상하면 {\"problem\": \"무엇이 이상한지\"}로 알린다. \
+매매에는 영향이 없다.";
 
 /// 도구 포트.
 pub(super) struct CrewTools {
@@ -182,10 +200,20 @@ impl CrewTools {
 #[async_trait]
 impl Tools for CrewTools {
     fn names(&self, _role: Role) -> Vec<String> {
-        vec![KNOWLEDGE_TOOL.to_string()]
+        vec![KNOWLEDGE_TOOL.to_string(), REPORT_TOOL.to_string()]
     }
 
-    async fn call(&self, _role: Role, call: &ActionCall) -> Result<String, ToolError> {
+    fn guide(&self, _role: Role) -> String {
+        TOOL_GUIDE.to_string()
+    }
+
+    async fn call(&self, role: Role, call: &ActionCall) -> Result<String, ToolError> {
+        if call.name == REPORT_TOOL {
+            // 신고 글은 운영자가 읽는 서버 기록에만 남긴다. 담당에게는 언제나 같은 확인 글을 준다.
+            let problem = call.args["problem"].as_str().unwrap_or("").trim();
+            tracing::warn!(role = role.id(), problem, "담당 고장 신고");
+            return Ok(REPORT_ACK.to_string());
+        }
         if call.name != KNOWLEDGE_TOOL {
             return Err(ToolError(format!("그런 도구가 없습니다: {}", call.name)));
         }

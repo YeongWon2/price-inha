@@ -21,7 +21,9 @@
 
 use std::sync::Arc;
 
-use pi_ai::{AiProvider, CompletionRequest, Message as AiMessage, Redactor, Role as AiRole};
+use pi_ai::{
+    AiProvider, CompletionRequest, Message as AiMessage, Redactor, Role as AiRole, StopReason,
+};
 use pi_store::{AgentMessage, MessageRole, NewMessage, SessionId, Store, ToolCall};
 
 use crate::action::{ActionCall, Reply, parse_reply};
@@ -101,7 +103,7 @@ impl TurnRunner {
             ports: &self.ports,
             config,
             session,
-            system: prompt::system(config, &tools),
+            system: prompt::system(config, &tools, &self.ports.tools.guide(config.role)),
             tools,
             messages: history,
             iterations: 0,
@@ -224,7 +226,12 @@ impl Turn<'_> {
         match tokio::time::timeout(limits.idle, self.ports.ai.complete(request)).await {
             Err(_) => Err(TurnFailure::IdleTimeout),
             Ok(Err(error)) => Err(TurnFailure::Provider(error)),
-            Ok(Ok(response)) => Ok(response.text),
+            // 거절 · 잘린 답은 정상 답이 아니다: 다시 묻지 않고, 잘린 글은 저장하지 않는다.
+            Ok(Ok(response)) => match response.stop_reason {
+                StopReason::Refusal => Err(TurnFailure::Refused),
+                StopReason::MaxTokens => Err(TurnFailure::Truncated),
+                _ => Ok(response.text),
+            },
         }
     }
 

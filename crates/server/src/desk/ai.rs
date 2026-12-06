@@ -4,7 +4,10 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pi_ai::{AiProvider, AnthropicConfig, AnthropicProvider, ClaudeCliProvider, CliStatus};
+use pi_ai::{
+    AiProvider, AnthropicConfig, AnthropicProvider, CallUsage, ClaudeCliProvider, CliStatus,
+    UsageSink,
+};
 use pi_secrets::SecretStore;
 
 use crate::ai_link::{Leftovers, prepare_work_dir};
@@ -91,10 +94,13 @@ pub(super) fn hold(
 ) -> Held {
     let config = match (choice.method, work) {
         (AiMethod::ApiKey, _) => {
-            return Held::Api(Arc::new(AnthropicProvider::new(
-                parts.anthropic.clone(),
-                Arc::new(AiKeys::new(Arc::clone(secrets))),
-            )));
+            return Held::Api(Arc::new(
+                AnthropicProvider::new(
+                    parts.anthropic.clone(),
+                    Arc::new(AiKeys::new(Arc::clone(secrets))),
+                )
+                .with_usage_sink(Arc::new(UsageLog)),
+            ));
         }
         (AiMethod::Cli, Work::Ready(dir)) => cli_config(
             choice,
@@ -116,4 +122,21 @@ pub(super) fn hold(
         }
     };
     Held::Cli(Arc::new(ClaudeCliProvider::new(config)))
+}
+
+/// (하네스 점검) API 키 연결의 호출마다 사용량을 서버 기록에 남긴다. 비용 · 캐시 적중 · 잘림을 재는 근거다.
+struct UsageLog;
+
+impl UsageSink for UsageLog {
+    fn record(&self, call: &CallUsage) {
+        tracing::info!(
+            model = %call.model,
+            input = call.input_tokens,
+            output = call.output_tokens,
+            cache_write = call.cache_creation_input_tokens,
+            cache_read = call.cache_read_input_tokens,
+            stop = ?call.stop_reason,
+            "AI 호출 사용량"
+        );
+    }
 }

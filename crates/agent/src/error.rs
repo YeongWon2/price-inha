@@ -39,6 +39,12 @@ pub enum TurnFailure {
     /// 정해진 JSON(점수 · 판단 · 주문 안)을 답하지 않았다.
     #[error("정해진 모양의 답이 아닙니다")]
     InvalidStructuredReply,
+    /// 공급자가 거절(`refusal`)로 멈췄다. 같은 요청을 다시 보내지 않는다.
+    #[error("AI가 요청을 거절했습니다")]
+    Refused,
+    /// 답이 최대 출력 토큰(`max_tokens`)에서 잘렸다. 잘린 글은 저장하지 않는다.
+    #[error("답이 최대 출력 토큰에서 잘렸습니다")]
+    Truncated,
 }
 
 /// 도구 포트가 낸 오류. 글은 그대로 담당에게 도구 결과로 돌려준다.

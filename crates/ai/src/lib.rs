@@ -9,6 +9,7 @@
 //! [`CredentialSource`]로 잇는 일과 키 확인기 연결은 조립 단계에서 한다.
 
 mod anthropic;
+mod caps;
 mod cli;
 mod credential;
 mod embedding;
@@ -18,12 +19,14 @@ mod ollama;
 mod redact;
 mod retry;
 mod types;
+mod usage;
 mod wire;
 
 pub use anthropic::{
     ANTHROPIC_DEFAULT_CONNECT_TIMEOUT, ANTHROPIC_DEFAULT_MAX_RESPONSE_BYTES, AnthropicConfig,
     AnthropicLimits, AnthropicProvider,
 };
+pub use caps::Effort;
 pub use cli::{
     CLI_AUTH_TIMEOUT, CLI_DEFAULT_KILL_GRACE, CLI_DEFAULT_MAX_CONCURRENCY,
     CLI_DEFAULT_MAX_OUTPUT_BYTES, CLI_MAX_STDIN_BYTES, CLI_MIN_VERSION, CLI_RESTRICTED_SETTINGS,
@@ -46,6 +49,7 @@ pub use retry::{RETRY_AFTER_CAP, RETRY_MAX_DELAY, RetryBackoff, parse_retry_afte
 pub use types::{
     AiProvider, CompletionRequest, CompletionResponse, Message, Role, StopReason, Usage,
 };
+pub use usage::{CallUsage, UsageSink};
 
 /// Anthropic API의 기본 주소. 테스트는 이 값 대신 로컬 가짜 서버 주소를 넘긴다.
 pub const ANTHROPIC_DEFAULT_BASE_URL: &str = "https://api.anthropic.com";

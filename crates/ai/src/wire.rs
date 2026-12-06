@@ -3,12 +3,14 @@
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::caps::Effort;
 use crate::credential::{Credential, REDACTED};
 use crate::error::AiError;
 use crate::retry;
 use crate::types::{CompletionRequest, CompletionResponse, Role, StopReason, Usage};
+use crate::usage::CallUsage;
 
 /// 오류에 담는 공급자 설명의 최대 길이(글자 수).
 const MAX_MESSAGE_CHARS: usize = 500;
@@ -21,17 +23,58 @@ pub(crate) struct MessagesBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     system: Option<&'a str>,
     messages: Vec<WireMessage<'a>>,
+    /// 맨 위 자동 캐시: 시스템 글과 쌓인 대화의 앞부분을 다음 호출이 다시 읽는다.
+    cache_control: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    thinking: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_config: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fallbacks: Option<&'static str>,
 }
 
 #[derive(Serialize)]
 struct WireMessage<'a> {
     role: &'static str,
-    content: &'a str,
+    content: WireContent<'a>,
+}
+
+/// 메시지 내용: 글 하나, 또는 앞선 응답에서 받은 내용 블록 그대로.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum WireContent<'a> {
+    Text(&'a str),
+    Blocks(Value),
+}
+
+/// 모델에 따라 더하는 칸(`crate::caps`).
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct BodyOptions {
+    /// adaptive thinking과 묶음 설정(`drop_block`)을 보낸다.
+    pub(crate) thinking: bool,
+    /// `output_config.effort`. thinking을 보낼 때만 쓴다.
+    pub(crate) effort: Option<Effort>,
+    /// `fallbacks: "default"`를 보낸다.
+    pub(crate) fallback: bool,
 }
 
 impl<'a> MessagesBody<'a> {
-    /// 요청을 본문 모양으로 옮긴다.
-    pub(crate) fn from_request(request: &'a CompletionRequest) -> Self {
+    /// 요청을 본문 모양으로 옮긴다. `replay`가 assistant 글에 맞는 내용 블록을 주면 그것을 보낸다.
+    pub(crate) fn from_request(
+        request: &'a CompletionRequest,
+        options: BodyOptions,
+        replay: impl Fn(&str) -> Option<Value>,
+    ) -> Self {
+        let thinking = options.thinking.then(|| {
+            json!({
+                "type": "adaptive",
+                "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+            })
+        });
+        let output_config = options
+            .effort
+            .filter(|_| options.thinking)
+            .map(|effort| json!({"effort": effort.as_str()}));
         Self {
             model: &request.model,
             max_tokens: request.max_tokens,
@@ -44,9 +87,19 @@ impl<'a> MessagesBody<'a> {
                         Role::User => "user",
                         Role::Assistant => "assistant",
                     },
-                    content: &m.content,
+                    content: match m.role {
+                        Role::Assistant => match replay(&m.content) {
+                            Some(blocks) => WireContent::Blocks(blocks),
+                            None => WireContent::Text(&m.content),
+                        },
+                        Role::User => WireContent::Text(&m.content),
+                    },
                 })
                 .collect(),
+            cache_control: json!({"type": "ephemeral"}),
+            thinking,
+            output_config,
+            fallbacks: options.fallback.then_some("default"),
         }
     }
 }
@@ -66,10 +119,21 @@ struct WireBlock {
     text: Option<String>,
 }
 
+/// 응답에서 되돌려 보낼 내용 블록과 모델 이름(모양 검사는 [`WireResponse`]가 한다).
+#[derive(Deserialize)]
+struct WireRaw {
+    content: Value,
+    model: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct WireUsage {
     input_tokens: u64,
     output_tokens: u64,
+    #[serde(default)]
+    cache_creation_input_tokens: u64,
+    #[serde(default)]
+    cache_read_input_tokens: u64,
 }
 
 #[derive(Deserialize)]
@@ -82,21 +146,48 @@ struct WireErrorDetail {
     message: String,
 }
 
+/// 읽은 성공 응답: 돌려줄 값, 되돌려 보낼 내용 블록, 결제 종류별 사용량.
+pub(crate) struct Parsed {
+    pub(crate) response: CompletionResponse,
+    /// 응답의 `content` 배열 그대로.
+    pub(crate) content: Value,
+    pub(crate) usage: CallUsage,
+}
+
 /// 성공 응답의 본문을 읽는다. 읽을 수 없는 모양이면 [`AiError::InvalidResponse`].
+#[cfg(test)]
 pub(crate) fn parse_completion(body: &[u8]) -> Result<CompletionResponse, AiError> {
+    parse_full(body, "").map(|parsed| parsed.response)
+}
+
+/// 성공 응답을 모두 읽는다. 응답에 모델이 없으면 `requested`를 사용량의 모델로 쓴다.
+pub(crate) fn parse_full(body: &[u8], requested: &str) -> Result<Parsed, AiError> {
     let wire: WireResponse = serde_json::from_slice(body).map_err(|_| AiError::InvalidResponse)?;
+    let raw: WireRaw = serde_json::from_slice(body).map_err(|_| AiError::InvalidResponse)?;
     let text = wire
         .content
         .into_iter()
         .filter(|block| block.kind == "text")
         .filter_map(|block| block.text)
         .collect();
-    Ok(CompletionResponse {
-        text,
-        stop_reason: stop_reason(wire.stop_reason),
-        usage: Usage {
+    let stop_reason = stop_reason(wire.stop_reason);
+    Ok(Parsed {
+        usage: CallUsage {
+            model: raw.model.unwrap_or_else(|| requested.to_string()),
             input_tokens: wire.usage.input_tokens,
             output_tokens: wire.usage.output_tokens,
+            cache_creation_input_tokens: wire.usage.cache_creation_input_tokens,
+            cache_read_input_tokens: wire.usage.cache_read_input_tokens,
+            stop_reason: stop_reason.clone(),
+        },
+        content: raw.content,
+        response: CompletionResponse {
+            text,
+            stop_reason,
+            usage: Usage {
+                input_tokens: wire.usage.input_tokens,
+                output_tokens: wire.usage.output_tokens,
+            },
         },
     })
 }
