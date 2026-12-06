@@ -99,6 +99,7 @@ function byId(id: string): HTMLInputElement {
   var started = false;     // 시세 받기를 시작했는가(서버가 알려 준 것).
   var demoMode = false;
   var manualSetup = false; // 시작한 뒤 사용자가 설정 화면을 열었는가.
+  var known = false;       // 서버가 시작 여부를 한 번이라도 알려 주었는가(그 전 클릭을 지우지 않는다).
 
   // 서버가 준 글자는 언제나 textContent로만 넣는다.
   function setText(node: Data, text: Data) { node.textContent = String(text); }
@@ -187,7 +188,7 @@ function byId(id: string): HTMLInputElement {
 
   // 설정 화면과 본 화면 가운데 하나만 보여 준다. 시작한 뒤에는 사용자가 설정 화면을 열 수 있다.
   function render() {
-    if (!started) { manualSetup = false; }
+    if (known && !started) { manualSetup = false; }
     var setup = !started || manualSetup;
     $setupView.hidden = !setup;
     $mainView.hidden = setup;
@@ -196,6 +197,7 @@ function byId(id: string): HTMLInputElement {
   }
 
   function showView(isStarted: Data, demo: Data) {
+    known = true;
     started = isStarted;
     demoMode = demo;
     render();

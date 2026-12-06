@@ -1295,6 +1295,7 @@ var lateSymbols = {};
 var started = false;
 var demoMode = false;
 var manualSetup = false;
+var known = false;
 function setText(node, text) {
 	node.textContent = String(text);
 }
@@ -1390,7 +1391,7 @@ function showLate(payload) {
 	$late.hidden = list.length === 0;
 }
 function render() {
-	if (!started) manualSetup = false;
+	if (known && !started) manualSetup = false;
 	var setup = !started || manualSetup;
 	$setupView.hidden = !setup;
 	$mainView.hidden = setup;
@@ -1398,6 +1399,7 @@ function render() {
 	$demo.hidden = !demoMode;
 }
 function showView(isStarted, demo) {
+	known = true;
 	started = isStarted;
 	demoMode = demo;
 	render();
