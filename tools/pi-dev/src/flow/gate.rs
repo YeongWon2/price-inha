@@ -18,6 +18,12 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
         eprintln!("쓰는 법: cargo pi gate pre-push   (git 의 pre-push 훅이 부른다)");
         return 2;
     }
+    // 도장이 없으면 G2가 어차피 실패한다 — 시험을 몇 분 돌리기 전에 바로 멈춘다.
+    if !verify::selftest_stamped(repo) {
+        println!("✗ 0 검사기 자체 시험이 없거나 낡았다 — 고치기: cargo pi selftest 를 돌려 통과시킨다");
+        println!("pre-push 관문 실패 — 시험을 돌리기 전에 멈췄다(push를 막았다).");
+        return 1;
+    }
     let mut fail = false;
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let f: Vec<&str> = line.split_whitespace().collect();

@@ -1,4 +1,4 @@
-# 개발 도구 CLI(`cargo pi`). 설계: docs/dev/cli.md. 제품 워크스페이스(crates/*)와 따로 자기 워크스페이스를 가진다(PD1).
+# 개발 도구 CLI(`cargo pi`). 설계: docs/domain/decisions.md "2026-12-06 검사 도구를 Rust 하나로". 제품 워크스페이스(crates/*)와 따로 자기 워크스페이스를 가진다(PD1).
 [workspace]
 resolver = "3"
 

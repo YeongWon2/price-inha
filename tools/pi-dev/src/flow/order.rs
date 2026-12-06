@@ -144,16 +144,33 @@ fn segments(cmd: &str) -> Vec<&str> {
     cmd.split(['\n', ';', '|', '&']).map(str::trim).filter(|s| !s.is_empty()).collect()
 }
 
-/// 앞에 붙는 환경 변수 · 감싸는 명령을 건너뛴 낱말들.
+/// 뒤의 명령을 그대로 돌리는 감싸는 명령(보안 검토: `timeout 60 git push` · `sh -c "git commit"` 같은 우회).
+const WRAPPERS: [&str; 15] = [
+    "env", "command", "exec", "nohup", "time", "sudo", "builtin", "xargs", "timeout", "nice", "eval", "watch", "sh",
+    "bash", "ionice",
+];
+
+/// 앞에 붙는 환경 변수 · 감싸는 명령(과 그 옵션 · 숫자 인자)을 건너뛴 낱말들.
 fn words(seg: &str) -> Vec<&str> {
-    seg.split_whitespace()
+    let all: Vec<&str> = seg
+        .split_whitespace()
         .map(|w| w.trim_matches(['"', '\'', '(', ')', '{', '}']))
         .filter(|w| !w.is_empty())
-        .skip_while(|w| {
-            (w.contains('=') && !w.starts_with('-'))
-                || matches!(*w, "env" | "command" | "exec" | "nohup" | "time" | "sudo" | "builtin")
-        })
-        .collect()
+        .collect();
+    let mut i = 0;
+    let mut wrapped = false;
+    while let Some(w) = all.get(i) {
+        let assign = w.contains('=') && !w.starts_with('-');
+        let wrapper = WRAPPERS.contains(&base_name(w));
+        // 감싸는 명령 뒤의 옵션(`-c` · `-n` · `-k`)과 시간 · 숫자 인자(`60` · `10s`)도 건너뛴다.
+        let wrapper_arg = wrapped && (w.starts_with('-') || w.starts_with(|c: char| c.is_ascii_digit()));
+        if !(assign || wrapper || wrapper_arg) {
+            break;
+        }
+        wrapped |= wrapper;
+        i += 1;
+    }
+    all[i..].to_vec()
 }
 
 fn base_name(w: &str) -> &str {
@@ -203,6 +220,84 @@ fn writes_to(seg: &str, hit: &dyn Fn(&str) -> bool) -> bool {
     writer && w.iter().skip(1).any(|x| hit(x))
 }
 
+/// 셸 낱말 `w`가 루트 기준 경로 `file`을 가리키는가(`./`를 떼고, 절대 경로는 끝이 맞는지 본다).
+fn same_file(w: &str, file: &str) -> bool {
+    let w = w.trim_matches(['"', '\'']).replace('\\', "/");
+    let w = w.strip_prefix("./").unwrap_or(&w);
+    w == file || w.ends_with(&format!("/{file}"))
+}
+
+/// 하위 에이전트가 쓰면 안 되는 git: 커밋 · push, 별칭 정의(`-c alias.*`), 모르는 하위 명령.
+/// 하위 명령 판정을 비껴가도 조각 글에 `git … commit|push`가 보이면 막는다(예비 검사). 다만 읽기만 하는
+/// 하위 명령(`git log --grep commit` 같은 검색어)은 예비 검사에서 뺀다.
+fn sub_git_blocked(cmd: &str) -> bool {
+    segments(cmd).iter().any(|seg| {
+        let parsed = git_sub(seg);
+        let read_only = parsed.as_ref().is_some_and(|(s, _)| GIT_READ_ONLY.contains(s));
+        if !read_only && WHOLE_GIT.as_ref().is_some_and(|r| r.is_match(seg)) {
+            return true;
+        }
+        let Some((sub, _)) = parsed else { return false };
+        let w = words(seg);
+        let alias = w.windows(2).any(|p| matches!(p[0], "-c" | "--config-env") && p[1].starts_with("alias."))
+            || w.iter().any(|x| x.starts_with("-calias.") || x.starts_with("--config-env=alias."));
+        alias || sub == "commit" || sub == "push" || !GIT_KNOWN.contains(&sub)
+    })
+}
+
+/// 읽기만 하는 git 하위 명령(인자에 `commit` · `push` 낱말이 있어도 된다).
+const GIT_READ_ONLY: [&str; 8] = ["log", "show", "grep", "diff", "status", "blame", "shortlog", "rev-list"];
+
+/// 조각에서 `git` 낱말 뒤 어딘가의 `commit` · `push` 낱말.
+static WHOLE_GIT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?:^|[^A-Za-z0-9_.-])git(?:\.exe)?\b[^\n]*?\b(?:commit|push)\b").ok());
+
+/// 하위 에이전트가 쓸 수 있는 git 하위 명령.
+const GIT_KNOWN: [&str; 42] = [
+    "status",
+    "diff",
+    "log",
+    "show",
+    "add",
+    "rm",
+    "mv",
+    "restore",
+    "checkout",
+    "switch",
+    "branch",
+    "fetch",
+    "pull",
+    "merge",
+    "rebase",
+    "stash",
+    "tag",
+    "rev-parse",
+    "ls-files",
+    "grep",
+    "blame",
+    "config",
+    "remote",
+    "worktree",
+    "reset",
+    "cherry-pick",
+    "revert",
+    "describe",
+    "shortlog",
+    "cat-file",
+    "diff-tree",
+    "rev-list",
+    "apply",
+    "format-patch",
+    "clean",
+    "reflog",
+    "show-ref",
+    "for-each-ref",
+    "check-ignore",
+    "merge-base",
+    "ls-tree",
+    "init",
+];
+
 /// `cargo pi …` · `pi-dev …` — 실행기 명령은 기록을 써도 된다.
 fn is_pi(seg: &str) -> bool {
     let w = words(seg);
@@ -217,16 +312,28 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
             "그 옵션을 빼고 다시 — 관문이 막으면 그 까닭을 고친다",
         ));
     }
-    if c.sub && segments(cmd).iter().any(|s| git_sub(s).is_some_and(|(x, _)| x == "commit" || x == "push")) {
+    if c.sub && sub_git_blocked(cmd) {
         return Some(Block::new(
             "order-bypass",
-            "하위 에이전트는 커밋 · push 하지 않는다 — 조정자만 한다",
+            "하위 에이전트는 커밋 · push 하지 않는다 — 조정자만 한다(git 별칭 · 모르는 하위 명령도 막는다)",
             "일을 마치고 조정자에게 돌려준다",
         ));
     }
     for seg in segments(cmd) {
         if is_pi(seg) {
+            // 보안 검토: 잠근 지문을 다시 쓰는 `--relock`은 사람만 쓴다.
+            if seg.split_whitespace().any(|w| w == "--relock") {
+                return Some(Block::new(
+                    "order-relock",
+                    "잠근 시험을 다시 잠그는 --relock 은 사람만 쓴다(AGENTS 3)",
+                    "시험이 틀렸으면 멈추고 사람에게 알린다",
+                ));
+            }
             continue;
+        }
+        // 보안 검토: 셸로 잠긴 시험 파일을 쓰는 것(`sed -i` · `>` · `mv` …)도 고치기와 같이 막는다.
+        if let Some((f, _)) = c.locked_files.iter().find(|(f, _)| writes_to(seg, &|w| same_file(w, f))) {
+            return edit(c, f);
         }
         if writes_to(seg, &|w| w.contains(".pipeline")) {
             return edit(c, ".pipeline/");

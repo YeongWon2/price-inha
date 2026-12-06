@@ -1,0 +1,89 @@
+{
+  "description": "가격인하 실행기 훅(.claude/settings.json과 같은 판정): 작업 순서 · 잠긴 시험 · 에이전트 수. tools/pi-dev 바이너리를 부른다.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook session-start; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook session-start; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook prompt; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook prompt; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook pre-edit; fi; in=$(cat); case \"$in\" in *tools/pi-dev/*) exit 0 ;; esac; echo '[순서] 훅 바이너리가 없다 — 풀려면: cargo pi --help 로 빌드(tools/pi-dev 고치기는 된다)' >&2; exit 2",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook pre-edit; exit 0 }; $in = $input | Out-String; if ($in -like '*tools/pi-dev/*') { exit 0 }; [Console]::Error.WriteLine('[순서] 훅 바이너리가 없다 — 풀려면: cargo pi --help 로 빌드(tools/pi-dev 고치기는 된다)'); exit 2\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook pre-bash; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook pre-bash; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^(Agent|spawn_agent)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook pre-agent; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook pre-agent; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook agent-start; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook agent-start; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || exit 0; b=\"$r/tools/pi-dev/target/release/pi-dev\"; if [ -x \"$b\" ] || [ -x \"$b.exe\" ]; then PI_ROOT=\"$r\" exec \"$b\" hook agent-stop; fi; exit 0",
+            "commandWindows": "powershell -NoProfile -Command \"$r = git rev-parse --show-toplevel 2>$null; if (-not $r) { exit 0 }; $b = Join-Path $r 'tools/pi-dev/target/release/pi-dev.exe'; if (Test-Path $b) { $env:PI_ROOT = $r; $input | & $b hook agent-stop; exit 0 }; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

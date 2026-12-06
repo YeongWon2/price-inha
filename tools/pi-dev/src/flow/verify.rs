@@ -178,14 +178,23 @@ fn header(p: &mut Plan, picks: &[String]) {
     }
 }
 
+/// 검사기 자체 시험이 지금 규칙으로 통과한 도장이 있는가(`cargo pi selftest`가 남긴 것).
+/// 자체 시험 안에서 부르면(`PI_SELFTEST=1`) 도장을 보지 않는다.
+#[must_use]
+pub fn selftest_stamped(repo: &Repo) -> bool {
+    if std::env::var("PI_SELFTEST").is_ok_and(|v| v == "1") {
+        return true;
+    }
+    let now = crate::flow::selftest::rules_hash(repo);
+    crate::core::util::read(&repo.state("selftest.ok")).unwrap_or_default().trim() == now
+}
+
 /// 검사기 자체 시험이 지금 규칙으로 통과했는가(`cargo pi selftest`가 남긴 도장).
 fn selftest_check(r: &mut Run<'_>) {
     if std::env::var("PI_SELFTEST").is_ok_and(|v| v == "1") {
         return;
     }
-    let now = crate::flow::selftest::rules_hash(r.repo);
-    let have = crate::core::util::read(&r.repo.state("selftest.ok")).unwrap_or_default();
-    if have.trim() == now {
+    if selftest_stamped(r.repo) {
         r.ok("0 검사기 자체 시험 (지금 규칙으로 통과함)");
     } else {
         r.bad("0 검사기 자체 시험이 없거나 낡았다 — 고치기: cargo pi selftest 를 돌려 통과시킨다");

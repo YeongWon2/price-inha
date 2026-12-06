@@ -15,7 +15,7 @@ const USAGE: &str = "\
 cargo pi task new <id>                         스펙 틀 만들기 (id: YYYY-MM-DD-영문-이름)
 cargo pi task check [<id>]                     스펙 · 장부 판정
 cargo pi task fill <id> [--reset]              사람 동의 뒤 스펙 작업내용 → 남은 일
-cargo pi task test <번호> <시험 파일> [--lock]  시험이 실패함을 증명하고 잠금(--lock: 지금 통과)
+cargo pi task test <번호> <시험 파일> [--lock]  시험이 실패함을 증명하고 잠금(--lock: 지금 통과, 사람만: --relock)
 cargo pi task done <번호>                      시험이 통과하면 완료로
 cargo pi task add \"<문장>\" --module <모듈> [--after <번호> | --first]
 cargo pi task note \"<글>\" [--decision]        확인요청에 남길 것(--decision: 약속과 결정)

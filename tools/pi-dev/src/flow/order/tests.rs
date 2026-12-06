@@ -139,3 +139,60 @@ fn agents_one_at_a_time() {
     c.agents = 1;
     assert_eq!(rule(&c, &Act::Agent), Some("order-agents"));
 }
+
+/// 보안 검토: 셸로 잠긴 시험 파일을 쓰면 고치기와 같이 막고, 읽기는 막지 않는다.
+#[test]
+fn bash_writes_to_locked_tests_are_blocked() {
+    let mut c = ctx();
+    c.tasks.push(task(&[]));
+    c.locked_files.insert(("crates/ai/tests/t.rs".into(), "2026-12-06-x 1-1".into()));
+    for cmd in [
+        "sed -i 's/a/b/' crates/ai/tests/t.rs",
+        "echo x > crates/ai/tests/t.rs",
+        "cat new.rs >> ./crates/ai/tests/t.rs",
+        "mv tmp.rs crates/ai/tests/t.rs",
+        "cp /r/repo/x.rs /r/repo/crates/ai/tests/t.rs",
+        "timeout 10 tee crates/ai/tests/t.rs",
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), Some("order-tests-locked"), "{cmd}");
+    }
+    assert_eq!(rule(&c, &bash("cat crates/ai/tests/t.rs")), None);
+    assert_eq!(rule(&c, &bash("grep -n x crates/ai/tests/t.rs")), None);
+    assert_eq!(rule(&c, &bash("sed -i 's/a/b/' crates/ai/tests/other.rs")), None);
+}
+
+/// 보안 검토: 다시 잠그는 `--relock`은 사람만 쓴다.
+#[test]
+fn relock_is_for_humans() {
+    let c = ctx();
+    assert_eq!(rule(&c, &bash("cargo pi task test 1-1 crates/ai/tests/t.rs --relock")), Some("order-relock"));
+    assert_eq!(rule(&c, &bash("cargo pi task test 1-1 crates/ai/tests/t.rs --lock")), None);
+}
+
+/// 보안 검토: 하위 에이전트는 감싸는 명령 · 별칭 · 모르는 하위 명령으로도 커밋 · push 하지 못한다.
+#[test]
+fn sub_agent_git_bypasses_are_blocked() {
+    let mut c = ctx();
+    c.sub = true;
+    for cmd in [
+        "git commit -m x",
+        "timeout 60 git push",
+        "nice -n 5 git commit -am x",
+        "xargs git push < list",
+        "sh -c \"git commit -m x\"",
+        "bash -c 'git -C . push'",
+        "eval git push",
+        "watch -n 1 git push",
+        "git -c alias.ci=commit ci -m x",
+        "git -calias.p=push p",
+        "git ci -m x",
+        "echo ok; FOO=1 git --no-pager push origin",
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), Some("order-bypass"), "{cmd}");
+    }
+    for cmd in ["git status", "git diff --stat", "git log --oneline -5", "cargo test -p pi-ai", "ls .github"] {
+        assert_eq!(rule(&c, &bash(cmd)), None, "{cmd}");
+    }
+    c.sub = false;
+    assert_eq!(rule(&c, &bash("timeout 60 git push")), None, "조정자는 막지 않는다");
+}

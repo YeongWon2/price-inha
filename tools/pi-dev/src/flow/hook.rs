@@ -1,4 +1,6 @@
-//! Claude Code 훅 `pi-dev hook <사건>`. 저장소에 커밋한 `.claude/settings.json`이 빌드된 바이너리를 직접 부른다.
+//! Claude Code · Codex 훅 `pi-dev hook <사건>`. 저장소에 커밋한 `.claude/settings.json`과 `.codex/hooks.json`이
+//! 빌드된 바이너리를 직접 부른다. 두 도구의 입력은 거의 같고 파일 고치기만 다르다: Claude Code는
+//! `tool_input.file_path`, Codex는 `apply_patch` 패치 글(`tool_input.command`)에 고칠 파일들이 든다.
 //! 파일 몇 개(`graph.toml` · 작업 장부 · `agents.json`)만 읽고 git · cargo를 부르지 않는다.
 //! 거부만 내고(`permissionDecision: "deny"`) 허용은 내지 않는다. 판정이 안 서면(설정을 못 읽음) 막지 않는다 — 관문이 뒤에서 잡는다.
 
@@ -139,7 +141,7 @@ fn lexical(p: &Path) -> PathBuf {
 
 /// 루트 기준 `/` 경로(`.` · `..`를 푼 것). 저장소 밖이면 `None`.
 /// 보안 검토: `crates/../.pipeline/x`처럼 `..`로 판정을 비껴가지 못하게 먼저 푼다.
-fn rel_path(root: &Path, file: &str) -> Option<String> {
+pub(crate) fn rel_path(root: &Path, file: &str) -> Option<String> {
     let f = PathBuf::from(util::slash(file));
     let abs = lexical(&if f.is_relative() { root.join(&f) } else { f });
     let roots = [Some(lexical(root)), root.canonicalize().ok()];
@@ -153,16 +155,37 @@ fn rel_path(root: &Path, file: &str) -> Option<String> {
     canon.strip_prefix(&rc).ok().map(|x| util::slash(&x.to_string_lossy()))
 }
 
+/// 고치려는 파일들: Claude Code는 경로 칸 하나, Codex `apply_patch`는 패치 글(`tool_input.command`)의 파일 머리들.
+fn edited_files(input: &Value) -> Vec<String> {
+    if let Some(file) =
+        ["file_path", "notebook_path", "path"].iter().find_map(|k| input.get(*k).and_then(Value::as_str))
+    {
+        return vec![file.to_string()];
+    }
+    input.get("command").and_then(Value::as_str).map_or_default(patch_files)
+}
+
+/// Codex 패치 글(`*** Begin Patch` 형식)에서 더하기 · 고치기 · 지우기 · 옮길 곳의 파일 경로들.
+fn patch_files(patch: &str) -> Vec<String> {
+    const HEADS: [&str; 4] = ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "];
+    patch
+        .lines()
+        .filter_map(|line| HEADS.iter().find_map(|h| line.trim_start().strip_prefix(h)))
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
+}
+
 fn pre_edit(repo: &Repo, v: &Value) {
     let input = v.get("tool_input").cloned().unwrap_or(Value::Null);
-    let Some(file) = ["file_path", "notebook_path", "path"].iter().find_map(|k| input.get(*k).and_then(Value::as_str))
-    else {
-        return;
-    };
-    let Some(rel) = rel_path(&repo.root, file) else { return };
-    let module = rel.strip_prefix("crates/").and_then(|r| r.split('/').next()).map(str::to_string);
-    if let Some(c) = ctx(repo, v, module.as_deref()) {
-        deny(repo, order::judge(&c, &Act::Edit(rel)));
+    for file in edited_files(&input) {
+        let Some(rel) = rel_path(&repo.root, &file) else { continue };
+        let module = rel.strip_prefix("crates/").and_then(|r| r.split('/').next()).map(str::to_string);
+        let Some(c) = ctx(repo, v, module.as_deref()) else { return };
+        if let Some(b) = order::judge(&c, &Act::Edit(rel)) {
+            deny(repo, Some(b));
+            return;
+        }
     }
 }
 
@@ -304,8 +327,23 @@ fn session(repo: &Repo, prompt: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::rel_path;
+    use super::{edited_files, rel_path};
+    use serde_json::json;
     use std::path::Path;
+
+    /// Claude Code의 경로 칸과 Codex `apply_patch`의 패치 글에서 고치려는 파일을 모두 찾는다.
+    #[test]
+    fn edited_files_from_claude_and_codex() {
+        assert_eq!(edited_files(&json!({"file_path": "crates/a/src/lib.rs"})), ["crates/a/src/lib.rs"]);
+        let patch = "*** Begin Patch\n*** Update File: crates/a/src/lib.rs\n@@\n-x\n+y\n\
+                     *** Add File: crates/a/tests/t.rs\n+fn t() {}\n*** Delete File: docs/old.md\n\
+                     *** Update File: crates/b/src/x.rs\n*** Move to: crates/b/src/y.rs\n*** End Patch\n";
+        assert_eq!(
+            edited_files(&json!({"command": patch})),
+            ["crates/a/src/lib.rs", "crates/a/tests/t.rs", "docs/old.md", "crates/b/src/x.rs", "crates/b/src/y.rs"]
+        );
+        assert!(edited_files(&json!({"command": "ls"})).is_empty());
+    }
 
     #[test]
     fn rel_path_inside_and_outside() {

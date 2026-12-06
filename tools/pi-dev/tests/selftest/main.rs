@@ -202,7 +202,7 @@ pub fn copy_dir(from: &Path, to: &Path) {
 /// 처음 가짜 저장소: 규칙 파일의 크레이트마다 `add` 하나와 시험 하나, 검사기 소스 자리 하나.
 fn build(fx: &Fx) {
     let r = root();
-    for f in ["Cargo.toml", "clippy.toml", ".gitignore", "deny.toml", "install.sh", "install.ps1"] {
+    for f in ["Cargo.toml", "clippy.toml", ".gitignore", ".gitattributes", "deny.toml", "install.sh", "install.ps1"] {
         let _ = std::fs::copy(r.join(f), fx.p(f));
     }
     for f in ["tools/pi-dev/architecture.toml", "tools/pi-dev/graph.toml"] {

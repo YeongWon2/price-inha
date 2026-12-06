@@ -278,9 +278,19 @@ fn run_test(task_dir: &std::path::Path, file: &str, module: &str) -> Result<(), 
 
 pub fn test(repo: &Repo, mut a: Args) -> R {
     let lock = a.flag("--lock");
+    // 보안 검토: 이미 잠근 지문은 덮어쓰지 않는다. 다시 잠그기는 사람만 쓰는 `--relock`(훅이 에이전트의 것을 막는다).
+    let relock = a.flag("--relock");
+    let lock = lock || relock;
     let id = a.next().ok_or("할 일 번호를 줘요(예: 1-2)")?;
-    let file = util::slash(&a.next().ok_or("시험 파일 경로를 줘요")?);
+    let given = util::slash(&a.next().ok_or("시험 파일 경로를 줘요")?);
+    let file = crate::flow::hook::rel_path(&repo.root, &given)
+        .ok_or_else(|| format!("시험 파일이 저장소 밖이에요: {given}"))?;
     let (t, p) = task_of_item(repo, &id)?;
+    if !relock && load_state(&t).tests.contains_key(&id) {
+        return Err(format!(
+            "{id}: 이미 잠근 시험이에요 — 지문을 덮어쓰지 않아요. 시험이 틀렸으면 멈추고 사람에게 알려요(사람만: --relock)"
+        ));
+    }
     let module = p.module_of(&id).unwrap_or_default();
     if !repo.path(&file).is_file() {
         return Err(format!("시험 파일이 없어요: {file}"));
