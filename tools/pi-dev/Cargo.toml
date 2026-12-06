@@ -46,6 +46,9 @@ print_stderr = "allow"
 missing_errors_doc = "allow"
 # 모듈 이름과 같은 접두어가 출력 문구 · 명령 이름과 맞아 읽기 쉽다.
 module_name_repetitions = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+struct_field_names = "allow"
 
 # 빌드 시간을 줄인다(PD7, 위키 20): 우리 코드는 낮은 최적화 · 조각 많이, 의존은 높은 최적화.
 [profile.dev]
