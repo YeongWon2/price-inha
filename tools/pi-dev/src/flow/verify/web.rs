@@ -34,7 +34,7 @@ fn sha_file(p: &Path) -> Option<String> {
     std::fs::read(p).ok().map(|b| util::sha256_hex(&b))
 }
 
-/// node_modules를 package-lock 그대로 맞춘다. lock 지문이 지난 npm ci 때와 같고 node_modules가 있으면 건너뛴다.
+/// `node_modules`를 `package-lock` 그대로 맞춘다. lock 지문이 지난 `npm ci` 때와 같고 `node_modules`가 있으면 건너뛴다.
 fn web_deps(w: &Path) -> Output {
     let Some(want) = sha_file(&w.join("package-lock.json")) else {
         return done(1, "package-lock.json 이 없다\n".into());
