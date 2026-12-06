@@ -8,6 +8,7 @@ pub mod graph;
 pub mod web;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 
 use crate::core::args::Args;
 use crate::core::{Repo, git, util};
@@ -335,7 +336,10 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
             a.rest()?;
             let p = plan(repo, &o)?;
             let notes = [("NOTES".to_string(), p.notes.join("\n"))];
-            Ok(p.vars.iter().chain(notes.iter()).map(|(k, v)| format!("{k}={}\n", shell_quote(v))).collect())
+            Ok(p.vars.iter().chain(notes.iter()).fold(String::new(), |mut out, (k, v)| {
+                let _ = writeln!(out, "{k}={}", shell_quote(v));
+                out
+            }))
         }
         "mods" => {
             let o = Opts { no_cache: true, ..opts(&mut a)? };
