@@ -39,6 +39,12 @@
 - `crates/*/src` 주석의 옛 문서 경로(약 213개 파일)를 `docs/domain/*`로 바꿔요. `crates/*/tests`는 건드리지 않아요(잠긴 시험).
 - 코드가 가리키는 dev.md 계약 번호(E 494 · V 326 · C 182 · N 155 · M 74 · D 55 · T 47 · F 45건)는 정의가 지워져 이름만 남아요 — 사용자가 그대로 두기로 했어요. 고치지 않아요.
 
+#### 훅 보안 보강 (2026-12-06 자동 보안 검토)
+
+- `task test`가 이미 잠긴 시험의 지문을 덮어쓰지 못하게 해요. 다시 잠그려면 사람만 쓰는 `--relock`을 두고, 훅은 에이전트의 `--relock`을 막아요. 저장하는 `file`은 `rel_path`처럼 정규화해요(`src/flow/task/cmd.rs`).
+- Bash로 잠긴 시험 파일에 쓰는 것(`sed -i` · `>` · `mv` 등)도 `order-tests-locked`로 막아요(`writes_to`가 `locked_files`를 봄, `src/flow/order.rs`).
+- 하위 에이전트의 커밋 · push 막기를 더 단단하게: 감싸는 명령(`xargs` · `timeout` · `nice` · `eval` · `watch` · `sh -c` · `bash -c`)을 건너뛰고, 명령 전체에 `git … commit|push`가 보이면 막는 예비 검사를 두고, `-c alias.*`와 모르는 하위 명령은 하위 에이전트에게 거절해요.
+
 ## 기술 참고
 
 - 다음 세션 시작: 이 문서를 읽고 `cargo pi task check 2026-12-06-docs-restructure-rest` → 사람 동의 → `task fill`.
