@@ -1,9 +1,99 @@
-//! (옮기는 중) docs/dev/cli.md 2장 대응표.
+//! 로컬 pre-push 관문(QMIT 결정 4, 옛 `.githooks/pre-push`). pipeline.md 5장.
+//! push되는 범위의 영향 범위 verify, lock이 바뀌었으면 공급망 발행일 · 보안 공지. 실패하면 push를 막는다.
+//!
+//!   cargo pi gate pre-push     (git이 표준 입력으로 `<로컬 ref> <로컬 sha> <원격 ref> <원격 sha>` 줄을 준다)
 
-use crate::core::Repo;
+use std::io::BufRead;
+
+use crate::check::supply;
 use crate::core::args::Args;
+use crate::core::proc::{Cmd, have};
+use crate::core::{Repo, git};
+use crate::flow::verify;
 
-/// `cargo pi` 하위 명령 입구. 종료 코드를 돌려준다.
-pub fn run(_repo: &Repo, _args: Args) -> i32 {
-    crate::not_yet("gate")
+fn zero(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c == '0')
+}
+
+/// `cargo pi gate pre-push`.
+pub fn run(repo: &Repo, mut a: Args) -> i32 {
+    if a.next().as_deref() != Some("pre-push") {
+        eprintln!("쓰는 법: cargo pi gate pre-push   (git 의 pre-push 훅이 부른다)");
+        return 2;
+    }
+    let mut fail = false;
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let (Some(lsha), rsha) = (f.get(1).copied(), f.get(3).copied().unwrap_or("")) else { continue };
+        if zero(lsha) {
+            continue; // 지우는 push는 검사할 것이 없다
+        }
+        let base = if !rsha.is_empty() && !zero(rsha) { rsha.to_string() } else { "origin/main".to_string() };
+        println!("pre-push 관문: 기준 {base}");
+        let args = Args::new(vec!["--affected".into(), "--base".into(), base.clone()]);
+        if verify::run(repo, args) != 0 {
+            fail = true;
+        }
+        fail |= lock_checks(repo, &base, lsha);
+    }
+    if fail {
+        println!();
+        println!("pre-push 관문 실패 — push를 막았다. 위 ✗ 안내대로 고치고 다시 push한다.");
+        println!("흔들리는 시험 때문이면 cargo pi verify --affected --base origin/main 을 다시 돌려 확인한다.");
+        return 1;
+    }
+    0
+}
+
+/// lock 파일이 바뀐 push에서만: 공급망 발행일(결정 8)과 보안 공지(RustSec). 네트워크가 없으면 경고만. 실패면 true.
+fn lock_checks(repo: &Repo, base: &str, lsha: &str) -> bool {
+    let changed = git::run(
+        &repo.root,
+        &["diff", "--name-only", base, lsha, "--", "Cargo.lock", "crates/*/web/package-lock.json"],
+    );
+    if changed.stdout.trim().is_empty() {
+        return false;
+    }
+    let mut fail = false;
+    let sargs = Args::new(vec!["--since".into(), base.into(), "--head".into(), lsha.into()]);
+    match supply::run(repo, sargs) {
+        0 => {}
+        3 => println!(
+            "- 경고: 발행일을 확인하지 못했다(네트워크). 네트워크가 되면 cargo pi supply --since {base} 를 돌린다"
+        ),
+        _ => fail = true,
+    }
+    if !have("cargo-deny") {
+        println!("- 경고: cargo-deny 가 없어 보안 공지 검사를 건너뛴다");
+        return fail;
+    }
+    let o = Cmd::new("cargo").cwd(&repo.root).args(["deny", "check", "advisories"]).run_merged();
+    if o.ok() {
+        println!("✓ 보안 공지 (cargo deny check advisories)");
+        return fail;
+    }
+    let low = o.stdout.to_lowercase();
+    if ["fetch", "network", "resolve host", "timed out"].iter().any(|w| low.contains(w)) {
+        println!("- 경고: 보안 공지를 받지 못했다(네트워크). 네트워크가 되면 cargo pi nightly audit 를 돌린다");
+        return fail;
+    }
+    for l in o.stdout.lines().filter(|l| l.starts_with("error") || l.starts_with("warning")).take(20) {
+        println!("{l}");
+    }
+    println!(
+        "✗ 보안 공지 — 고치기: 판을 올리거나 결정 문서에 수용 사유를 적고 deny.toml · .cargo/audit.toml 에 같은 사유로 더한다"
+    );
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::zero;
+
+    #[test]
+    fn zero_sha() {
+        assert!(zero("0000000000"));
+        assert!(!zero("00a0"));
+        assert!(!zero(""));
+    }
 }
