@@ -6,6 +6,7 @@ pub mod checker;
 mod fill;
 pub mod fp;
 pub mod graph;
+pub mod lock;
 pub mod targets;
 pub mod web;
 
@@ -79,6 +80,8 @@ struct Data {
     existing: Vec<String>,
     /// 바뀐 크레이트 밖 파일(`OUTSIDE_PREFIXES`).
     outside: Vec<String>,
+    /// `Cargo.lock`에서 닿는 의존이 바뀐 크레이트(`code`에도 든다).
+    lock: BTreeSet<String>,
 }
 
 fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
@@ -98,14 +101,6 @@ fn own_versions_only(root: &std::path::Path, start: &str, name: &str) -> bool {
     old.ok() && fp::without_own_versions(name, &old.stdout) == fp::without_own_versions(name, &now)
 }
 
-fn lock_versions_changed(root: &std::path::Path, start: &str) -> bool {
-    let d = git::run(root, &["diff", "-U0", start, "--", "Cargo.lock"]).stdout;
-    d.lines().any(|l| {
-        let l = l.strip_prefix(['+', '-']).unwrap_or("");
-        ["version = ", "checksum = ", "source = "].iter().any(|p| l.starts_with(p))
-    })
-}
-
 /// `Err(까닭)`이면 전체를 돈다.
 fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, String> {
     if !git::is_commit(&repo.root, base) {
@@ -121,6 +116,7 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         order: rules.order.clone(),
         existing,
         outside: Vec::new(),
+        lock: BTreeSet::new(),
     };
     for f in files {
         if (f == "Cargo.toml" || f == "Cargo.lock") && own_versions_only(&repo.root, &start, &f) {
@@ -137,8 +133,12 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
             return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
         }
         if f == "Cargo.lock" {
-            if lock_versions_changed(&repo.root, &start) {
-                return Err("Cargo.lock 의 판이 바뀜".into());
+            // 바뀐 의존에 닿는 크레이트만 코드가 바뀐 것으로 본다(lock을 못 읽으면 전체).
+            for c in lock::touched(repo, &start, &d.existing)? {
+                if !o.wip.contains(&c) && (o.focus.is_empty() || o.focus.contains(&c)) {
+                    d.code.insert(c.clone());
+                    d.lock.insert(c);
+                }
             }
             continue;
         }
@@ -231,6 +231,7 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
             order: rules.order.clone(),
             existing,
             outside: Vec::new(),
+            lock: BTreeSet::new(),
         }
     });
     let rev = graph::reverse(&repo.root);
@@ -276,7 +277,13 @@ impl Ctx<'_> {
         let d = self.data;
         let mut why = BTreeMap::new();
         for c in &d.code {
-            why.insert(c.clone(), if self.why_all.is_some() { "전체" } else { "코드가 바뀜" }.to_string());
+            let own_files = d.files.iter().any(|f| f.starts_with(&format!("crates/{c}/")));
+            let r = match () {
+                () if self.why_all.is_some() => "전체",
+                () if d.lock.contains(c) && !own_files => "닿는 의존의 판이 바뀜(Cargo.lock)",
+                () => "코드가 바뀜",
+            };
+            why.insert(c.clone(), r.to_string());
         }
         for c in &d.test {
             why.entry(c.clone()).or_insert_with(|| TEST_ONLY.into());
@@ -335,10 +342,12 @@ impl Ctx<'_> {
         deps.extend(refs.get(m).into_iter().flatten().cloned());
         let mut paths: Vec<String> = deps.iter().map(|x| format!("crates/{x}")).collect();
         paths.extend(self.outside.get(m).into_iter().flatten().cloned());
-        paths.extend(fp::ROOT_INPUTS.iter().map(|s| (*s).to_string()));
+        // Cargo.lock은 이 크레이트가 닿는 부분만(lock_of) — 다른 크레이트의 의존 판만 바뀌면 지문이 같다.
+        paths.extend(fp::ROOT_INPUTS.iter().filter(|s| **s != "Cargo.lock").map(|s| (*s).to_string()));
         paths.extend(fp::RUST_RUN.iter().map(|s| (*s).to_string()));
         let root = &self.repo.root;
         let mut parts = ids.get(root, tree, &paths);
+        parts.push(ids.lock_of(root, tree, &model::package(m)));
         parts.push(tools.version(root, &["rustc", "-vV"]));
         parts.push(tools.version(root, &["cargo", "-V"]));
         util::digest(&parts)

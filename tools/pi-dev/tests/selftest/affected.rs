@@ -31,6 +31,35 @@ fn twice(f: &Fx, args: &[&str]) -> (i32, String) {
     f.pi(args)
 }
 
+/// Cargo.lock에서 market만 바깥 의존 fakedep 1.0.0에 닿게 한다 — 글만 고친다(계획만 보는 경우에 쓴다).
+fn lock_dep(f: &Fx) {
+    let lock = f.read("Cargo.lock");
+    let at = lock.find("name = \"pi-market\"").unwrap_or_default();
+    let end = lock[at..]
+        .find(
+            "
+
+",
+        )
+        .map_or(lock.len(), |e| at + e);
+    let block = "
+
+[[package]]
+name = \"fakedep\"
+version = \"1.0.0\"
+source = \"registry+x\"
+";
+    let lock = format!(
+        "{}
+dependencies = [
+ \"fakedep\",
+]{}",
+        &lock[..end],
+        &lock[end..]
+    );
+    f.write("Cargo.lock", &format!("{}{block}", lock.trim_end()));
+}
+
 fn mods_is(f: &Fx, want: &str) -> (i32, String) {
     let (c, out) = f.pi(&["affected", "mods", "--base", "HEAD"]);
     if c == 0 && out.trim() == want { (0, "맞음".into()) } else { (1, out) }
@@ -68,6 +97,33 @@ pub fn cases(fx: &Fx) {
         },
         plan,
         &["MODE=affected", "ALL_TEST_MODS=server", "TARGETS_server=wf", "읽는 바깥 파일이 바뀜"],
+        false,
+    );
+    fx.case(
+        "영향 범위: Cargo.lock 에서 바깥 의존 판이 바뀌면 그 의존에 닿는 크레이트만",
+        |f| {
+            lock_dep(f);
+            f.git(&["commit", "-qam", "market 이 fakedep 에 기댐"]);
+            f.replace(
+                "Cargo.lock",
+                "name = \"fakedep\"
+version = \"1.0.0\"",
+                "name = \"fakedep\"
+version = \"1.0.1\"",
+            );
+        },
+        |f| {
+            let (c, out) = plan(f);
+            let (m, mods) = mods_is(f, "market");
+            (
+                c.max(m),
+                format!(
+                    "{out}
+{mods}"
+                ),
+            )
+        },
+        &["맞음", "시험 market: 닿는 의존의 판이 바뀜(Cargo.lock)"],
         false,
     );
     fx.case(

@@ -93,6 +93,8 @@ pub struct Ids {
     ids: HashMap<(String, String), String>,
     /// 판 줄을 뺀 Cargo.toml · Cargo.lock 지문(객체 id → 지문).
     manifests: HashMap<String, String>,
+    /// lock을 크레이트마다 나눈 것.
+    locks: super::lock::Closures,
 }
 
 impl Ids {
@@ -117,6 +119,18 @@ impl Ids {
                 format!("{p}={id}")
             })
             .collect()
+    }
+
+    /// 작업 공간 패키지 `pkg`가 닿는 `Cargo.lock` 부분만의 지문 — 다른 크레이트의 의존만 바뀐 lock은 같다.
+    pub fn lock_of(&mut self, root: &Path, tree: &str, pkg: &str) -> String {
+        if !self.seen.contains(&(tree.to_string(), String::new())) {
+            self.prefetch(root, tree, "");
+        }
+        let Some(id) = self.ids.get(&(tree.to_string(), "Cargo.lock".to_string())).cloned() else {
+            return "Cargo.lock=-".into();
+        };
+        let text = || git::run(root, &["cat-file", "blob", &id]).stdout;
+        format!("Cargo.lock[{pkg}]={}", util::digest(&[self.locks.get(&id, text, pkg)]))
     }
 
     fn prefetch(&mut self, root: &Path, tree: &str, parent: &str) {
