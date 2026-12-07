@@ -199,18 +199,11 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
             }
             let t = tmpdir();
             let fix = format!(
-                "아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다"
+                "아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다. 다음 검사는 실패한 시험부터 다시 돈다(결정 21)"
             );
             let build = r.cargo().args(["build", "-q", "-p", &package(m), "--bins"]).run_merged();
-            let o = if build.ok() {
-                Cmd::new("npm")
-                    .cwd(&r.repo.root)
-                    .args(["--prefix", wrel, "run", "--silent", "e2e", "--"])
-                    .args(sel)
-                    .run_merged()
-            } else {
-                build
-            };
+            let key = if e2e == "all" { "*".to_string() } else { specs.join(" ") };
+            let o = if build.ok() { super::rerun::e2e(r, m, (w, wrel), &sel, &key) } else { build };
             if r.show(&label, Some(&fix), &o) {
                 let items: Vec<String> =
                     if e2e == "all" { vec!["*".into()] } else { specs.iter().map(|s| (*s).to_string()).collect() };

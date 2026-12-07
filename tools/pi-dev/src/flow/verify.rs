@@ -7,6 +7,7 @@
 //!
 //! 계획은 `affected::plan`을 구조체로 받는다(옛 `eval`한 셸 대입문 대신, cli.md 2장).
 
+pub mod rerun;
 pub mod rust;
 pub mod statics;
 pub mod web;
