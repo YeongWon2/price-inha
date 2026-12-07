@@ -4,10 +4,32 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::fp::{self, Cache, Ids, Tools};
 use super::items::{self, Pick};
+use super::measured;
 use super::web::{self, WebPlan};
 use super::{CODE_CHANGED, Ctx, Graph, OUTSIDE_READ, Plan, REV_DEP, TEST_ONLY, WEB_ONLY, graph, targets};
 
 type Reach = BTreeMap<String, Pick>;
+
+/// 단위 시험 대상 — 실측 기록은 통합 시험 대상(`tests/`)만 잰다.
+const UNIT: [&str; 3] = ["lib", "bins", "doc"];
+
+/// 실측 기록과 이번에 바뀐 Rust 파일.
+struct Sel<'a> {
+    ms: Option<measured::Store>,
+    changed: Vec<String>,
+    fwd: &'a Graph,
+}
+
+impl Sel<'_> {
+    /// 기댄 크레이트 밖의 변경은 그 시험 바이너리에 들 수 없어 보지 않는다.
+    fn untouched(&mut self, m: &str, t: &str) -> bool {
+        let Some(s) = self.ms.as_mut() else { return false };
+        let deps = graph::closure(&[m], self.fwd);
+        let mine: Vec<String> =
+            self.changed.iter().filter(|f| f.split('/').nth(1).is_some_and(|c| deps.contains(c))).cloned().collect();
+        s.untouched(m, t, &mine)
+    }
+}
 use crate::core::util;
 use crate::model;
 
@@ -38,14 +60,9 @@ impl Ctx<'_> {
             p.notes.push(format!("- 범위 밖: {c} — {reason}"));
         }
         let (mut run_tests, mut run_clippy) = (Vec::new(), Vec::new());
-        // 코드가 바뀐 크레이트 · 기대는 크레이트: 바뀐 항목 이름에 닿는 시험 대상만(결정 13).
-        let reach = if self.why_all.is_some() {
-            BTreeMap::new()
-        } else {
-            let i = items::Input { files: &d.files, start: &d.start, code: &d.code, whole: &d.deps, fwd: self.fwd };
-            items::pick(root, &d.order, &i)
-        };
+        let reach = self.reach();
         quiet_notes(p, &d.quiet);
+        let mut sel = self.selector(&tree);
         let lint_only =
             |m: &String| (d.clippy_all || d.quiet.contains_key(m)) && !why.contains_key(m) && !self.o.wip.contains(m);
         let clippy_toml = ids.get(root, &tree, &["clippy.toml"]).concat();
@@ -70,7 +87,7 @@ impl Ctx<'_> {
             if lint_only(m) {
                 p.notes.push(format!("  clippy {m}: {why_m}"));
             } else if run_tests.contains(m) || run_clippy.contains(m) {
-                self.pick_targets(p, [&mut run_tests, &mut run_clippy], m, why_m, &reach);
+                self.pick_targets(p, [&mut run_tests, &mut run_clippy], m, why_m, &reach, &mut sel);
             }
         }
         for m in &d.existing {
@@ -104,6 +121,30 @@ impl Ctx<'_> {
         for m in &webs {
             self.web_unit(p, m, &mut env);
         }
+    }
+
+    /// 코드가 바뀐 크레이트 · 기대는 크레이트: 바뀐 항목 이름에 닿는 시험 대상만(결정 13).
+    fn reach(&self) -> Reach {
+        if self.why_all.is_some() {
+            return BTreeMap::new();
+        }
+        let d = self.data;
+        let i = items::Input { files: &d.files, start: &d.start, code: &d.code, whole: &d.deps, fwd: self.fwd };
+        items::pick(&self.repo.root, &d.order, &i)
+    }
+
+    /// 실측 기록(결정 24): 이름 도달이 고른 대상 중 바뀐 줄을 지나지 않는 대상을 뺀다.
+    fn selector(&self, tree: &str) -> Sel<'_> {
+        let d = self.data;
+        let ms = if self.why_all.is_some() { None } else { measured::Store::open(self.repo, tree, &d.start) };
+        let quiet: BTreeSet<&String> = d.quiet.values().flatten().collect();
+        let changed = d
+            .files
+            .iter()
+            .filter(|f| f.starts_with("crates/") && f.ends_with(".rs") && !quiet.contains(f))
+            .cloned()
+            .collect();
+        Sel { ms, changed, fwd: self.fwd }
     }
 
     /// 설치 스크립트 시험(11): 전체 범위이거나 그 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀌면 돈다.
@@ -152,8 +193,25 @@ impl Ctx<'_> {
     }
 
     /// 돌릴 시험 모듈 `m`의 까닭과 시험 대상(`TARGETS_<m>`)을 적는다. 돌릴 대상이 없으면 목록에서 뺀다.
-    fn pick_targets(&self, p: &mut Plan, runs: [&mut Vec<String>; 2], m: &str, why: &str, reach: &Reach) {
-        match self.test_targets(m, why, reach) {
+    fn pick_targets(
+        &self,
+        p: &mut Plan,
+        runs: [&mut Vec<String>; 2],
+        m: &str,
+        why: &str,
+        reach: &Reach,
+        sel: &mut Sel<'_>,
+    ) {
+        let mut dropped = Vec::new();
+        let picked = self.test_targets(m, why, reach, sel, &mut dropped);
+        if !dropped.is_empty() {
+            p.notes.push(format!(
+                "  실측 기록으로 뺀 시험 {m}: {}개 — 바뀐 줄을 지나지 않음: {}",
+                dropped.len(),
+                dropped.join(" ")
+            ));
+        }
+        match picked {
             Some(t) if t.is_empty() => {
                 for r in runs {
                     r.retain(|x| x != m);
@@ -171,7 +229,14 @@ impl Ctx<'_> {
     }
 
     /// 시험만 바뀐 크레이트면 바뀐 시험 대상들, 거기에 바뀐 바깥 파일을 읽는 대상들(모르면 `None` = 전부).
-    fn test_targets(&self, m: &str, why: &str, reach: &Reach) -> Option<Vec<String>> {
+    fn test_targets(
+        &self,
+        m: &str,
+        why: &str,
+        reach: &Reach,
+        sel: &mut Sel<'_>,
+        dropped: &mut Vec<String>,
+    ) -> Option<Vec<String>> {
         if self.why_all.is_some() {
             return None;
         }
@@ -186,7 +251,15 @@ impl Ctx<'_> {
         // 바뀐 항목에 닿는 대상(시험만 바뀐 크레이트도 기댄 크레이트가 바뀌었으면 더한다). 전체면 None.
         match reach.get(m) {
             Some(Pick::Whole) => return None,
-            Some(Pick::Targets(x)) => t.extend(x.iter().cloned()),
+            Some(Pick::Targets(x)) => {
+                for n in x {
+                    if t.contains(n) || UNIT.contains(&n.as_str()) || !sel.untouched(m, n) {
+                        t.insert(n.clone());
+                    } else {
+                        dropped.push(n.clone());
+                    }
+                }
+            }
             None => {}
         }
         // 화면 소스가 바뀌었으면 web 경로를 글로 담은 대상(화면 파일을 읽는 시험).
@@ -197,6 +270,7 @@ impl Ctx<'_> {
         for f in self.data.outside.iter().filter(|f| reads.is_some_and(|r| r.contains(*f))) {
             t.extend(targets::readers_of(root, m, targets::file_name(f)));
         }
+        dropped.retain(|n| !t.contains(n)); // 파일을 읽어 다시 고른 대상은 뺀 것이 아니다
         Some(t.into_iter().collect())
     }
 

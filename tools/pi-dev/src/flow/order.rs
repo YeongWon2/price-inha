@@ -25,6 +25,8 @@ pub struct TaskView {
     pub id: String,
     /// 남은 할 일: (번호, 모듈, 시험을 잠갔나).
     pub pending: Vec<(String, String, bool)>,
+    /// 이 작업이 다루는 모듈(남은 일 · 끝낸 일 모두).
+    pub modules: BTreeSet<String>,
 }
 
 /// 판정에 쓰는 상태.
@@ -73,11 +75,40 @@ pub fn judge(c: &Ctx, act: &Act) -> Option<Block> {
 }
 
 /// `crates/<모듈>/…`의 모듈과 나머지 경로.
-fn module_of<'a>(c: &Ctx, p: &'a str) -> Option<(String, &'a str)> {
+fn module_of<'a>(g: &Graph, p: &'a str) -> Option<(String, &'a str)> {
     let rest = p.strip_prefix("crates/")?;
     let (dir, tail) = rest.split_once('/')?;
-    let m = c.graph.order.iter().find(|m| model::module_dir(m) == format!("crates/{dir}"))?;
+    let m = g.order.iter().find(|m| model::module_dir(m) == format!("crates/{dir}"))?;
     Some((m.clone(), tail))
+}
+
+/// 진행 문서가 다루는 모듈(남은 일 · 끝낸 일).
+#[must_use]
+pub fn task_modules(p: &crate::flow::task::progress::Progress) -> BTreeSet<String> {
+    p.groups.iter().map(|(_, m, _)| m.clone()).chain(p.done.iter().map(|d| d.module.clone())).collect()
+}
+
+/// 모듈 코드 `p`를 고칠 작업이 있는가 — 수정 전 훅과 push 관문(`order::push`)이 함께 쓴다(결정 22).
+/// 모듈 밖 파일이면 `None`.
+#[must_use]
+pub fn code_owner(g: &Graph, tasks: &[TaskView], p: &str) -> Option<Block> {
+    let (m, _) = module_of(g, p)?;
+    if tasks.is_empty() {
+        return Some(Block::new(
+            "order-intake",
+            format!("채운 작업이 없는데 {p} 를 고치려 한다 — 코드 변경은 작업 문서로 연다"),
+            "cargo pi task new <YYYY-MM-DD-이름> → 사람 동의 → cargo pi task fill <id>",
+        ));
+    }
+    if tasks.iter().any(|t| t.modules.contains(&m)) {
+        return None;
+    }
+    let ids: Vec<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
+    Some(Block::new(
+        "order-scope",
+        format!("{p} 는 {m} 모듈인데 채운 작업({})이 {m} 을 다루지 않는다", ids.join(", ")),
+        format!("명세에 {m} 작업을 더한다: cargo pi task add --module {m} \"<할 일>\""),
+    ))
 }
 
 fn ledger(p: &str) -> bool {
@@ -110,13 +141,9 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
             "사람이 정하면 그 작업을 닫거나(cargo pi task close) 새 작업으로 시험을 바꾼다",
         ));
     }
-    let (m, tail) = module_of(c, p)?;
-    if c.tasks.is_empty() {
-        return Some(Block::new(
-            "order-intake",
-            format!("채운 작업이 없는데 {p} 를 고치려 한다 — 코드 변경은 작업 문서로 연다"),
-            "cargo pi task new <YYYY-MM-DD-이름> → 사람 동의 → cargo pi task fill <id>",
-        ));
+    let (m, tail) = module_of(&c.graph, p)?;
+    if let Some(b) = code_owner(&c.graph, &c.tasks, p) {
+        return Some(b);
     }
     if tail.starts_with("src/") && !c.tests_started.contains(&m) {
         let open: Vec<&str> = c
@@ -358,3 +385,5 @@ fn agent(c: &Ctx) -> Option<Block> {
 
 #[cfg(test)]
 mod tests;
+
+pub mod push;

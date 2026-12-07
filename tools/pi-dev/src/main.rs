@@ -20,6 +20,8 @@ const HELP: &str = "\
   affected plan|deps …                           영향 범위
   supply [--since R] [--head R] [--all] [--days N]   공급망 발행일
   gate pre-push                                  push 전 관문(stdin: git이 주는 ref 줄)
+  gate red [--base R] [--head H]                 push 없이 커밋 종류별 red 증명만
+  measure <모듈…>                                시험 대상마다 지나간 함수를 잰다(영향 범위가 쓴다)
   selftest                                       검사기 자체 시험
 작업
   task <new|check|fill|test|done|add|note|edit-note|remove-note|move|close> …
@@ -71,6 +73,7 @@ fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
         "affected" => flow::affected::run(repo, args),
         "supply" => check::supply::run(repo, args),
         "gate" => flow::gate::run(repo, args),
+        "measure" => flow::measure::run(repo, args),
         "selftest" => flow::selftest::run(repo, args),
         "cache" => flow::ledger::cache(repo, args),
         "flaky" => flow::ledger::flaky(repo, args),

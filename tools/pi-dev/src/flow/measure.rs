@@ -1,0 +1,303 @@
+//! 실측 기록 만들기(2026-12-08 결정 24, QMIT 07 "실측으로 고르기"): 크레이트의 통합 시험 대상마다
+//! `-C instrument-coverage`로 돌려 지나간 함수를 남긴다. 고르기는 `affected::measured`가 한다.
+//!
+//!   cargo pi measure [모듈…]      (모듈을 안 주면 기록이 있는 모듈 — 하나도 없으면 쓰는 법)
+//!
+//! 무거운 검사와 같은 차례(`heavy`)를 쓴다. 빌드는 `target/measure`에 따로 — 보통 빌드 캐시를 흔들지 않는다.
+//! 실패한 시험 대상은 기록하지 않는다(그 대상은 이름 도달대로 돈다).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::core::args::Args;
+use crate::core::proc::Cmd;
+use crate::core::{Repo, git, util};
+use crate::flow::affected::{fp, measured};
+use crate::flow::heavy;
+use crate::model;
+
+const USAGE: &str = "쓰는 법: cargo pi measure <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
+
+/// `cargo pi measure`.
+pub fn run(repo: &Repo, mut a: Args) -> i32 {
+    let mut mods = Vec::new();
+    while let Some(m) = a.next() {
+        mods.push(m);
+    }
+    if mods.is_empty() {
+        let d = measured::dir(repo);
+        mods = std::fs::read_dir(&d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        mods.sort();
+    }
+    if mods.is_empty() {
+        println!("{USAGE}");
+        return 2;
+    }
+    let Some(tools) = llvm_tools(repo) else {
+        println!("✗ llvm-tools 가 없다 — 고치기: rustup component add llvm-tools");
+        return 1;
+    };
+    let turn = heavy::begin(repo, "measure", "실측 기록");
+    let mut fail = false;
+    for m in &mods {
+        fail |= !one(repo, m, &tools);
+    }
+    turn.finish();
+    i32::from(fail)
+}
+
+struct Tools {
+    profdata: PathBuf,
+    cov: PathBuf,
+}
+
+fn llvm_tools(repo: &Repo) -> Option<Tools> {
+    let sysroot = Cmd::new("rustc").cwd(&repo.root).args(["--print", "sysroot"]).run().stdout.trim().to_string();
+    let vv = Cmd::new("rustc").cwd(&repo.root).arg("-vV").run().stdout;
+    let host = vv.lines().find_map(|l| l.strip_prefix("host: "))?.trim().to_string();
+    let bin = Path::new(&sysroot).join("lib").join("rustlib").join(host).join("bin");
+    let exe = |n: &str| bin.join(format!("{n}{}", std::env::consts::EXE_SUFFIX));
+    let t = Tools { profdata: exe("llvm-profdata"), cov: exe("llvm-cov") };
+    (t.profdata.is_file() && t.cov.is_file()).then_some(t)
+}
+
+/// 모듈 하나를 잰다. 실패가 없으면 true.
+fn one(repo: &Repo, m: &str, tools: &Tools) -> bool {
+    let root = &repo.root;
+    let pkg = model::package(m);
+    let target_dir = root.join("target").join("measure");
+    let Ok(scratch) = util::TempDir::new("pi-measure") else { return false };
+    let instr = |c: Cmd| {
+        c.cwd(root)
+            .env("RUSTFLAGS", "-C instrument-coverage")
+            .env("CARGO_TARGET_DIR", &target_dir.to_string_lossy())
+            .env("CARGO_INCREMENTAL", "0")
+    };
+    println!("실측 {m}: 빌드(-C instrument-coverage, target/measure)");
+    let build_prof = scratch.path().join("build-%p-%m.profraw");
+    let built = instr(Cmd::new("cargo"))
+        .args(["test", "-q", "-p", &pkg, "--tests", "--no-run", "--message-format=json"])
+        .env("LLVM_PROFILE_FILE", &build_prof.to_string_lossy())
+        .run();
+    let exes = test_exes(&built.stdout);
+    if !built.ok() || exes.is_empty() {
+        println!("✗ 실측 {m}: 빌드 실패 또는 시험 대상 없음\n{}", crate::core::proc::tail(&built.stderr, 20));
+        return false;
+    }
+    // 잴 때의 글(blob)을 남긴다 — 작업 트리를 git 트리로 적으면 blob이 객체 저장소에 든다.
+    let tree = fp::work_tree(root);
+    let blobs = tree_blobs(root, &tree);
+    let out_dir = measured::dir(repo).join(m);
+    let _ = std::fs::create_dir_all(&out_dir);
+    let mut ok = true;
+    for (name, exe) in &exes {
+        let prof_dir = scratch.path().join(name);
+        let _ = std::fs::create_dir_all(&prof_dir);
+        let t0 = std::time::Instant::now();
+        let ran = instr(Cmd::new("cargo"))
+            .args(["test", "-q", "-p", &pkg, "--test", name])
+            .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
+            .run();
+        if !ran.ok() {
+            println!("✗ 실측 {m} {name}: 시험 실패 — 기록하지 않는다");
+            let _ = std::fs::remove_file(out_dir.join(format!("{name}.json")));
+            ok = false;
+            continue;
+        }
+        if ran_none(&ran.stdout) {
+            // 이 컴퓨터에서 도는 시험이 없다(`#![cfg(unix)]` 등) — 기록 없이 이름 도달대로 둔다.
+            println!("- 실측 {m} {name}: 건너뜀 — 이 컴퓨터에서 도는 시험이 없음");
+            let _ = std::fs::remove_file(out_dir.join(format!("{name}.json")));
+            continue;
+        }
+        let Some(rec) = record_of(root, tools, &prof_dir, exe, &blobs) else {
+            println!("✗ 실측 {m} {name}: 커버리지를 읽지 못했다");
+            ok = false;
+            continue;
+        };
+        let text = serde_json::to_string(&rec).unwrap_or_default();
+        if util::write(&out_dir.join(format!("{name}.json")), &text).is_err() {
+            ok = false;
+        }
+        println!("✓ 실측 {m} {name}: 파일 {}개 ({})", rec.files.len(), util::took(t0.elapsed()));
+    }
+    ok
+}
+
+/// 시험 출력에 돈 시험이 하나도 없다(`running 0 tests`뿐).
+fn ran_none(out: &str) -> bool {
+    let counts: Vec<&str> = out.lines().filter_map(|l| l.strip_prefix("running ")).collect();
+    !counts.is_empty() && counts.iter().all(|c| c.starts_with("0 tests"))
+}
+
+/// `cargo test --no-run --message-format=json` → 통합 시험 대상 이름 → 실행 파일.
+fn test_exes(json_lines: &str) -> BTreeMap<String, String> {
+    json_lines
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|v| v["reason"] == "compiler-artifact" && v["profile"]["test"] == true)
+        .filter(|v| v["target"]["kind"].as_array().is_some_and(|k| k.iter().any(|x| x == "test")))
+        .filter_map(|v| Some((v["target"]["name"].as_str()?.to_string(), v["executable"].as_str()?.to_string())))
+        .collect()
+}
+
+fn tree_blobs(root: &Path, tree: &str) -> BTreeMap<String, String> {
+    git::run(root, &["ls-tree", "-r", "--full-tree", tree, "--", "crates"])
+        .stdout
+        .lines()
+        .filter_map(|l| {
+            let (meta, path) = l.split_once('\t')?;
+            Some((path.to_string(), meta.split_whitespace().nth(2)?.to_string()))
+        })
+        .collect()
+}
+
+fn record_of(
+    root: &Path,
+    tools: &Tools,
+    prof_dir: &Path,
+    exe: &str,
+    blobs: &BTreeMap<String, String>,
+) -> Option<measured::Record> {
+    let raws: Vec<String> = std::fs::read_dir(prof_dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "profraw"))
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    if raws.is_empty() {
+        return None;
+    }
+    let data = prof_dir.join("merged.profdata");
+    let merged = Cmd::new(&tools.profdata.to_string_lossy())
+        .args(["merge", "-sparse", "-o", &data.to_string_lossy()])
+        .args(raws)
+        .run();
+    if !merged.ok() {
+        return None;
+    }
+    let ex = Cmd::new(&tools.cov.to_string_lossy())
+        .args(["export", "-format=text", "-skip-expansions", "-ignore-filename-regex", r"(\.cargo|rustlib|rustc)[\\/]"])
+        .arg(format!("-instr-profile={}", data.to_string_lossy()))
+        .arg(exe)
+        .run();
+    if !ex.ok() {
+        return None;
+    }
+    let funcs = functions(&ex.stdout, root)?;
+    let files = funcs
+        .into_iter()
+        .filter_map(|(f, (hit, all))| {
+            let blob = blobs.get(&f)?.clone();
+            Some((f, measured::FileRec { blob, hit: ranges(hit), all: ranges(all) }))
+        })
+        .collect();
+    Some(measured::Record { at: util::now_iso(), files })
+}
+
+type Spans = BTreeSet<(u32, u32)>;
+
+/// llvm-cov export JSON → 저장소 경로(`crates/…`) → (지나간 함수, 모든 함수) 줄 범위.
+fn functions(json: &str, root: &Path) -> Option<BTreeMap<String, (Spans, Spans)>> {
+    let v: Value = serde_json::from_str(json).ok()?;
+    let prefix = root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase() + "/";
+    let mut out: BTreeMap<String, (Spans, Spans)> = BTreeMap::new();
+    for d in v["data"].as_array()? {
+        for f in d["functions"].as_array().into_iter().flatten() {
+            let Some(file) = f["filenames"].get(0).and_then(Value::as_str) else { continue };
+            let norm = file.replace('\\', "/");
+            let Some(rel) = norm.to_lowercase().starts_with(&prefix).then(|| norm[prefix.len()..].to_string()) else {
+                continue;
+            };
+            if !rel.starts_with("crates/") {
+                continue;
+            }
+            let regions = f["regions"].as_array().into_iter().flatten().filter_map(Value::as_array);
+            let lines: Vec<(u32, u32)> = regions
+                .filter(|r| r.get(5).and_then(Value::as_u64) == Some(0))
+                .filter_map(|r| Some((u32::try_from(r[0].as_u64()?).ok()?, u32::try_from(r[2].as_u64()?).ok()?)))
+                .collect();
+            let (Some(s), Some(e)) = (lines.iter().map(|x| x.0).min(), lines.iter().map(|x| x.1).max()) else {
+                continue;
+            };
+            let e2 = out.entry(rel).or_default();
+            e2.1.insert((s, e));
+            if f["count"].as_u64().unwrap_or(0) > 0 {
+                e2.0.insert((s, e));
+            }
+        }
+    }
+    Some(out)
+}
+
+/// 겹치거나 같은 범위를 합친다(제네릭은 같은 함수가 여러 번 나온다).
+fn ranges(s: Spans) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = Vec::new();
+    for (a, b) in s {
+        match out.last_mut() {
+            Some(l) if a <= l.1 => l.1 = l.1.max(b),
+            _ => out.push((a, b)),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_integration_test_executables_only() {
+        let j = r#"{"reason":"compiler-artifact","profile":{"test":true},"target":{"name":"flow","kind":["test"]},"executable":"C:/t/flow-1.exe"}
+{"reason":"compiler-artifact","profile":{"test":true},"target":{"name":"pi_ai","kind":["lib"]},"executable":"C:/t/pi_ai-2.exe"}
+{"reason":"compiler-artifact","profile":{"test":false},"target":{"name":"pi_ai","kind":["lib"]},"executable":null}
+{"reason":"build-finished","success":true}"#;
+        assert_eq!(test_exes(j), BTreeMap::from([("flow".to_string(), "C:/t/flow-1.exe".to_string())]));
+    }
+
+    #[test]
+    fn functions_keep_repo_crates_with_hit_and_all_spans() {
+        let j = r#"{"data":[{"functions":[
+          {"name":"a","count":3,"filenames":["C:\\r\\crates\\ai\\src\\caps.rs"],"regions":[[10,1,14,2,3,0,0,0],[12,5,12,9,0,0,0,0],[1,1,99,1,0,1,0,1]]},
+          {"name":"b","count":0,"filenames":["C:\\r\\crates\\ai\\src\\caps.rs"],"regions":[[20,1,25,2,0,0,0,0]]},
+          {"name":"b","count":2,"filenames":["C:\\r\\crates\\ai\\src\\caps.rs"],"regions":[[20,1,25,2,2,0,0,0]]},
+          {"name":"c","count":1,"filenames":["C:\\r\\tools\\x.rs"],"regions":[[1,1,2,2,1,0,0,0]]},
+          {"name":"d","count":1,"filenames":["C:\\Users\\u\\.cargo\\registry\\x.rs"],"regions":[[1,1,2,2,1,0,0,0]]}
+        ]}]}"#;
+        let f = functions(j, Path::new("C:\\r")).unwrap();
+        assert_eq!(f.len(), 1, "{f:?}");
+        let (hit, all) = &f["crates/ai/src/caps.rs"];
+        assert_eq!(ranges(hit.clone()), [(10, 14), (20, 25)], "제네릭 사본 하나라도 지나가면 지나간 것");
+        assert_eq!(ranges(all.clone()), [(10, 14), (20, 25)]);
+    }
+
+    #[test]
+    fn no_tests_ran_only_when_every_binary_ran_zero() {
+        assert!(ran_none(
+            "
+running 0 tests
+
+test result: ok. 0 passed;"
+        ));
+        assert!(!ran_none(
+            "running 0 tests
+running 3 tests
+..."
+        ));
+        assert!(!ran_none(""), "출력을 못 읽으면 돈 것으로 본다");
+    }
+
+    #[test]
+    fn ranges_merge_overlaps() {
+        assert_eq!(ranges(BTreeSet::from([(1, 5), (3, 8), (10, 12)])), [(1, 8), (10, 12)]);
+    }
+}

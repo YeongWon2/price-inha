@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Act, Ctx, TaskView, git_sub, judge};
+use super::{Act, Ctx, TaskView, code_owner, git_sub, judge};
 use crate::model::Graph;
 
 const GRAPH: &str = r"
@@ -30,7 +30,13 @@ fn task(pending: &[(&str, &str, bool)]) -> TaskView {
     TaskView {
         id: "2026-12-06-x".into(),
         pending: pending.iter().map(|(i, m, l)| ((*i).to_string(), (*m).to_string(), *l)).collect(),
+        modules: pending.iter().map(|(_, m, _)| (*m).to_string()).collect(),
     }
+}
+
+/// 남은 일 없이 모듈만 다루는 작업(할 일을 다 끝낸 작업).
+fn task_on(modules: &[&str]) -> TaskView {
+    TaskView { modules: modules.iter().map(|m| (*m).to_string()).collect(), ..task(&[]) }
 }
 
 fn rule(c: &Ctx, a: &Act) -> Option<&'static str> {
@@ -53,8 +59,20 @@ fn intake_blocks_crates_without_task_but_not_docs_or_tools() {
     assert_eq!(rule(&c, &edit("tools/pi-dev/src/main.rs")), None);
     assert_eq!(rule(&c, &edit("AGENTS.md")), None);
     let mut c2 = ctx();
-    c2.tasks.push(task(&[]));
+    c2.tasks.push(task_on(&["store"]));
     assert_eq!(rule(&c2, &edit("crates/store/src/lib.rs")), None);
+}
+
+#[test]
+fn scope_blocks_modules_no_task_covers() {
+    let mut c = ctx();
+    c.tasks.push(task_on(&["ai"]));
+    assert_eq!(rule(&c, &edit("crates/store/src/lib.rs")), Some("order-scope"));
+    assert_eq!(rule(&c, &edit("crates/ai/src/lib.rs")), None);
+    // push 관문도 같은 함수로 본다.
+    assert_eq!(code_owner(&c.graph, &c.tasks, "crates/store/src/lib.rs").map(|b| b.rule), Some("order-scope"));
+    assert_eq!(code_owner(&c.graph, &[], "crates/ai/src/lib.rs").map(|b| b.rule), Some("order-intake"));
+    assert_eq!(code_owner(&c.graph, &[], "tools/pi-dev/src/main.rs"), None);
 }
 
 #[test]
@@ -89,7 +107,7 @@ fn progress_and_ledger_only_by_command() {
 #[test]
 fn locked_test_files_cannot_change() {
     let mut c = ctx();
-    c.tasks.push(task(&[]));
+    c.tasks.push(task_on(&["store"]));
     c.locked_files.insert(("crates/store/tests/t.rs".into(), "2026-12-06-x 1-1".into()));
     let b = judge(&c, &edit("crates/store/tests/t.rs"));
     assert_eq!(b.as_ref().map(|b| b.rule), Some("order-tests-locked"));

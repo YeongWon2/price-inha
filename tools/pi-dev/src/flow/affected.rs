@@ -9,6 +9,7 @@ pub mod graph;
 pub mod items;
 pub mod lock;
 pub mod manifest;
+pub mod measured;
 mod root;
 pub mod runtime;
 pub mod targets;

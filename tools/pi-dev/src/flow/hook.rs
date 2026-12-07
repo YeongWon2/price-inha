@@ -68,16 +68,14 @@ fn tasks(repo: &Repo) -> Vec<(TaskView, Option<SystemTime>)> {
         .map(|id| {
             let t = TaskPaths::new(repo, &id);
             let locked = task::locked_ids(&t);
-            let pending = task::load_progress(&t).map_or_default(|p| {
-                p.groups
-                    .iter()
-                    .flat_map(|(_, m, items)| {
-                        items.iter().map(|it| (it.id.clone(), m.clone(), locked.contains(&it.id)))
-                    })
-                    .collect()
-            });
+            let progress = task::load_progress(&t).unwrap_or_default();
+            let pending = progress
+                .groups
+                .iter()
+                .flat_map(|(_, m, items)| items.iter().map(|it| (it.id.clone(), m.clone(), locked.contains(&it.id))))
+                .collect();
             let at = std::fs::metadata(&t.progress).and_then(|m| m.modified()).ok();
-            (TaskView { id, pending }, at)
+            (TaskView { id, pending, modules: order::task_modules(&progress) }, at)
         })
         .collect()
 }
