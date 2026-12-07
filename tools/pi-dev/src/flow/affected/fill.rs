@@ -32,19 +32,7 @@ impl Ctx<'_> {
                 }
             }
             if run_tests.contains(m) {
-                match self.test_targets(m, &why[m]) {
-                    Some(t) if t.is_empty() => {
-                        run_tests.retain(|x| x != m);
-                        p.notes.push(format!(
-                            "건너뜀: 3 테스트 {m} — 까닭(바뀐 시험 대상이 없음: 지운 시험 · 읽는 시험 없음)"
-                        ));
-                    }
-                    Some(t) => {
-                        p.notes.push(format!("  시험 {m}: {} — 대상 {}개만: {}", why[m], t.len(), t.join(" ")));
-                        p.set(format!("TARGETS_{m}"), t.join(" "));
-                    }
-                    None => p.notes.push(format!("  시험 {m}: {}", why[m])),
-                }
+                self.pick_targets(p, &mut run_tests, m, &why[m]);
             }
         }
         for m in &d.existing {
@@ -87,6 +75,21 @@ impl Ctx<'_> {
         let mut env = Env { cache: &cache, ids: &mut ids, tools: &mut tools, tree: &tree, refs: &refs };
         for m in &webs {
             self.web_unit(p, m, &mut env);
+        }
+    }
+
+    /// 돌릴 시험 모듈 `m`의 까닭과 시험 대상(`TARGETS_<m>`)을 적는다. 돌릴 대상이 없으면 목록에서 뺀다.
+    fn pick_targets(&self, p: &mut Plan, run_tests: &mut Vec<String>, m: &str, why: &str) {
+        match self.test_targets(m, why) {
+            Some(t) if t.is_empty() => {
+                run_tests.retain(|x| x != m);
+                p.notes.push(format!("건너뜀: 3 테스트 {m} — 까닭(바뀐 시험 대상이 없음: 지운 시험 · 읽는 시험 없음)"));
+            }
+            Some(t) => {
+                p.notes.push(format!("  시험 {m}: {why} — 대상 {}개만: {}", t.len(), t.join(" ")));
+                p.set(format!("TARGETS_{m}"), t.join(" "));
+            }
+            None => p.notes.push(format!("  시험 {m}: {why}")),
         }
     }
 
