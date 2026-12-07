@@ -1,8 +1,8 @@
 //! 계획 채우기: 모듈마다 지문 · 캐시를 보고 돌릴 것과 건너뛸 것을 정한다.
 
-use super::fp::{self, Cache, Ids, RULE_INPUTS, Tools};
+use super::fp::{self, Cache, Ids, Tools};
 use super::web::{self, WebPlan};
-use super::{Ctx, Graph, Plan, TEST_ONLY, graph, targets};
+use super::{Ctx, Graph, OUTSIDE_READ, Plan, TEST_ONLY, graph, targets};
 use crate::core::util;
 use crate::model;
 
@@ -40,7 +40,7 @@ impl Ctx<'_> {
                 p.notes.push(format!("건너뜀: 3 테스트 {m} — 까닭(영향 없음)"));
             }
         }
-        let mut fmt_parts = ids.get(root, &tree, &rule_paths(&["crates"]));
+        let mut fmt_parts = ids.get(root, &tree, &inputs(&["crates"], &fp::RUST_RUN));
         fmt_parts.push(tools.version(root, &["rustfmt", "-V"]));
         let fmt_fp = util::digest(&fmt_parts);
         let fmt_at = cache.passed("fmt", &fmt_fp, None);
@@ -57,24 +57,59 @@ impl Ctx<'_> {
         p.set("FOCUS", self.o.focus.join(" "));
         p.set("FP_FMT", fmt_fp);
         p.set("FMT", if fmt_at.is_some() { "done" } else { "run" });
-        let install_fp = util::digest(&ids.get(root, &tree, &rule_paths(&["install.sh", "install.ps1"])));
-        p.set("FP_INSTALL", install_fp.clone());
-        let install_at = cache.passed("install", &install_fp, None);
-        let install = match (self.why_all, &install_at) {
-            (None, _) => "none",
-            (Some(_), Some(_)) => "done",
-            (Some(_), None) => "run",
-        };
-        p.set("INSTALL", install);
-        if let (Some(at), "done") = (&install_at, install) {
-            p.notes.push(format!("캐시: 11 설치 스크립트 시험 — 같은 입력으로 {at} 통과"));
-        }
+        self.install_unit(p, &mut ids, &tree, &cache);
+        self.pidev_unit(p, &mut ids, &mut tools, &tree, &cache);
         let webs: Vec<String> =
             d.existing.iter().filter(|m| model::web_dir(self.repo, m).is_some() && !wip.contains(m)).cloned().collect();
         p.set("WEB_MODS", webs.join(" "));
         let mut env = Env { cache: &cache, ids: &mut ids, tools: &mut tools, tree: &tree, refs: &refs };
         for m in &webs {
             self.web_unit(p, m, &mut env);
+        }
+    }
+
+    /// 설치 스크립트 시험(11): 전체 범위이거나 그 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀌면 돈다.
+    fn install_unit(&self, p: &mut Plan, ids: &mut Ids, tree: &str, cache: &Cache) {
+        let root = &self.repo.root;
+        let mut ins = vec!["install.sh".to_string(), "install.ps1".to_string()];
+        ins.extend(super::checker::module_files(root, &["flow", "install_test"]));
+        let f = util::digest(&ids.get(root, tree, &ins));
+        p.set("FP_INSTALL", f.clone());
+        let at = cache.passed("install", &f, None);
+        let install = match (self.why_all.is_some() || self.side.install, &at) {
+            (false, _) => "none",
+            (true, Some(_)) => "done",
+            (true, None) => "run",
+        };
+        p.set("INSTALL", install);
+        if let (Some(at), "done") = (&at, install) {
+            p.notes.push(format!("캐시: 11 설치 스크립트 시험 — 같은 입력으로 {at} 통과"));
+        }
+    }
+
+    /// 검사기 파일이 바뀌었으면 검사기 시험(`cargo test`)을 돌린다(`PIDEV`: run · done · none).
+    /// 크레이트 시험은 다시 돌지 않는다 — 검사기는 그 결과를 바꾸지 않고, 명령을 만드는 파일만 그 지문에 든다.
+    fn pidev_unit(&self, p: &mut Plan, ids: &mut Ids, tools: &mut Tools, tree: &str, cache: &Cache) {
+        let changed = &self.side.checker;
+        if changed.is_empty() {
+            p.set("PIDEV", "none");
+            return;
+        }
+        let root = &self.repo.root;
+        let ins = ["tools/pi-dev/src", "tools/pi-dev/tests", "tools/pi-dev/Cargo.toml", "tools/pi-dev/Cargo.lock"];
+        let mut parts = ids.get(root, tree, &ins);
+        parts.push(tools.version(root, &["rustc", "-vV"]));
+        let f = util::digest(&parts);
+        p.set("FP_PIDEV", f.clone());
+        let shown: Vec<&str> = changed.iter().take(5).map(String::as_str).collect();
+        let more = if changed.len() > 5 { format!(" 외 {}개", changed.len() - 5) } else { String::new() };
+        p.notes
+            .push(format!("  검사기 파일이 바뀜: {}{more} — 0b 검사기 시험(크레이트 시험은 그대로)", shown.join(" ")));
+        if let Some(at) = cache.passed("pidev", &f, None) {
+            p.notes.push(format!("캐시: 0b 검사기 시험 — 같은 입력으로 {at} 통과"));
+            p.set("PIDEV", "done");
+        } else {
+            p.set("PIDEV", "run");
         }
     }
 
@@ -93,12 +128,22 @@ impl Ctx<'_> {
         }
     }
 
-    /// 시험만 바뀐 크레이트면 바뀐 시험 대상들(모르면 `None` = 전부).
+    /// 시험만 바뀐 크레이트면 바뀐 시험 대상들, 거기에 바뀐 바깥 파일을 읽는 대상들(모르면 `None` = 전부).
     fn test_targets(&self, m: &str, why: &str) -> Option<Vec<String>> {
-        if why != TEST_ONLY || self.data.code.contains(m) || self.why_all.is_some() {
+        if self.data.code.contains(m) || self.why_all.is_some() {
             return None;
         }
-        targets::for_tests(&self.repo.root, m, &self.data.files)
+        let root = &self.repo.root;
+        let mut t: std::collections::BTreeSet<String> = match why {
+            TEST_ONLY => targets::for_tests(root, m, &self.data.files)?.into_iter().collect(),
+            OUTSIDE_READ => std::collections::BTreeSet::new(),
+            _ => return None,
+        };
+        let reads = self.outside.get(m);
+        for f in self.data.outside.iter().filter(|f| reads.is_some_and(|r| r.contains(*f))) {
+            t.extend(targets::readers_of(root, m, targets::file_name(f)));
+        }
+        Some(t.into_iter().collect())
     }
 
     fn web_unit(&self, p: &mut Plan, m: &str, env: &mut Env<'_>) {
@@ -106,7 +151,8 @@ impl Ctx<'_> {
         let wp =
             if self.why_all.is_some() { WebPlan::all() } else { web::plan(root, m, &self.data.files, &mut p.notes) };
         let w = [format!("crates/{m}/web"), format!("crates/{m}/tests/web"), format!("crates/{m}/tests/e2e")];
-        let mut parts = env.ids.get(root, env.tree, &rule_paths(&w.iter().map(String::as_str).collect::<Vec<_>>()));
+        let mut parts =
+            env.ids.get(root, env.tree, &inputs(&w.iter().map(String::as_str).collect::<Vec<_>>(), &fp::WEB_RUN));
         parts.push(env.tools.version(root, &["node", "-v"]));
         let fpw = util::digest(&parts);
         let fpe = util::digest(&[fpw.clone(), self.rust_fp(env.ids, env.tools, env.tree, m, env.refs)]);
@@ -170,7 +216,7 @@ struct Env<'a> {
     refs: &'a Graph,
 }
 
-/// 경로들 + 규칙 입력.
-fn rule_paths(first: &[&str]) -> Vec<String> {
-    first.iter().chain(RULE_INPUTS.iter()).map(|s| (*s).to_string()).collect()
+/// 경로들 + 그 검사의 명령을 만드는 검사기 파일.
+fn inputs(first: &[&str], run: &[&str]) -> Vec<String> {
+    first.iter().chain(run.iter()).map(|s| (*s).to_string()).collect()
 }

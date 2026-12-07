@@ -6,7 +6,9 @@ use crate::core::args::Args;
 use crate::core::proc::Cmd;
 use crate::core::util;
 
-/// 규칙 지문에 넣는 것: 검사기 소스 · 시험과 규칙 파일. 바뀌면 자체 시험을 다시 돌려야 한다.
+/// 규칙 지문에 넣는 것: 규칙 파일, 자체 시험(`tools/pi-dev/tests/selftest`), 자체 시험이 판정에 쓰는 검사기 파일
+/// (`checker::selftest_files` — 자체 시험이 부르는 명령에서 참조로 닿는 파일). 이것이 바뀌면 자체 시험을 다시 돌린다.
+/// 검사기의 다른 파일(훅 · 작업 흐름 · 릴리스 등)이 바뀌면 G2가 검사기 시험(0b, `cargo test`)으로 본다.
 const RULE_FILES: [&str; 7] = [
     "tools/pi-dev/Cargo.toml",
     "tools/pi-dev/Cargo.lock",
@@ -16,22 +18,20 @@ const RULE_FILES: [&str; 7] = [
     "clippy.toml",
     "deny.toml",
 ];
-const RULE_DIRS: [&str; 2] = ["tools/pi-dev/src", "tools/pi-dev/tests"];
 
-/// 검사 규칙 전체의 지문(경로 + 내용, 경로 순).
+/// 검사 규칙의 지문(경로 + 내용, 경로 순).
 #[must_use]
 pub fn rules_hash(repo: &Repo) -> String {
     let mut files: Vec<String> = RULE_FILES.iter().map(|s| (*s).to_string()).collect();
-    for d in RULE_DIRS {
-        let mut stack = vec![repo.path(d)];
-        while let Some(x) = stack.pop() {
-            for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
-                let p = e.path();
-                if p.is_dir() {
-                    stack.push(p);
-                } else {
-                    files.push(util::rel(&repo.root, &p));
-                }
+    files.extend(crate::flow::affected::checker::selftest_files(&repo.root));
+    let mut stack = vec![repo.path(crate::flow::affected::checker::SELFTEST)];
+    while let Some(x) = stack.pop() {
+        for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                files.push(util::rel(&repo.root, &p));
             }
         }
     }

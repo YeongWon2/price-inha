@@ -2,6 +2,7 @@
 //!
 //! 기준(기본 origin/main, 없으면 HEAD~1)과 작업 트리(커밋 안 된 것 · 새 파일 포함)의 차이로 고른다.
 
+pub mod checker;
 mod fill;
 pub mod fp;
 pub mod graph;
@@ -14,15 +15,22 @@ use std::fmt::Write as _;
 use crate::core::args::Args;
 use crate::core::{Repo, git, util};
 use crate::model::{self, Graph as Rules, RISK};
-use fp::{Ids, RULE_INPUTS, Tools};
+use fp::{Ids, Tools};
 use graph::{Graph, closure};
 
 /// 시험 파일만 바뀐 크레이트의 까닭 글(이 까닭이면 바뀐 시험 대상만 돈다).
 const TEST_ONLY: &str = "시험만 바뀜(그 크레이트만)";
+/// 크레이트 밖 파일(`.github/…`)만 바뀌어 그 파일을 읽는 시험 대상만 도는 까닭 글.
+const OUTSIDE_READ: &str = "읽는 바깥 파일이 바뀜(그 시험 대상만)";
+/// 크레이트 밖이지만 시험이 읽을 수 있는 파일: 바뀌면 그 파일 이름을 담은 시험 대상만 돈다.
+const OUTSIDE_PREFIXES: [&str; 1] = [".github/"];
+/// 검사기. 바뀌어도 크레이트 시험 범위는 그대로다 — 자체 시험(0, 쓰는 파일이 바뀌었을 때) · 검사기 시험(0b)이 본다.
+const CHECKER: &str = "tools/pi-dev/";
+/// 설치 스크립트. 바뀌면 설치 스크립트 시험(11)만 돈다.
+const INSTALL_FILES: [&str; 2] = ["install.sh", "install.ps1"];
 
 /// 바뀌면 전체를 도는 곳(앞부분이 같으면).
-const ALL_PREFIXES: [&str; 7] =
-    ["Cargo.toml", "clippy.toml", "tools/", ".github/", ".cargo/", "rust-toolchain", "deny.toml"];
+const ALL_PREFIXES: [&str; 6] = ["Cargo.toml", "clippy.toml", "tools/", ".cargo/", "rust-toolchain", "deny.toml"];
 /// 코드 검사와 상관없는 곳. 여기 말고 crates/ 밖에서 모르는 파일이 바뀌면 안전하게 전체를 돈다.
 const NO_CODE_PREFIXES: [&str; 4] = ["docs/", "assets/", ".githooks/", ".pipeline/"];
 const NO_CODE_FILES: [&str; 2] = [".gitignore", "LICENSE"];
@@ -69,6 +77,8 @@ struct Data {
     ignored: BTreeMap<String, String>,
     order: Vec<String>,
     existing: Vec<String>,
+    /// 바뀐 크레이트 밖 파일(`OUTSIDE_PREFIXES`).
+    outside: Vec<String>,
 }
 
 fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
@@ -110,10 +120,18 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         ignored: BTreeMap::new(),
         order: rules.order.clone(),
         existing,
+        outside: Vec::new(),
     };
     for f in files {
         if (f == "Cargo.toml" || f == "Cargo.lock") && own_versions_only(&repo.root, &start, &f) {
             continue; // 판 올리기만(우리 크레이트 판 줄) — 검사 입력이 같다
+        }
+        if f.starts_with(CHECKER) || INSTALL_FILES.contains(&f.as_str()) {
+            continue; // 크레이트 시험과 상관없다 — 0 · 0b · 11이 본다(`Side`)
+        }
+        if OUTSIDE_PREFIXES.iter().any(|p| f.starts_with(p)) {
+            d.outside.push(f);
+            continue; // 그 파일을 읽는 시험 대상만
         }
         if ALL_PREFIXES.iter().any(|p| f.starts_with(p)) {
             return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
@@ -157,6 +175,27 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
     Ok(d)
 }
 
+/// 크레이트 밖에서 바뀐 것 중 따로 보는 것(전체 범위여도 본다).
+#[derive(Default)]
+struct Side {
+    /// 바뀐 검사기 파일(0b 검사기 시험).
+    checker: Vec<String>,
+    /// 설치 스크립트 시험의 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀜.
+    install: bool,
+}
+
+fn side_changes(root: &std::path::Path, base: &str) -> Side {
+    if !git::is_commit(root, base) {
+        return Side::default();
+    }
+    let files = changed_files(root, base).1;
+    let install_in = checker::module_files(root, &["flow", "install_test"]);
+    Side {
+        install: files.iter().any(|f| INSTALL_FILES.contains(&f.as_str()) || install_in.contains(f)),
+        checker: files.into_iter().filter(|f| f.starts_with(CHECKER)).collect(),
+    }
+}
+
 /// 기준 ref: 준 것, 없으면 origin/main, 그것도 없으면 HEAD~1.
 #[must_use]
 pub fn default_base(repo: &Repo, base: Option<&str>) -> String {
@@ -191,6 +230,7 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
             ignored: BTreeMap::new(),
             order: rules.order.clone(),
             existing,
+            outside: Vec::new(),
         }
     });
     let rev = graph::reverse(&repo.root);
@@ -209,7 +249,10 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
     if let Some(w) = &why_all {
         p.notes.push(format!("범위: 전체 — {w}"));
     }
-    let ctx = Ctx { repo, o, why_all: why_all.as_deref(), data: &data, rev: &rev, fwd: &fwd };
+    let side = side_changes(&repo.root, &base);
+    let outside = targets::outside_reads(&repo.root, &data.existing, &OUTSIDE_PREFIXES);
+    let ctx =
+        Ctx { repo, o, why_all: why_all.as_deref(), data: &data, rev: &rev, fwd: &fwd, side: &side, outside: &outside };
     ctx.fill(&mut p);
     Ok(p)
 }
@@ -221,6 +264,10 @@ struct Ctx<'a> {
     data: &'a Data,
     rev: &'a Graph,
     fwd: &'a Graph,
+    /// 크레이트 밖에서 바뀐 검사기 · 설치 스크립트.
+    side: &'a Side,
+    /// 크레이트 → 그 시험이 읽는 크레이트 밖 파일.
+    outside: &'a Graph,
 }
 
 impl Ctx<'_> {
@@ -257,6 +304,14 @@ impl Ctx<'_> {
                 }
             }
         }
+        for f in &d.outside {
+            for (m, files) in self.outside {
+                let in_focus = self.o.focus.is_empty() || self.o.focus.contains(m);
+                if files.contains(f) && in_focus {
+                    why.entry(m.clone()).or_insert_with(|| OUTSIDE_READ.into());
+                }
+            }
+        }
         for r in RISK {
             let r = r.to_string();
             if d.existing.contains(&r) && !self.o.wip.contains(&r) && !d.code.contains(&r) {
@@ -279,7 +334,9 @@ impl Ctx<'_> {
         let mut deps = closure(&[m], self.fwd);
         deps.extend(refs.get(m).into_iter().flatten().cloned());
         let mut paths: Vec<String> = deps.iter().map(|x| format!("crates/{x}")).collect();
-        paths.extend(fp::ROOT_INPUTS.iter().chain(RULE_INPUTS.iter()).map(|s| (*s).to_string()));
+        paths.extend(self.outside.get(m).into_iter().flatten().cloned());
+        paths.extend(fp::ROOT_INPUTS.iter().map(|s| (*s).to_string()));
+        paths.extend(fp::RUST_RUN.iter().map(|s| (*s).to_string()));
         let root = &self.repo.root;
         let mut parts = ids.get(root, tree, &paths);
         parts.push(tools.version(root, &["rustc", "-vV"]));
@@ -292,6 +349,7 @@ const USAGE: &str = "\
 cargo pi affected plan [--full] [--no-cache] [--base <ref>] [--focus a,b] [--wip c,d]   검사 계획
 cargo pi affected mods [--base <ref>] [--focus a,b] [--wip c,d]   돌릴 Rust 시험 모듈 한 줄(ALL · 빈 줄 · 모듈들)
 cargo pi affected deps <모듈>                기대는 모듈 · 파일을 읽는 모듈
+cargo pi affected checker                    자체 시험 도장에 드는 검사기 파일(+)과 0b 검사기 시험만 보는 파일(-)
 cargo pi affected tree-fp <경로…>            작업 트리에서 그 경로들의 지문
 cargo pi affected record <단위> <지문> [항목…]  통과한 검사 단위를 캐시에 적기
 ";
@@ -360,6 +418,16 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
             }
             Ok(format!("{}\n", plan(repo, &o)?.get("ALL_TEST_MODS")))
         }
+        "checker" => {
+            a.rest()?;
+            let inside = checker::selftest_files(&repo.root);
+            let all = checker::Src::load(&repo.root).all();
+            Ok(all.into_iter().fold(String::new(), |mut out, f| {
+                let f = format!("{}/{f}", checker::SRC);
+                let _ = writeln!(out, "{} {f}", if inside.contains(&f) { "+" } else { "-" });
+                out
+            }))
+        }
         "deps" => {
             let m = a.next().ok_or(USAGE)?;
             Ok(format!("{}\n", deps(repo, &m)?))
@@ -400,7 +468,7 @@ pub fn tree_fp(repo: &Repo, paths: &[String]) -> String {
     let tree = fp::work_tree(&repo.root);
     let mut ids = Ids::default();
     let mut parts = ids.get(&repo.root, &tree, paths);
-    parts.extend(ids.get(&repo.root, &tree, &RULE_INPUTS));
+    parts.extend(ids.get(&repo.root, &tree, &fp::RULE_INPUTS));
     util::digest(&parts)
 }
 

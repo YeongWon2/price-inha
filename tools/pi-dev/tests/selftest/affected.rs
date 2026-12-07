@@ -45,10 +45,29 @@ pub fn cases(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 범위: 검사기 소스를 고치면 전체",
+        "영향 범위: 검사기 소스를 고치면 크레이트 시험 없이 검사기 시험(0b)만",
         |f| f.append("tools/pi-dev/src/main.rs", "// 고침"),
-        |f| mods_is(f, "ALL"),
-        &["맞음"],
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=''", "PIDEV=run", "검사기 파일이 바뀜: tools/pi-dev/src/main.rs"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 설치 스크립트를 고치면 크레이트 시험 없이 설치 스크립트 시험(11)만",
+        |f| f.append("install.sh", "# 고침"),
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=''", "INSTALL=run", "PIDEV=none"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 크레이트 밖 파일(.github)이 바뀌면 그 파일을 읽는 시험 대상만",
+        |f| {
+            f.write("crates/server/tests/wf.rs", "#[test]\nfn reads() {\n    let _ = \"release.yml\";\n}\n");
+            f.git(&["add", "crates/server/tests/wf.rs"]);
+            f.git(&["commit", "-qm", "워크플로를 읽는 시험"]);
+            f.write(".github/workflows/release.yml", "name: release\n");
+        },
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=server", "TARGETS_server=wf", "읽는 바깥 파일이 바뀜"],
         false,
     );
     fx.case(
@@ -222,7 +241,19 @@ fn cache(fx: &Fx) {
         false,
     );
     fx.case(
-        "캐시: 검사기 소스가 바뀌면 캐시가 무효다",
+        "캐시: 크레이트 검사 명령을 만드는 검사기 파일이 바뀌면 그 캐시가 무효다",
+        |_| {},
+        |f| {
+            let first = f.pi(&["verify"]);
+            f.write("tools/pi-dev/src/flow/verify/rust.rs", "// 가짜 검사 명령.\n");
+            let (c, out) = f.pi(&["verify"]);
+            (first.0.max(c), out)
+        },
+        &["✓ 3 테스트: store", "✓ 1 모양 (cargo fmt) ("],
+        false,
+    );
+    fx.case(
+        "캐시: 검사기의 다른 파일이 바뀌어도 크레이트 캐시는 그대로다",
         |_| {},
         |f| {
             let first = f.pi(&["verify"]);
@@ -230,7 +261,7 @@ fn cache(fx: &Fx) {
             let (c, out) = f.pi(&["verify"]);
             (first.0.max(c), out)
         },
-        &["✓ 3 테스트: store", "✓ 1 모양"],
+        &["✓ 3 테스트 — 캐시", "✓ 2 clippy — 캐시", "✓ 1 모양 (cargo fmt) — 캐시"],
         false,
     );
     fx.case(

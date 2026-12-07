@@ -37,6 +37,55 @@ pub fn for_tests(root: &Path, m: &str, files: &[String]) -> Option<Vec<String>> 
     Some(out.into_iter().collect())
 }
 
+/// 크레이트 `m`의 시험 대상 중 글에 `needle`(바깥 파일 이름)을 담은 것.
+#[must_use]
+pub fn readers_of(root: &Path, m: &str, needle: &str) -> Vec<String> {
+    readers(&root.join(format!("crates/{m}/tests")), needle)
+}
+
+/// 파일 이름(경로 끝).
+#[must_use]
+pub fn file_name(p: &str) -> &str {
+    p.rsplit('/').next().unwrap_or(p)
+}
+
+/// 크레이트마다 그 시험이 읽는 크레이트 밖 파일(`dirs` 아래, 시험 글에 파일 이름이 나오는 것).
+/// 그 파일들은 크레이트 시험 지문에 들어간다 — 바뀌면 캐시가 맞지 않는다.
+#[must_use]
+pub fn outside_reads(root: &Path, mods: &[String], dirs: &[&str]) -> super::Graph {
+    let mut files = Vec::new();
+    for d in dirs {
+        let mut stack = vec![root.join(d.trim_end_matches('/'))];
+        while let Some(x) = stack.pop() {
+            for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else {
+                    files.push(crate::core::util::rel(root, &p));
+                }
+            }
+        }
+    }
+    let mut out = super::Graph::new();
+    if files.is_empty() {
+        return out;
+    }
+    for m in mods {
+        let texts: Vec<String> = all_targets(&root.join(format!("crates/{m}/tests")))
+            .into_iter()
+            .flat_map(|(_, fs)| fs)
+            .filter_map(|f| std::fs::read(f).ok().map(|b| String::from_utf8_lossy(&b).into_owned()))
+            .collect();
+        for f in &files {
+            if texts.iter().any(|t| t.contains(file_name(f))) {
+                out.entry(m.clone()).or_default().insert(f.clone());
+            }
+        }
+    }
+    out
+}
+
 /// 시험 대상 이름들(`tests/x.rs` · `tests/d/main.rs`).
 fn all_targets(tdir: &Path) -> Vec<(String, Vec<std::path::PathBuf>)> {
     let Ok(rd) = std::fs::read_dir(tdir) else { return Vec::new() };
@@ -83,7 +132,7 @@ fn readers(tdir: &Path, name: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::for_tests;
+    use super::{for_tests, outside_reads, readers_of};
     use std::path::{Path, PathBuf};
 
     fn tree(files: &[(&str, &str)]) -> PathBuf {
@@ -117,6 +166,24 @@ mod tests {
         assert_eq!(got(&["crates/a/tests/e2e/x.spec.ts"]), Some(s(&["two"])));
         assert_eq!(got(&["crates/a/tests/one.rs", "crates/a/tests/gone.rs"]), Some(s(&["one"])));
         assert_eq!(got(&["crates/a/tests/helpers/mod.rs"]), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn finds_tests_reading_outside_files() {
+        let root = tree(&[
+            ("crates/a/tests/wf.rs", "let p = \".github/workflows/release.yml\";"),
+            ("crates/a/tests/other.rs", ""),
+            ("crates/b/tests/t.rs", ""),
+            (".github/workflows/release.yml", ""),
+            (".github/dependabot.yml", ""),
+        ]);
+        let mods = s(&["a", "b"]);
+        let reads = outside_reads(&root, &mods, &[".github/"]);
+        assert_eq!(reads.len(), 1, "{reads:?}");
+        assert!(reads["a"].contains(".github/workflows/release.yml"));
+        assert!(!reads["a"].contains(".github/dependabot.yml"));
+        assert_eq!(readers_of(&root, "a", "release.yml"), s(&["wf"]));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

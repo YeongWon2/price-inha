@@ -65,7 +65,7 @@ pub fn pwsh_runs(t: &mut T) {
     let made = util::write(&wz.join("stage").join(wn).join("price-inha.exe"), "fake\n").is_ok()
         && std::fs::create_dir_all(wz.join("la")).is_ok()
         && Cmd::new("zip").cwd(&wz.join("stage")).args(["-qr"]).arg(zip.to_string_lossy()).arg(wn).run().ok()
-        && crate::flow::release::sha256_line(&zip).and_then(|l| util::write(&sha, &l)).is_ok();
+        && util::sha256_line(&zip).and_then(|l| util::write(&sha, &l)).is_ok();
     if !made {
         t.bad("pwsh: 가짜 윈도 묶음을 만들지 못했다");
         return;

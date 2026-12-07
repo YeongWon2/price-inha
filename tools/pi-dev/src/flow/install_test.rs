@@ -129,7 +129,7 @@ pub fn make_release(dir: &Path, ver: &str, body: Option<&str>) -> Result<PathBuf
     if !o.ok() {
         return Err(format!("tar: {}", o.combined().trim()));
     }
-    util::write(&dir.join(format!("{name}.tar.gz.sha256")), &crate::flow::release::sha256_line(&tgz)?)?;
+    util::write(&dir.join(format!("{name}.tar.gz.sha256")), &util::sha256_line(&tgz)?)?;
     Ok(tgz)
 }
 

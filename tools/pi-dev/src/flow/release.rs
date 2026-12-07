@@ -10,6 +10,8 @@
 mod all;
 mod ci;
 
+pub use crate::core::util::sha256_line;
+
 use std::path::{Path, PathBuf};
 
 use crate::core::args::Args;
@@ -297,13 +299,6 @@ fn readme_excerpt(text: &str) -> String {
         }
     }
     out
-}
-
-/// "<해시>  <이름>\n" — sha256sum · shasum -a 256 과 같은 꼴.
-pub fn sha256_line(path: &Path) -> Result<String, String> {
-    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let n = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(format!("{}  {n}\n", util::sha256_hex(&b)))
 }
 
 fn pack(repo: &Repo, dry: bool, k: &Pack<'_>) -> Result<(), String> {

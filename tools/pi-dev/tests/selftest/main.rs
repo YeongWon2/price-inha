@@ -165,11 +165,12 @@ impl Fx {
         expect: &[&str],
         should_fail: bool,
     ) {
+        let t0 = std::time::Instant::now();
         self.reset();
         mutate(self);
         let (code, out) = run(self);
         let good = (code != 0) == should_fail && expect.iter().all(|e| out.contains(e));
-        println!("{} {name}", if good { "✓" } else { "✗" });
+        println!("{} {name} ({:.1}초)", if good { "✓" } else { "✗" }, t0.elapsed().as_secs_f64());
         if !good {
             println!("    기대: {} + {expect:?} / 실제 종료 코드 {code}", if should_fail { "실패" } else { "통과" });
             let lines: Vec<&str> = out.trim().lines().collect();
@@ -209,7 +210,7 @@ fn build(fx: &Fx) {
         fx.write(f, &std::fs::read_to_string(r.join(f)).unwrap_or_default());
     }
     copy_dir(&r.join("docs/domain"), &fx.p("docs/domain"));
-    // 검사기 자리: 바뀌면 영향 범위가 전체이고 규칙 지문(캐시 키)이 바뀐다(PD18 · PD32).
+    // 검사기 자리: 바뀌어도 크레이트 시험 범위 · 캐시는 그대로이고 0b 검사기 시험이 돈다(2026-12-07 결정).
     fx.write("tools/pi-dev/src/main.rs", "// 가짜 검사기.\n");
     for (name, dir) in crates() {
         fx.write(
