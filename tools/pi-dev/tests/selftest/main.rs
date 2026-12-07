@@ -84,6 +84,8 @@ pub struct Fx {
     /// 임시 폴더(가짜 저장소 · vendor · 시험 파일).
     pub tmp: PathBuf,
     pub results: std::cell::RefCell<Vec<(bool, String)>>,
+    /// 경우마다 걸린 초 — 끝에 느린 것부터 보여 준다.
+    pub times: std::cell::RefCell<Vec<(f64, String)>>,
 }
 
 impl Fx {
@@ -170,7 +172,9 @@ impl Fx {
         mutate(self);
         let (code, out) = run(self);
         let good = (code != 0) == should_fail && expect.iter().all(|e| out.contains(e));
-        println!("{} {name} ({:.1}초)", if good { "✓" } else { "✗" }, t0.elapsed().as_secs_f64());
+        let secs = t0.elapsed().as_secs_f64();
+        println!("{} {name} ({secs:.1}초)", if good { "✓" } else { "✗" });
+        self.times.borrow_mut().push((secs, name.to_string()));
         if !good {
             println!("    기대: {} + {expect:?} / 실제 종료 코드 {code}", if should_fail { "실패" } else { "통과" });
             let lines: Vec<&str> = out.trim().lines().collect();
@@ -265,7 +269,7 @@ fn selftest() {
     }
     let tmp = std::env::temp_dir().join(format!("pi-selftest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let fx = Fx { dir: tmp.join("repo"), tmp: tmp.clone(), results: std::cell::RefCell::new(Vec::new()) };
+    let fx = Fx { dir: tmp.join("repo"), tmp: tmp.clone(), results: Default::default(), times: Default::default() };
     let _ = std::fs::create_dir_all(&fx.dir);
     let before = real_repo_state();
     build(&fx);
@@ -283,6 +287,12 @@ fn selftest() {
     assert_eq!(real_repo_state(), before, "자체 시험이 진짜 저장소를 바꿨다");
     let res = fx.results.borrow();
     let bad: Vec<&str> = res.iter().filter(|(ok, _)| !ok).map(|(_, n)| n.as_str()).collect();
+    let mut times = fx.times.borrow().clone();
+    times.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("\n느린 경우 (전체 {:.0}초):", times.iter().map(|t| t.0).sum::<f64>());
+    for (secs, name) in times.iter().take(5) {
+        println!("  {secs:.1}초  {name}");
+    }
     println!("\n자체 시험 {}개 중 {}개 통과", res.len(), res.len() - bad.len());
     assert!(bad.is_empty(), "실패: {}", bad.join(" / "));
 }

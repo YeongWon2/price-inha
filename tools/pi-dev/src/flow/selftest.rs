@@ -62,7 +62,8 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
     println!("검사기 자체 시험: cargo test (tools/pi-dev)");
     let code = Cmd::new("cargo")
         .cwd(&repo.root)
-        .args(["test", "-q", "--manifest-path", "tools/pi-dev/Cargo.toml"]) // dev 판: 돌고 있는 release 실행 파일을 덮지 않는다(윈도)
+        // dev 판: 돌고 있는 release 실행 파일을 덮지 않는다(윈도). --nocapture: 경우마다 걸린 시간을 바로 보인다.
+        .args(["test", "-q", "--manifest-path", "tools/pi-dev/Cargo.toml", "--", "--nocapture"])
         .env("PI_SELFTEST", "1")
         .status();
     if code != 0 {

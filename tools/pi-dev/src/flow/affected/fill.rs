@@ -31,8 +31,9 @@ impl Ctx<'_> {
                     list.push(m.clone());
                 }
             }
-            if run_tests.contains(m) {
-                self.pick_targets(p, &mut run_tests, m, &why[m]);
+            // 시험이 캐시여도 clippy가 돌면 대상을 고른다 — 고르지 않으면 clippy가 크레이트 전체를 본다.
+            if run_tests.contains(m) || run_clippy.contains(m) {
+                self.pick_targets(p, [&mut run_tests, &mut run_clippy], m, &why[m]);
             }
         }
         for m in &d.existing {
@@ -114,11 +115,15 @@ impl Ctx<'_> {
     }
 
     /// 돌릴 시험 모듈 `m`의 까닭과 시험 대상(`TARGETS_<m>`)을 적는다. 돌릴 대상이 없으면 목록에서 뺀다.
-    fn pick_targets(&self, p: &mut Plan, run_tests: &mut Vec<String>, m: &str, why: &str) {
+    fn pick_targets(&self, p: &mut Plan, runs: [&mut Vec<String>; 2], m: &str, why: &str) {
         match self.test_targets(m, why) {
             Some(t) if t.is_empty() => {
-                run_tests.retain(|x| x != m);
-                p.notes.push(format!("건너뜀: 3 테스트 {m} — 까닭(바뀐 시험 대상이 없음: 지운 시험 · 읽는 시험 없음)"));
+                for r in runs {
+                    r.retain(|x| x != m);
+                }
+                p.notes.push(format!(
+                    "건너뜀: 3 테스트 · 2 clippy {m} — 까닭(바뀐 시험 대상이 없음: 지운 시험 · 읽는 시험 없음)"
+                ));
             }
             Some(t) => {
                 p.notes.push(format!("  시험 {m}: {why} — 대상 {}개만: {}", t.len(), t.join(" ")));
