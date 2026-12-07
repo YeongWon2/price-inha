@@ -34,6 +34,7 @@ fn target_args(t: &str) -> Vec<String> {
     match t {
         "lib" => vec!["--lib".into()],
         "bins" => vec!["--bins".into()],
+        "doc" => vec!["--doc".into()],
         _ => vec!["--test".into(), t.into()],
     }
 }
@@ -106,6 +107,16 @@ fn note_flaky(repo: &Repo, m: &str, name: &str) {
 
 /// 한 모듈의 시험: (통과?, 글, 흔들린 시험들).
 fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) {
+    // `--doc`은 다른 대상과 한 명령에 못 넣는다 — 나머지를 돌린 뒤 따로 한 번.
+    let rest: Vec<String> = targets.iter().filter(|t| *t != "doc").cloned().collect();
+    if rest.len() < targets.len() && !rest.is_empty() {
+        let (ok, msg, flaky) = one(repo, m, &rest);
+        if !ok {
+            return (ok, msg, flaky);
+        }
+        let (ok2, msg2, flaky2) = one(repo, m, &["doc".to_string()]);
+        return (ok2, format!("{msg} · 문서 시험 {msg2}"), flaky.into_iter().chain(flaky2).collect());
+    }
     let mut args: Vec<String> = vec!["test".into(), "-p".into(), package(m)];
     args.extend(targets.iter().flat_map(|t| target_args(t)));
     args.push("--no-fail-fast".into());
@@ -159,8 +170,13 @@ pub fn run_mods(repo: &Repo, mods: &[(String, Vec<String>)]) -> (bool, Vec<Strin
         builds.push(b);
     }
     for (m, targets) in mods.iter().filter(|(_, t)| !t.is_empty()) {
+        // 문서 시험(`doc`)은 미리 짓지 않는다 — 돌릴 때 짓는다.
+        let pre: Vec<&String> = targets.iter().filter(|t| *t != "doc").collect();
+        if pre.is_empty() {
+            continue;
+        }
         let mut b: Vec<String> = vec!["test".into(), "--no-run".into(), "-p".into(), package(m)];
-        b.extend(targets.iter().flat_map(|t| target_args(t)));
+        b.extend(pre.iter().flat_map(|t| target_args(t)));
         builds.push(b);
     }
     let t0 = std::time::Instant::now();

@@ -6,6 +6,7 @@ pub mod checker;
 mod fill;
 pub mod fp;
 pub mod graph;
+pub mod items;
 pub mod lock;
 pub mod manifest;
 mod root;
@@ -23,6 +24,9 @@ use graph::{Graph, closure};
 
 /// 시험 파일만 바뀐 크레이트의 까닭 글(이 까닭이면 바뀐 시험 대상만 돈다).
 const TEST_ONLY: &str = "시험만 바뀜(그 크레이트만)";
+/// 크레이트 코드가 바뀐 까닭 글 · 기대는 크레이트 까닭 글의 앞부분(이 둘은 바뀐 항목에 닿는 대상만 돈다).
+const CODE_CHANGED: &str = "코드가 바뀜";
+const REV_DEP: &str = "기댐(";
 /// 크레이트 밖 파일(`.github/…`)만 바뀌어 그 파일을 읽는 시험 대상만 도는 까닭 글.
 const OUTSIDE_READ: &str = "읽는 바깥 파일이 바뀜(그 시험 대상만)";
 /// 크레이트 밖이지만 시험이 읽을 수 있는 파일: 바뀌면 그 파일 이름을 담은 시험 대상만 돈다.
@@ -86,6 +90,8 @@ struct Data {
     deps: BTreeSet<String>,
     /// `clippy.toml`이 바뀜: clippy만 모든 크레이트에서 다시(시험은 그대로).
     clippy_all: bool,
+    /// 기준 커밋(바뀐 파일의 옛 글을 읽는다).
+    start: String,
 }
 
 fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
@@ -115,6 +121,7 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         outside: Vec::new(),
         deps: BTreeSet::new(),
         clippy_all: false,
+        start: start.clone(),
     };
     for f in files {
         if root::classify(repo, &start, o, &mut d, &f)? {
@@ -218,6 +225,7 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
             outside: Vec::new(),
             deps: BTreeSet::new(),
             clippy_all: false,
+            start: base.clone(),
         }
     });
     let rev = graph::reverse(&repo.root);
@@ -267,7 +275,7 @@ impl Ctx<'_> {
             let r = match () {
                 () if self.why_all.is_some() => "전체",
                 () if d.deps.contains(c) && !own_files => "쓰는 의존이 바뀜(Cargo.toml · Cargo.lock)",
-                () => "코드가 바뀜",
+                () => CODE_CHANGED,
             };
             why.insert(c.clone(), r.to_string());
         }
@@ -280,7 +288,7 @@ impl Ctx<'_> {
                 let c = v.key();
                 let src: Vec<&str> =
                     code.iter().filter(|x| closure(&[x.as_str()], self.rev).contains(c)).map(|x| x.as_str()).collect();
-                v.insert(format!("기댐({})", src.join(", ")));
+                v.insert(format!("{REV_DEP}{})", src.join(", ")));
             }
         }
         let mut ref_users = Graph::new();

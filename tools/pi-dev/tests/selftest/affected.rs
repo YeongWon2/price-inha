@@ -251,6 +251,7 @@ fn tests(fx: &Fx) {
         &["대상 1개만: t", "2b clippy (바뀐 시험 1개만): secrets", "✓ 3 테스트: secrets (t)", "G2 통과 (모두 "],
         false,
     );
+    items(fx);
     fx.case(
         "영향 시험: 정적 검사(원본 근거 · 아키텍처)는 영향 없는 모듈에도 늘 돈다",
         |f| {
@@ -260,6 +261,52 @@ fn tests(fx: &Fx) {
         vaff,
         &["✓ 5b 원본 동작 근거: ai", "[CONV-ERROR-FILE]"],
         true,
+    );
+}
+
+/// secrets에 `vault.rs`(`open_vault`)와 그것을 쓰는 시험 `v`를 두고(ai는 secrets에 기댄다), `vault.rs`만 고친다.
+fn vault(f: &Fx, ai_uses: bool) {
+    f.add_dep("crates/ai", "pi-secrets = { path = \"../secrets\" }");
+    f.append("crates/secrets/src/lib.rs", "pub mod vault;");
+    f.write("crates/secrets/src/vault.rs", "//! 금고.\n\n/// 연다.\npub fn open_vault() -> i64 {\n    1\n}\n");
+    f.write(
+        "crates/secrets/tests/v.rs",
+        "#[test]\nfn opens() {\n    assert_eq!(pi_secrets::vault::open_vault(), 1);\n}\n",
+    );
+    if ai_uses {
+        f.write(
+            "crates/ai/src/key.rs",
+            "//! 열쇠.\n\n/// 금고를 연다.\npub fn key() -> i64 {\n    pi_secrets::vault::open_vault()\n}\n",
+        );
+        f.append("crates/ai/src/lib.rs", "pub mod key;");
+    }
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "secrets 에 금고"]);
+    f.append("crates/secrets/src/vault.rs", "/// 닫는다.\npub fn close_vault() {}");
+}
+
+/// 항목 이름 도달(2026-12-07 결정 13): 크레이트 코드가 바뀌어도 바뀐 항목에 닿는 시험 대상만.
+fn items(fx: &Fx) {
+    fx.case(
+        "영향 시험: src 파일 하나가 바뀌면 그 항목을 쓰는 시험 대상만 · 쓰지 않는 역의존은 건너뛴다",
+        |f| vault(f, false),
+        plan,
+        &["  시험 secrets: 코드가 바뀜 — 대상 2개만: lib v", "건너뜀: 3 테스트 · 2 clippy ai"],
+        false,
+    );
+    fx.case(
+        "영향 시험: 바뀐 항목을 쓰는 역의존은 그 크레이트에서 다시 고른다",
+        |f| vault(f, true),
+        plan,
+        &["  시험 secrets: 코드가 바뀜 — 대상 2개만: lib v", "  시험 ai: 기댐(secrets) — 대상 2개만: lib t"],
+        false,
+    );
+    fx.case(
+        "영향 시험: 고른 시험 대상만 짓고 돌려 통과한다",
+        |f| vault(f, false),
+        vaff,
+        &["✓ 3 테스트: secrets (lib · v)", "G2 통과 (모두 "],
+        false,
     );
 }
 
