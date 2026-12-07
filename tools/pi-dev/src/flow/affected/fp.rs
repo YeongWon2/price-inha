@@ -9,8 +9,16 @@ use serde::{Deserialize, Serialize};
 use crate::core::proc::Cmd;
 use crate::core::{Repo, git, util};
 
-pub const ROOT_INPUTS: [&str; 6] =
-    ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain", "rust-toolchain.toml", ".cargo"];
+/// `.cargo/`는 cargo가 읽는 설정만(`audit.toml`은 공급망 검사만 읽는다).
+pub const ROOT_INPUTS: [&str; 7] = [
+    "Cargo.toml",
+    "Cargo.lock",
+    "clippy.toml",
+    "rust-toolchain",
+    "rust-toolchain.toml",
+    ".cargo/config.toml",
+    ".cargo/config",
+];
 pub const RULE_INPUTS: [&str; 5] = [
     "tools/pi-dev/src",
     "tools/pi-dev/Cargo.lock",
@@ -95,6 +103,8 @@ pub struct Ids {
     manifests: HashMap<String, String>,
     /// lock을 크레이트마다 나눈 것.
     locks: super::lock::Closures,
+    /// 객체 id → 글(Cargo.toml들).
+    blobs: HashMap<String, String>,
 }
 
 impl Ids {
@@ -131,6 +141,26 @@ impl Ids {
         };
         let text = || git::run(root, &["cat-file", "blob", &id]).stdout;
         format!("Cargo.lock[{pkg}]={}", util::digest(&[self.locks.get(&id, text, pkg)]))
+    }
+
+    /// 루트 Cargo.toml 중 공통 설정과 `manifests`(크레이트 Cargo.toml 경로들)가 쓰는 공통 의존 항목만의 지문.
+    pub fn manifest_of(&mut self, root: &Path, tree: &str, manifests: &[String]) -> String {
+        let mut texts = Vec::new();
+        for p in std::iter::once("Cargo.toml").chain(manifests.iter().map(String::as_str)) {
+            let parent = p.rsplit_once('/').map_or("", |(a, _)| a).to_string();
+            if !self.seen.contains(&(tree.to_string(), parent.clone())) {
+                self.prefetch(root, tree, &parent);
+            }
+            let id = self.ids.get(&(tree.to_string(), p.to_string())).cloned().unwrap_or_default();
+            let text = self.blobs.entry(id.clone()).or_insert_with(|| {
+                if id.is_empty() { String::new() } else { git::run(root, &["cat-file", "blob", &id]).stdout }
+            });
+            texts.push(text.clone());
+        }
+        match super::manifest::fp_part(&texts[0], &texts[1..]) {
+            Some(part) => format!("Cargo.toml[공통+쓰는 의존]={}", util::digest(&[part])),
+            None => self.get(root, tree, &["Cargo.toml"]).concat(),
+        }
     }
 
     fn prefetch(&mut self, root: &Path, tree: &str, parent: &str) {

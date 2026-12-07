@@ -20,20 +20,31 @@ impl Ctx<'_> {
             p.notes.push(format!("- 범위 밖: {c} — {reason}"));
         }
         let (mut run_tests, mut run_clippy) = (Vec::new(), Vec::new());
-        for m in &tests {
+        // clippy.toml이 바뀌면 시험을 돌지 않는 크레이트도 clippy는 본다.
+        let lint_only = |m: &String| d.clippy_all && !why.contains_key(m) && !self.o.wip.contains(m);
+        let clippy_toml = ids.get(root, &tree, &["clippy.toml"]).concat();
+        for m in d.order.iter().filter(|m| why.contains_key(*m) || (lint_only(m) && d.existing.contains(m))) {
             let f = self.rust_fp(&mut ids, &mut tools, &tree, m, &refs);
+            let fc = util::digest(&[f.as_str(), clippy_toml.as_str()]);
             p.set(format!("FP_{m}"), f.clone());
-            for (unit, label, list) in [("test", "3 테스트", &mut run_tests), ("clippy", "2 clippy", &mut run_clippy)]
-            {
-                if let Some(at) = cache.passed(&format!("{unit}:{m}"), &f, None) {
-                    p.notes.push(format!("캐시: {label} {m} — 같은 입력으로 {at} 통과 (지문 {}, {})", &f[..8], why[m]));
+            p.set(format!("FPC_{m}"), fc.clone());
+            let why_m = why.get(m).map_or("clippy.toml 이 바뀜(clippy만)", String::as_str);
+            let units = [("test", "3 테스트", &mut run_tests, &f), ("clippy", "2 clippy", &mut run_clippy, &fc)];
+            for (unit, label, list, f) in units {
+                if unit == "test" && lint_only(m) {
+                    continue;
+                }
+                if let Some(at) = cache.passed(&format!("{unit}:{m}"), f, None) {
+                    p.notes.push(format!("캐시: {label} {m} — 같은 입력으로 {at} 통과 (지문 {}, {why_m})", &f[..8]));
                 } else {
                     list.push(m.clone());
                 }
             }
             // 시험이 캐시여도 clippy가 돌면 대상을 고른다 — 고르지 않으면 clippy가 크레이트 전체를 본다.
-            if run_tests.contains(m) || run_clippy.contains(m) {
-                self.pick_targets(p, [&mut run_tests, &mut run_clippy], m, &why[m]);
+            if lint_only(m) {
+                p.notes.push(format!("  clippy {m}: {why_m}"));
+            } else if run_tests.contains(m) || run_clippy.contains(m) {
+                self.pick_targets(p, [&mut run_tests, &mut run_clippy], m, why_m);
             }
         }
         for m in &d.existing {

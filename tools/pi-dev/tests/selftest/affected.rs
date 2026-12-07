@@ -123,7 +123,71 @@ version = \"1.0.1\"",
                 ),
             )
         },
-        &["맞음", "시험 market: 닿는 의존의 판이 바뀜(Cargo.lock)"],
+        &["맞음", "시험 market: 쓰는 의존이 바뀜(Cargo.toml · Cargo.lock)"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 루트 Cargo.toml 의 공통 의존 한 줄이 바뀌면 그 의존을 적은 크레이트만",
+        |f| {
+            f.add_dep("crates/ai", "pi-secrets.workspace = true");
+            f.git(&["commit", "-qam", "ai 가 공통 의존 pi-secrets 를 적음"]);
+            f.replace(
+                "Cargo.toml",
+                "pi-secrets = { path = \"crates/secrets\", version = \"0.1.0\" }",
+                "pi-secrets = { path = \"crates/secrets\", version = \"0.1.0\", default-features = false }",
+            );
+        },
+        |f| {
+            let (c, out) = plan(f);
+            let (m, mods) = mods_is(f, "ai");
+            (
+                c.max(m),
+                format!(
+                    "{out}
+{mods}"
+                ),
+            )
+        },
+        &["맞음", "시험 ai: 쓰는 의존이 바뀜(Cargo.toml · Cargo.lock)"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 루트 Cargo.toml 의 공통 설정(lints 등)이 바뀌면 전체",
+        |f| f.replace("Cargo.toml", "unsafe_code = \"forbid\"", "unsafe_code = \"deny\""),
+        plan,
+        &["범위: 전체 — Cargo.toml 의 공통 설정(의존 말고)이 바뀜"],
+        false,
+    );
+    fx.case(
+        "영향 범위: clippy.toml 이 바뀌면 시험 없이 clippy 만 모든 크레이트에서",
+        |f| f.append("clippy.toml", "# 고침"),
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=''", "  clippy market: clippy.toml 이 바뀜(clippy만)", "CLIPPY_MODS='store"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 훅 설정 · 공급망 설정만 고치면 크레이트 시험 없이 정적 검사만",
+        |f| {
+            f.write(
+                ".claude/settings.json",
+                "{}
+",
+            );
+            f.write(
+                ".codex/hooks.json",
+                "{}
+",
+            );
+            f.write(
+                ".cargo/audit.toml",
+                "[advisories]
+",
+            );
+            f.append("deny.toml", "# 고침");
+            f.append(".gitattributes", "*.md text");
+        },
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=''"],
         false,
     );
     fx.case(

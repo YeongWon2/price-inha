@@ -62,7 +62,7 @@ pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
         }
         if ok {
             for m in &clippy {
-                r.rec(&format!("clippy:{m}"), p.get(&format!("FP_{m}")), &[]);
+                r.rec(&format!("clippy:{m}"), p.get(&format!("FPC_{m}")), &[]);
             }
         }
     } else if !all.is_empty() {
