@@ -28,7 +28,7 @@ const HELP: &str = "\
 릴리스 · 측정
   release [--dry-run] [--verified] [--target T]
   release-all <판> [--dry-run]                   (어느 컴퓨터든 · 짓기 · 올리기는 릴리스 워크플로)
-  release-ci <build mac|build other|publish>     (릴리스 워크플로가 부른다)
+  release-ci <build <대상>|build mac|build other|publish>   (릴리스 워크플로가 부른다)
   test-install
   nightly <audit|mutants|coverage|stress|e2e|all>
 ";

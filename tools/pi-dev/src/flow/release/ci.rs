@@ -1,8 +1,10 @@
 //! 릴리스 워크플로(`.github/workflows/release.yml`)에서 도는 짓기 · 올리기(2026-12-07 작업 release-pipeline).
 //! 검사는 내 컴퓨터의 `cargo pi release-all`이 이미 돌렸다 — 여기서는 짓고, 맞을 때만 올린다.
 //!
-//!   cargo pi release-ci build mac      맥 빌더: macOS `arm64` · `x86_64`
-//!   cargo pi release-ci build other    리눅스 빌더: 윈도(mingw-w64) · Linux `x86_64` · `arm64`(zig, glibc 2.17)
+//!   cargo pi release-ci build <대상>   빌더 한 대가 대상 하나: 맥 빌더는 macOS `arm64` · `x86_64`,
+//!                                      리눅스 빌더는 윈도(mingw-w64) · Linux `x86_64` · `arm64`(zig, glibc 2.17)
+//!   cargo pi release-ci build mac      맥 대상 둘을 차례로(한 빌더에서 다 지을 때)
+//!   cargo pi release-ci build other    리눅스 빌더 대상 셋을 차례로
 //!   cargo pi release-ci publish        dist/의 다섯 묶음 · SHA-256 확인 → LATEST · 설명 → gh release create
 //!
 //! 판 태그는 `GITHUB_REF_NAME`(태그 push)이고, 루트 Cargo.toml의 판과 같아야 한다.
@@ -17,19 +19,25 @@ use crate::core::{Repo, git, util};
 
 pub(super) const GH_REPO: &str = "YeongWon2/price-inha";
 
-const HELP: &str = "cargo pi release-ci build mac      맥 빌더: macOS arm64 · x86_64
-cargo pi release-ci build other    리눅스 빌더: 윈도 · Linux x86_64 · arm64
+const HELP: &str = "cargo pi release-ci build <대상>   대상 하나 짓기(릴리스 워크플로는 대상마다 빌더 한 대)
+cargo pi release-ci build mac      맥 빌더: macOS arm64 · x86_64 를 차례로
+cargo pi release-ci build other    리눅스 빌더: 윈도 · Linux x86_64 · arm64 를 차례로
 cargo pi release-ci publish        다섯 묶음 확인 → gh release create
 릴리스 워크플로가 부른다. 사람은 cargo pi release-all <판> 을 쓴다.";
 
 type Step = Result<(), String>;
 
+/// 맥 빌더에서 짓는 대상 · 리눅스 빌더에서 짓는 대상.
+const MAC: [&str; 2] = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+const OTHER: [&str; 3] = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
+
 /// `cargo pi release-ci …`.
 pub fn run(repo: &Repo, a: Args) -> i32 {
     let raw = a.raw();
     let r = match raw.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["build", "mac"] => build_mac(repo),
-        ["build", "other"] => build_other(repo),
+        ["build", "mac"] => MAC.iter().try_for_each(|t| build_target(repo, t)),
+        ["build", "other"] => OTHER.iter().try_for_each(|t| build_target(repo, t)),
+        ["build", t] if RELEASE_TARGETS.contains(t) => build_target(repo, t),
         ["publish"] => publish(repo),
         ["-h" | "--help"] => {
             println!("{HELP}");
@@ -76,28 +84,6 @@ fn target_dir() -> String {
     std::env::var("CARGO_TARGET_DIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "target".into())
 }
 
-/// 맥 빌더: `arm64`(이 컴퓨터) · `x86_64`. 둘 다 돌려 판을 확인한다(`x86_64`는 Rosetta가 있을 때).
-fn build_mac(repo: &Repo) -> Step {
-    let tag = release_tag(repo)?;
-    let want = format!("price-inha {}", tag.trim_start_matches('v'));
-    build(repo, None, Vec::new())?;
-    build(repo, Some("x86_64-apple-darwin"), Vec::new())?;
-    let tdir = target_dir();
-    let got = version_of(&repo.path(&format!("{tdir}/release/price-inha")), None);
-    if got != want {
-        return Err(format!("macOS arm64 판이 다르다: {got}"));
-    }
-    if Cmd::new("arch").args(["-x86_64", "/usr/bin/true"]).run().ok() {
-        let got = version_of(&repo.path(&format!("{tdir}/x86_64-apple-darwin/release/price-inha")), Some("arch"));
-        if got != want {
-            return Err(format!("macOS x86_64 판이 다르다: {got}"));
-        }
-    } else {
-        println!("- 참고: Rosetta 가 없어 macOS x86_64 실행 확인은 건너뛴다");
-    }
-    Ok(())
-}
-
 /// zig cc 감싸개: rustc의 --target 인자와 zig가 모르는 aarch64 링커 인자를 거른다(glibc 2.17).
 fn zig_wrapper(arch: &str) -> String {
     format!(
@@ -124,9 +110,8 @@ fn target_env(t: &str, zig: &Path) -> Vec<(String, String)> {
     v.into_iter().map(|(k, x)| (k.to_string(), x)).collect()
 }
 
-/// 리눅스 빌더: 윈도 · Linux `x86_64` · `arm64`. 이 컴퓨터가 Linux `x86_64`면 그 묶음의 판을 돌려 확인한다.
-fn build_other(repo: &Repo) -> Step {
-    let tag = release_tag(repo)?;
+/// zig cc 감싸개 두 개(`x86_64-cc` · `aarch64-cc`)를 둔 임시 폴더.
+fn zig_dir() -> Result<util::TempDir, String> {
     let zig = util::TempDir::new("price-inha-zigcc")?;
     for arch in ["x86_64", "aarch64"] {
         let p = zig.path().join(format!("{arch}-cc"));
@@ -137,17 +122,45 @@ fn build_other(repo: &Repo) -> Step {
             let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755));
         }
     }
-    for t in ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"] {
-        build(repo, Some(t), target_env(t, zig.path()))?;
-    }
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        let want = format!("price-inha {}", tag.trim_start_matches('v'));
-        let got = version_of(&repo.path(&format!("{}/x86_64-unknown-linux-gnu/release/price-inha", target_dir())), None);
-        if got != want {
-            return Err(format!("Linux x86_64 판이 다르다: {got}"));
+    Ok(zig)
+}
+
+fn same_version(got: &str, want: &str, what: &str) -> Step {
+    if got == want { Ok(()) } else { Err(format!("{what} 판이 다르다: {got}")) }
+}
+
+/// 대상 하나를 짓고 묶는다. 이 컴퓨터에서 돌 수 있는 묶음은 돌려 판을 확인한다.
+/// - macOS `arm64`: 맥 빌더(`arm64`)의 기본 대상으로 짓는다.
+/// - macOS `x86_64`: Rosetta가 있을 때만 돌려 본다.
+/// - 윈도 · Linux: mingw-w64 · zig cc(glibc 2.17)로 교차 빌드, Linux `x86_64` 빌더면 Linux `x86_64`를 돌려 본다.
+fn build_target(repo: &Repo, t: &str) -> Step {
+    let tag = release_tag(repo)?;
+    let want = format!("price-inha {}", tag.trim_start_matches('v'));
+    let tdir = target_dir();
+    match t {
+        "aarch64-apple-darwin" => {
+            build(repo, None, Vec::new())?;
+            same_version(&version_of(&repo.path(&format!("{tdir}/release/price-inha")), None), &want, "macOS arm64")
+        }
+        "x86_64-apple-darwin" => {
+            build(repo, Some(t), Vec::new())?;
+            if Cmd::new("arch").args(["-x86_64", "/usr/bin/true"]).run().ok() {
+                let bin = repo.path(&format!("{tdir}/x86_64-apple-darwin/release/price-inha"));
+                return same_version(&version_of(&bin, Some("arch")), &want, "macOS x86_64");
+            }
+            println!("- 참고: Rosetta 가 없어 macOS x86_64 실행 확인은 건너뛴다");
+            Ok(())
+        }
+        _ => {
+            let zig = zig_dir()?;
+            build(repo, Some(t), target_env(t, zig.path()))?;
+            if t == "x86_64-unknown-linux-gnu" && cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+                let bin = repo.path(&format!("{tdir}/x86_64-unknown-linux-gnu/release/price-inha"));
+                return same_version(&version_of(&bin, None), &want, "Linux x86_64");
+            }
+            Ok(())
         }
     }
-    Ok(())
 }
 
 /// 폴더의 `*.sha256`마다 가리키는 파일의 해시가 맞는가. 틀리면 그 이름.
