@@ -160,21 +160,23 @@ fn say_run(dry: bool, line: &str) {
     }
 }
 
-/// 릴리스 앞 검사(pipeline.md 5장): 직전 정식 태그 뒤로 바뀐 것의 영향 범위, 캐시 없이. 직전 태그가 없거나
+/// 릴리스 앞 검사(pipeline.md 5장): 직전 정식 태그 뒤로 바뀐 것의 영향 범위, 통과 캐시를 쓴다. 직전 태그가 없거나
 /// 지금 커밋과 같으면 전체. 실패면 종료 코드.
 pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> {
+    // 캐시를 쓴다(2026-12-07 사용자 "릴리즈도 이렇게 오래 걸리면 안 될 것 같은데"): 커밋마다 push 전 관문이 같은
+    // 입력 지문으로 이미 통과시킨 검사는 다시 돌리지 않는다. 입력(코드 · 규칙 · 도구 판)이 하나라도 다르면 다시 돈다.
     let args: Vec<String> = match prev {
         Some(p) if git::rev(&repo.root, p) == git::rev(&repo.root, "HEAD") => {
-            println!("- 릴리스 앞 검사: 직전 태그 {p} 가 지금 커밋과 같아 전체(캐시 없이)");
-            vec!["--full".into(), "--no-cache".into()]
+            println!("- 릴리스 앞 검사: 직전 태그 {p} 가 지금 커밋과 같아 전체(통과 캐시 씀)");
+            vec!["--full".into()]
         }
         Some(p) => {
-            println!("- 릴리스 앞 검사: {p} 뒤로 바뀐 것의 영향 범위(캐시 없이)");
-            vec!["--affected".into(), "--base".into(), p.into(), "--no-cache".into()]
+            println!("- 릴리스 앞 검사: {p} 뒤로 바뀐 것의 영향 범위(통과 캐시 씀)");
+            vec!["--affected".into(), "--base".into(), p.into()]
         }
         None => {
-            println!("- 릴리스 앞 검사: 직전 릴리스 태그가 없어 전체(캐시 없이)");
-            vec!["--full".into(), "--no-cache".into()]
+            println!("- 릴리스 앞 검사: 직전 릴리스 태그가 없어 전체(통과 캐시 씀)");
+            vec!["--full".into()]
         }
     };
     if dry {
