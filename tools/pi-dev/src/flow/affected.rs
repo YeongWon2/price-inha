@@ -10,6 +10,7 @@ pub mod items;
 pub mod lock;
 pub mod manifest;
 mod root;
+pub mod runtime;
 pub mod targets;
 pub mod web;
 
@@ -78,6 +79,7 @@ pub struct Opts {
 }
 
 /// 바뀐 파일을 나눈 것.
+#[derive(Default)]
 struct Data {
     files: Vec<String>,
     code: BTreeSet<String>,
@@ -92,6 +94,8 @@ struct Data {
     deps: BTreeSet<String>,
     /// `clippy.toml`이 바뀜: clippy만 모든 크레이트에서 다시(시험은 그대로).
     clippy_all: bool,
+    /// 크레이트 → 공백 · 일반 주석만 바뀐 Rust 파일: 그것뿐이면 clippy만(시험은 결과가 같다, 결정 20).
+    quiet: BTreeMap<String, Vec<String>>,
     /// 기준 커밋(바뀐 파일의 옛 글을 읽는다).
     start: String,
 }
@@ -113,19 +117,8 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
     }
     let (start, files) = changed_files(&repo.root, base);
     let existing = model::existing(repo, rules);
-    let mut d = Data {
-        files: Vec::new(),
-        code: BTreeSet::new(),
-        test: BTreeSet::new(),
-        web: BTreeSet::new(),
-        ignored: BTreeMap::new(),
-        order: rules.order.clone(),
-        existing,
-        outside: Vec::new(),
-        deps: BTreeSet::new(),
-        clippy_all: false,
-        start: start.clone(),
-    };
+    let mut d = Data { order: rules.order.clone(), existing, start: start.clone(), ..Data::default() };
+    let mut quiet_ok: Option<BTreeSet<String>> = None; // 주석 판정을 쓸 수 있는 크레이트(처음 쓸 때 셈)
     for f in files {
         if root::classify(repo, &start, o, &mut d, &f)? {
             continue; // 저장소 맨 위 설정 파일(Cargo.toml · Cargo.lock · clippy.toml 등)
@@ -152,6 +145,10 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
                 d.ignored
                     .entry(c.into())
                     .or_insert_with(|| "다른 모듈의 변경 — 그 모듈의 G2 와 push 전 검사가 본다".into());
+                continue;
+            }
+            if !is_web_source(rest) && runtime::quiet(&repo.root, &start, &f, c, &d.existing, &mut quiet_ok) {
+                d.quiet.entry(c.into()).or_default().push(f);
                 continue;
             }
             if rest.starts_with("tests/") {
@@ -220,19 +217,8 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
     };
     let data = data.unwrap_or_else(|| {
         let existing = model::existing(repo, &rules);
-        Data {
-            files: Vec::new(),
-            code: existing.iter().cloned().collect(),
-            test: BTreeSet::new(),
-            web: BTreeSet::new(),
-            ignored: BTreeMap::new(),
-            order: rules.order.clone(),
-            existing,
-            outside: Vec::new(),
-            deps: BTreeSet::new(),
-            clippy_all: false,
-            start: base.clone(),
-        }
+        let code = existing.iter().cloned().collect();
+        Data { code, order: rules.order.clone(), existing, start: base.clone(), ..Data::default() }
     });
     let rev = graph::reverse(&repo.root);
     let fwd = graph::forward(&repo.root, &data.existing);

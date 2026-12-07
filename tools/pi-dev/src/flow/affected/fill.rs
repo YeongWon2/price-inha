@@ -11,6 +11,19 @@ type Reach = BTreeMap<String, Pick>;
 use crate::core::util;
 use crate::model;
 
+/// 주석 · 공백만 바뀐 파일을 알린다 — 그 크레이트는 시험을 돌지 않아도 clippy는 본다(결정 20).
+fn quiet_notes(p: &mut Plan, quiet: &BTreeMap<String, Vec<String>>) {
+    for f in quiet.values().flatten() {
+        p.notes
+            .push(format!("- 코드 영향 없음(주석 · 공백만 바뀜): {f} — 시험은 결과가 같아 건너뛰고 clippy · 모양만"));
+    }
+}
+
+/// 시험 없이 clippy만 도는 까닭(주석만 바뀜 · clippy.toml이 바뀜).
+fn lint_why(quiet: &BTreeMap<String, Vec<String>>, m: &str) -> &'static str {
+    if quiet.contains_key(m) { "주석 · 공백만 바뀜(clippy만)" } else { "clippy.toml 이 바뀜(clippy만)" }
+}
+
 impl Ctx<'_> {
     pub(super) fn fill(&self, p: &mut Plan) {
         let root = &self.repo.root;
@@ -32,15 +45,16 @@ impl Ctx<'_> {
             let i = items::Input { files: &d.files, start: &d.start, code: &d.code, whole: &d.deps, fwd: self.fwd };
             items::pick(root, &d.order, &i)
         };
-        // clippy.toml이 바뀌면 시험을 돌지 않는 크레이트도 clippy는 본다.
-        let lint_only = |m: &String| d.clippy_all && !why.contains_key(m) && !self.o.wip.contains(m);
+        quiet_notes(p, &d.quiet);
+        let lint_only =
+            |m: &String| (d.clippy_all || d.quiet.contains_key(m)) && !why.contains_key(m) && !self.o.wip.contains(m);
         let clippy_toml = ids.get(root, &tree, &["clippy.toml"]).concat();
         for m in d.order.iter().filter(|m| why.contains_key(*m) || (lint_only(m) && d.existing.contains(m))) {
             let f = self.rust_fp(&mut ids, &mut tools, &tree, m, &refs);
             let fc = util::digest(&[f.as_str(), clippy_toml.as_str()]);
             p.set(format!("FP_{m}"), f.clone());
             p.set(format!("FPC_{m}"), fc.clone());
-            let why_m = why.get(m).map_or("clippy.toml 이 바뀜(clippy만)", String::as_str);
+            let why_m = why.get(m).map_or(lint_why(&d.quiet, m), String::as_str);
             let units = [("test", "3 테스트", &mut run_tests, &f), ("clippy", "2 clippy", &mut run_clippy, &fc)];
             for (unit, label, list, f) in units {
                 if unit == "test" && lint_only(m) {

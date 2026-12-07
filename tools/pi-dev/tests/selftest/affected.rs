@@ -5,7 +5,7 @@ use crate::Fx;
 const ZERO: &str = "0000000000000000000000000000000000000000";
 
 fn touch(f: &Fx, m: &str) {
-    f.append(&format!("crates/{m}/src/lib.rs"), "// 고침");
+    f.append(&format!("crates/{m}/src/lib.rs"), "const _: () = ();"); // 코드 한 줄(주석만이면 시험을 고르지 않는다, 결정 20)
 }
 
 fn dep_then_touch(f: &Fx) {
@@ -71,6 +71,17 @@ pub fn cases(fx: &Fx) {
         dep_then_touch,
         |f| mods_is(f, "secrets ai"),
         &["맞음"],
+        false,
+    );
+    fx.case(
+        "영향 범위: 주석 · 공백만 고치면 시험 없이 그 크레이트 clippy만(결정 20)",
+        |f| f.append("crates/store/src/lib.rs", "// 설명만 고침\n\n/* 덩이 주석 */"),
+        plan,
+        &[
+            "코드 영향 없음(주석 · 공백만 바뀜): crates/store/src/lib.rs",
+            "건너뜀: 3 테스트 store — 까닭(영향 없음)",
+            "clippy store: 주석 · 공백만 바뀜(clippy만)",
+        ],
         false,
     );
     fx.case(
@@ -240,7 +251,7 @@ fn tests(fx: &Fx) {
     let tests_only = |f: &Fx| {
         f.add_dep("crates/ai", "pi-secrets = { path = \"../secrets\" }");
         f.git(&["commit", "-qam", "ai 가 secrets 에 기댐"]);
-        f.append("crates/secrets/tests/t.rs", "// 고침");
+        f.append("crates/secrets/tests/t.rs", "const _: () = ();");
     };
     fx.case(
         "영향 시험: 시험 파일만 바뀌면 그 크레이트만 (역의존은 건너뜀)",

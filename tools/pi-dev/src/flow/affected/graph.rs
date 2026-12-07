@@ -146,7 +146,7 @@ pub fn reads_changed(paths: &RefPaths, user: &str, target: &str, changed: &[Stri
 }
 
 /// 폴더 아래 `*.rs` 전부(없으면 빈 목록).
-fn rs_files(dir: &Path) -> Vec<std::path::PathBuf> {
+pub fn rs_files(dir: &Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
