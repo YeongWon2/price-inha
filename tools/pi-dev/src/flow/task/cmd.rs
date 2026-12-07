@@ -273,7 +273,7 @@ fn test_cmd(root: &std::path::Path, file: &str, module: &str) -> Result<Cmd, Str
 fn run_test(task_dir: &std::path::Path, file: &str, module: &str) -> Result<(), String> {
     let root = task_dir.ancestors().nth(3).ok_or("루트를 찾지 못함")?;
     let o = test_cmd(root, file, module)?.run();
-    if o.ok() { Ok(()) } else { Err(tail(&o.combined(), 30)) }
+    if o.ok() { Ok(()) } else { Err(crate::check::failed::report(&o.combined(), 30)) }
 }
 
 pub fn test(repo: &Repo, mut a: Args) -> R {
@@ -312,7 +312,10 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
             return Err(format!("{id}: 시험이 이미 통과해요 — red가 아니에요. 아무것도 확인하지 않는 시험인지 봐요"));
         }
         (true, false) => {
-            return Err(format!("{id}: 동작 잠금인데 지금 구현에서 실패해요\n{}", tail(&o.combined(), 30)));
+            return Err(format!(
+                "{id}: 동작 잠금인데 지금 구현에서 실패해요\n{}",
+                crate::check::failed::report(&o.combined(), 30)
+            ));
         }
         _ => {}
     }

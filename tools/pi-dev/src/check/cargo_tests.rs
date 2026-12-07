@@ -130,7 +130,7 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
         return (true, format!("통과 {n}개"), Vec::new());
     }
     let fails = failures(&o.stdout);
-    let mut t = tail(&o.stdout, 60);
+    let mut t = super::failed::report(&o.stdout, 60);
     let risk = RISK.contains(&m);
     let Some(fails) = fails.filter(|f| f.len() <= FLAKY_MAX && !risk) else {
         // failures가 Some이면 늘 하나 이상이다

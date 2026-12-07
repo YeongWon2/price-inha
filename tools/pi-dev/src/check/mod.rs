@@ -2,4 +2,5 @@
 
 pub mod arch;
 pub mod cargo_tests;
+pub mod failed;
 pub mod supply;
