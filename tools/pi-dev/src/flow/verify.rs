@@ -11,9 +11,13 @@ pub mod statics;
 pub mod web;
 
 use crate::check::cargo_tests;
+use std::cell::Cell;
+use std::time::Instant;
+
 use crate::core::Repo;
 use crate::core::args::Args;
 use crate::core::proc::{Cmd, Output, tail};
+use crate::core::util;
 use crate::flow::affected::{self, Plan, fp};
 use crate::model::{self, Graph, package};
 
@@ -23,16 +27,28 @@ pub struct Run<'a> {
     pub fail: bool,
     /// 계획 때의 작업 트리 — 기록할 때 같은지 본다(보안 검토 2).
     pub plan_tree: String,
+    /// 앞 줄을 찍은 때 — 줄마다 그 사이에 걸린 시간을 붙인다.
+    pub mark: Cell<Instant>,
 }
 
 impl Run<'_> {
-    #[expect(clippy::unused_self, reason = "bad와 짝으로 r.ok(..)로 부른다")]
+    /// 앞 줄 뒤로 걸린 시간(0.1초가 안 되면 빈 글 — 캐시 줄은 시간을 붙이지 않는다).
+    fn lap(&self) -> String {
+        let d = self.mark.replace(Instant::now()).elapsed();
+        if d.as_millis() < 100 { String::new() } else { format!(" ({})", util::took(d)) }
+    }
+
+    /// 시간을 재지 않은 일(다른 곳이 찍은 줄)이 끝났다 — 다음 줄의 시간을 여기서부터 잰다.
+    pub fn reset_lap(&self) {
+        self.mark.set(Instant::now());
+    }
+
     pub fn ok(&self, s: &str) {
-        println!("✓ {s}");
+        println!("✓ {s}{}", self.lap());
     }
 
     pub fn bad(&mut self, s: &str) {
-        println!("✗ {s}");
+        println!("✗ {s}{}", self.lap());
         self.fail = true;
     }
 
@@ -110,8 +126,10 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     }
     o.full = !affected_mode;
     let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
-    let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root) };
+    let t0 = Instant::now();
+    let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0) };
     header(&mut p, &picks);
+    r.reset_lap();
     selftest_check(&mut r);
     rust_checks(&mut r, &p, &picks);
     for m in p.list("WEB_MODS") {
@@ -127,7 +145,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     statics::deny(&mut r);
     statics::install(&mut r, &p);
     println!();
-    println!("{}", if r.fail { "G2 실패" } else { "G2 통과" });
+    println!("{} (모두 {})", if r.fail { "G2 실패" } else { "G2 통과" }, util::took(t0.elapsed()));
     Ok(i32::from(r.fail))
 }
 
@@ -205,6 +223,21 @@ fn selftest_check(r: &mut Run<'_>) {
     }
 }
 
+/// 시험 코드 clippy 인자(시험에서는 unwrap · expect · panic · 문서 없음을 허락한다).
+const TEST_LINTS: [&str; 11] = [
+    "--",
+    "-D",
+    "warnings",
+    "-A",
+    "clippy::unwrap_used",
+    "-A",
+    "clippy::expect_used",
+    "-A",
+    "clippy::panic",
+    "-A",
+    "missing_docs",
+];
+
 fn pkgs(mods: &[String]) -> Vec<String> {
     mods.iter().flat_map(|m| ["-p".to_string(), package(m)]).collect()
 }
@@ -222,22 +255,29 @@ fn rust_checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
     let clippy = p.list("CLIPPY_MODS");
     let all = p.get("ALL_TEST_MODS");
     if !clippy.is_empty() {
-        let a = r.cargo().arg("clippy").args(pkgs(&clippy)).args(["--lib", "--bins", "--", "-D", "warnings"]);
-        let b = r.cargo().arg("clippy").args(pkgs(&clippy)).args([
-            "--tests",
-            "--",
-            "-D",
-            "warnings",
-            "-A",
-            "clippy::unwrap_used",
-            "-A",
-            "clippy::expect_used",
-            "-A",
-            "clippy::panic",
-            "-A",
-            "missing_docs",
-        ]);
-        if r.run("2a clippy (실행 코드, 엄격)", &a) && r.run("2b clippy (테스트)", &b) {
+        // 시험만 바뀐 모듈(대상을 고른 모듈)은 코드가 그대로라 2a를 건너뛰고 2b도 그 대상만 본다.
+        let (picked, whole): (Vec<String>, Vec<String>) =
+            clippy.iter().cloned().partition(|m| !p.list(&format!("TARGETS_{m}")).is_empty());
+        let mut ok = true;
+        if !whole.is_empty() {
+            let a = r.cargo().arg("clippy").args(pkgs(&whole)).args(["--lib", "--bins", "--", "-D", "warnings"]);
+            let b = r.cargo().arg("clippy").args(pkgs(&whole)).arg("--tests").args(TEST_LINTS);
+            ok = r.run("2a clippy (실행 코드, 엄격)", &a) && r.run("2b clippy (테스트)", &b);
+        }
+        for m in &picked {
+            if !ok {
+                break;
+            }
+            let t = p.list(&format!("TARGETS_{m}"));
+            let c = r
+                .cargo()
+                .arg("clippy")
+                .args(pkgs(std::slice::from_ref(m)))
+                .args(t.iter().flat_map(|x| ["--test".to_string(), x.clone()]))
+                .args(TEST_LINTS);
+            ok = r.run(&format!("2b clippy (바뀐 시험 {}개만): {m}", t.len()), &c);
+        }
+        if ok {
             for m in &clippy {
                 r.rec(&format!("clippy:{m}"), p.get(&format!("FP_{m}")), &[]);
             }
@@ -249,8 +289,10 @@ fn rust_checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
     }
     let tests = p.list("TEST_MODS");
     if !tests.is_empty() {
-        let mods: Vec<(String, Vec<String>)> = tests.iter().map(|m| (m.clone(), Vec::new())).collect();
+        let mods: Vec<(String, Vec<String>)> =
+            tests.iter().map(|m| (m.clone(), p.list(&format!("TARGETS_{m}")))).collect();
         let (ok, passed) = cargo_tests::run_mods(r.repo, &mods);
+        r.reset_lap();
         if !ok {
             r.fail = true;
         }

@@ -57,6 +57,16 @@ fn lock_checks(repo: &Repo, base: &str, lsha: &str) -> bool {
     if changed.stdout.trim().is_empty() {
         return false;
     }
+    let show = |rev: &str, f: &str| git::run(&repo.root, &["show", &format!("{rev}:{f}")]).stdout;
+    let own_only = changed.stdout.lines().all(|f| {
+        f == "Cargo.lock"
+            && crate::flow::affected::fp::without_own_versions(f, &show(base, f))
+                == crate::flow::affected::fp::without_own_versions(f, &show(lsha, f))
+    });
+    if own_only {
+        println!("건너뜀: 공급망 발행일 · 보안 공지 — 까닭(Cargo.lock 에서 우리 크레이트 판만 바뀜)");
+        return false;
+    }
     let mut fail = false;
     let sargs = Args::new(vec!["--since".into(), base.into(), "--head".into(), lsha.into()]);
     match supply::run(repo, sargs) {

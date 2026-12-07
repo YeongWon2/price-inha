@@ -42,11 +42,51 @@ pub fn work_tree(root: &Path) -> String {
     if o.ok() { o.stdout.trim().to_string() } else { String::new() }
 }
 
+/// 우리 크레이트의 판 줄을 뺀 글: `Cargo.toml`은 `[workspace.package]`의 `version`, `Cargo.lock`은 `source`가
+/// 없는(작업 공간 안) 패키지의 `version`. 판 올리기만 한 커밋은 검사 입력이 같다고 보려고 쓴다.
+/// 바깥 의존(`source`가 있는 패키지)의 판 · 지문은 그대로 남는다.
+#[must_use]
+pub fn without_own_versions(name: &str, text: &str) -> String {
+    let mut out = Vec::new();
+    if name == "Cargo.toml" {
+        let mut in_pkg = false;
+        for l in text.lines() {
+            if l.starts_with('[') {
+                in_pkg = l.trim() == "[workspace.package]";
+            }
+            if in_pkg && is_version_line(l) {
+                continue;
+            }
+            out.push(l);
+        }
+        return out.join(
+            "
+",
+        );
+    }
+    for block in text.split("[[package]]") {
+        let lines: Vec<&str> = block.lines().collect();
+        let local = !lines.iter().any(|l| l.starts_with("source = "));
+        out.extend(lines.into_iter().filter(|l| !(local && is_version_line(l))));
+        out.push("[[package]]");
+    }
+    out.join(
+        "
+",
+    )
+}
+
+fn is_version_line(l: &str) -> bool {
+    l.strip_prefix("version").is_some_and(|r| r.trim_start().starts_with('='))
+}
+
 /// 트리 안 경로의 객체 id. 같은 폴더의 것은 `ls-tree` 한 번으로 읽는다.
 #[derive(Default)]
 pub struct Ids {
     seen: HashSet<(String, String)>,
     ids: HashMap<(String, String), String>,
+    /// 판 줄을 뺀 Cargo.toml · Cargo.lock 지문(객체 id → 지문).
+    manifests: HashMap<String, String>,
 }
 
 impl Ids {
@@ -59,7 +99,15 @@ impl Ids {
                 if !self.seen.contains(&(tree.to_string(), parent.to_string())) {
                     self.prefetch(root, tree, parent);
                 }
-                let id = self.ids.get(&(tree.to_string(), p.to_string())).map_or("-", String::as_str);
+                let id = self.ids.get(&(tree.to_string(), p.to_string())).map_or("-", String::as_str).to_string();
+                if (p == "Cargo.toml" || p == "Cargo.lock") && id != "-" {
+                    // 우리 크레이트 판 줄만 바뀐 것(판 올리기)은 검사 입력이 바뀐 것으로 치지 않는다.
+                    let n = self.manifests.entry(id.clone()).or_insert_with(|| {
+                        let text = git::run(root, &["cat-file", "blob", &id]).stdout;
+                        format!("n{}", util::digest(&[without_own_versions(p, &text)]))
+                    });
+                    return format!("{p}={n}");
+                }
                 format!("{p}={id}")
             })
             .collect()
@@ -159,7 +207,56 @@ impl Cache {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cache, Entry, Passed};
+    use super::{Cache, Entry, Passed, without_own_versions};
+
+    #[test]
+    fn own_version_bump_is_not_an_input_change() {
+        let toml = |v: &str| {
+            format!(
+                "[workspace]
+members = [\"crates/*\"]
+
+[workspace.package]
+version = \"{v}\"
+edition = \"2024\"
+
+[workspace.dependencies]
+version_check = {{ version = \"0.9\" }}
+"
+            )
+        };
+        assert_eq!(
+            without_own_versions("Cargo.toml", &toml("0.1.4")),
+            without_own_versions("Cargo.toml", &toml("0.1.5"))
+        );
+        let lock = |own: &str, dep: &str| {
+            format!(
+                "[[package]]
+name = \"pi-ai\"
+version = \"{own}\"
+
+[[package]]
+name = \"regex\"
+version = \"{dep}\"
+source = \"registry+https://github.com/rust-lang/crates.io-index\"
+"
+            )
+        };
+        assert_eq!(
+            without_own_versions("Cargo.lock", &lock("0.1.4", "1.0.0")),
+            without_own_versions("Cargo.lock", &lock("0.1.5", "1.0.0"))
+        );
+        assert_ne!(
+            without_own_versions("Cargo.lock", &lock("0.1.5", "1.0.0")),
+            without_own_versions("Cargo.lock", &lock("0.1.5", "1.0.1")),
+            "바깥 의존 판은 남는다"
+        );
+        assert_ne!(
+            without_own_versions("Cargo.toml", &toml("0.1.5")),
+            without_own_versions("Cargo.toml", &toml("0.1.5").replace("2024", "2021")),
+            "다른 줄은 남는다"
+        );
+    }
 
     #[test]
     fn passed_needs_covering_items() {

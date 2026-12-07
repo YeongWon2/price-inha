@@ -2,7 +2,7 @@
 
 use super::fp::{self, Cache, Ids, RULE_INPUTS, Tools};
 use super::web::{self, WebPlan};
-use super::{Ctx, Graph, Plan, graph};
+use super::{Ctx, Graph, Plan, TEST_ONLY, graph, targets};
 use crate::core::util;
 use crate::model;
 
@@ -11,7 +11,7 @@ impl Ctx<'_> {
         let root = &self.repo.root;
         let d = self.data;
         let refs = graph::file_refs(root, &d.existing);
-        let why = self.reasons(&refs);
+        let why = self.reasons(&refs, &graph::file_ref_paths(root, &d.existing));
         let tests: Vec<String> = d.order.iter().filter(|m| why.contains_key(*m)).cloned().collect();
         let tree = fp::work_tree(root);
         let cache = Cache::load(self.repo, self.o.no_cache);
@@ -32,7 +32,19 @@ impl Ctx<'_> {
                 }
             }
             if run_tests.contains(m) {
-                p.notes.push(format!("  시험 {m}: {}", why[m]));
+                match self.test_targets(m, &why[m]) {
+                    Some(t) if t.is_empty() => {
+                        run_tests.retain(|x| x != m);
+                        p.notes.push(format!(
+                            "건너뜀: 3 테스트 {m} — 까닭(바뀐 시험 대상이 없음: 지운 시험 · 읽는 시험 없음)"
+                        ));
+                    }
+                    Some(t) => {
+                        p.notes.push(format!("  시험 {m}: {} — 대상 {}개만: {}", why[m], t.len(), t.join(" ")));
+                        p.set(format!("TARGETS_{m}"), t.join(" "));
+                    }
+                    None => p.notes.push(format!("  시험 {m}: {}", why[m])),
+                }
             }
         }
         for m in &d.existing {
@@ -76,6 +88,14 @@ impl Ctx<'_> {
         for m in &webs {
             self.web_unit(p, m, &mut env);
         }
+    }
+
+    /// 시험만 바뀐 크레이트면 바뀐 시험 대상들(모르면 `None` = 전부).
+    fn test_targets(&self, m: &str, why: &str) -> Option<Vec<String>> {
+        if why != TEST_ONLY || self.data.code.contains(m) || self.why_all.is_some() {
+            return None;
+        }
+        targets::for_tests(&self.repo.root, m, &self.data.files)
     }
 
     fn web_unit(&self, p: &mut Plan, m: &str, env: &mut Env<'_>) {

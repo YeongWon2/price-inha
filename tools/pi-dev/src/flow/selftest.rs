@@ -38,7 +38,17 @@ pub fn rules_hash(repo: &Repo) -> String {
     files.sort();
     let parts: Vec<String> = files
         .iter()
-        .map(|f| format!("{f} {}", std::fs::read(repo.path(f)).map(|b| util::sha256_hex(&b)).unwrap_or_default()))
+        .map(|f| {
+            let b = std::fs::read(repo.path(f)).unwrap_or_default();
+            // 루트 Cargo.toml은 판 줄을 뺀다 — 판 올리기만으로 자체 시험을 다시 돌리지 않는다.
+            let h = if f == "Cargo.toml" {
+                let t = String::from_utf8_lossy(&b);
+                util::sha256_hex(crate::flow::affected::fp::without_own_versions(f, &t).as_bytes())
+            } else {
+                util::sha256_hex(&b)
+            };
+            format!("{f} {h}")
+        })
         .collect();
     util::sha256_hex(parts.join("\n").as_bytes())
 }

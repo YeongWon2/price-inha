@@ -105,6 +105,13 @@ fn tests(fx: &Fx) {
         false,
     );
     fx.case(
+        "영향 시험: 시험 파일만 바뀌면 그 시험 대상만 짓고 돌린다 (2026-12-07 검사 시간 줄이기)",
+        tests_only,
+        vaff,
+        &["대상 1개만: t", "2b clippy (바뀐 시험 1개만): secrets", "✓ 3 테스트: secrets (t)", "G2 통과 (모두 "],
+        false,
+    );
+    fx.case(
         "영향 시험: 정적 검사(원본 근거 · 아키텍처)는 영향 없는 모듈에도 늘 돈다",
         |f| {
             touch(f, "market");

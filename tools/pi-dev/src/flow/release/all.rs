@@ -101,9 +101,14 @@ fn go(repo: &Repo, ver: String, dry: bool) -> Step {
     let tag = format!("v{ver}");
     let mut c = Ctx { repo, dry, ver, tag, prev: None };
     check(&mut c)?;
-    bump(&c)?;
+    let bumped = bump(&c)?;
     say("3. 릴리스 앞 검사");
     pre_check(repo, dry, c.prev.as_deref()).map_err(|code| (code, String::new()))?;
+    // 판 올리기 커밋은 검사가 통과한 뒤에 push한다. push 전 관문은 방금 검사가 남긴 캐시로 거의 바로 끝난다
+    // (전에는 관문의 전체 검사와 릴리스 앞 검사가 같은 것을 두 번 돌렸다).
+    if bumped {
+        push_main(&c)?;
+    }
     push_tag(&c)?;
     wait_workflow(&c)?;
     fetch_back(&c)
@@ -173,17 +178,19 @@ fn set_version(text: &str, ver: &str) -> String {
     out
 }
 
-/// 2. 판 올리기: Cargo.toml · Cargo.lock → 커밋 → 자체 시험 → push(push 전 관문).
-fn bump(c: &Ctx<'_>) -> Step {
+/// 2. 판 올리기: Cargo.toml · Cargo.lock → 커밋 → 자체 시험. push는 릴리스 앞 검사 뒤([`push_main`]).
+///
+/// 판을 올렸으면(커밋을 만들었으면) `true`.
+fn bump(c: &Ctx<'_>) -> Result<bool, (i32, String)> {
     say(&format!("2. 판 올리기 ({})", c.tag));
     let cur = workspace_version(c.repo).unwrap_or_default();
     if cur == c.ver {
         println!("이미 {}", c.ver);
-        return Ok(());
+        return Ok(false);
     }
     if c.dry {
-        println!("[dry-run] Cargo.toml version {cur} → {} · Cargo.lock · 커밋 · push", c.ver);
-        return Ok(());
+        println!("[dry-run] Cargo.toml version {cur} → {} · Cargo.lock · 커밋 (push는 릴리스 앞 검사 뒤)", c.ver);
+        return Ok(true);
     }
     let p = c.repo.path("Cargo.toml");
     util::write(&p, &set_version(&util::read(&p).map_err(die)?, &c.ver)).map_err(die)?;
@@ -192,10 +199,17 @@ fn bump(c: &Ctx<'_>) -> Step {
     sh(c, &gitc(root).args(["add", "Cargo.toml", "Cargo.lock"]))?;
     sh(c, &gitc(root).args(["commit", "-q", "-m", &format!("chore: 판 {}", c.ver)]))?;
     // 루트 Cargo.toml이 바뀌면 검사 규칙 지문이 바뀌어 자체 시험을 다시 돌려야 push 전 관문이 통과한다(pipeline.md 9장).
-    if !Cmd::new(&self_exe()).cwd(root).arg("selftest").run().ok() {
+    // 판 줄은 규칙 지문에 들지 않으므로 보통 도장이 그대로다 — 낡았을 때만 다시 돈다.
+    if !crate::flow::verify::selftest_stamped(c.repo) && !Cmd::new(&self_exe()).cwd(root).arg("selftest").run().ok() {
         return Err(die("검사기 자체 시험이 통과하지 않는다"));
     }
-    sh(c, &gitc(root).args(["push", "-q", "origin", "main"]))
+    Ok(true)
+}
+
+/// 판 올리기 커밋을 push한다(push 전 관문).
+fn push_main(c: &Ctx<'_>) -> Step {
+    say("3b. 판 올리기 push");
+    sh(c, &gitc(c.repo.root.as_path()).args(["push", "-q", "origin", "main"]))
 }
 
 /// 4. 태그 v<판> → push. 여기서부터 릴리스 워크플로가 돈다.

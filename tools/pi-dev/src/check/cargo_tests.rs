@@ -148,19 +148,36 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
 
 /// 모듈들의 시험을 돌리고 글을 찍는다. 돌려주는 것: (모두 통과?, 캐시에 적을 모듈들).
 pub fn run_mods(repo: &Repo, mods: &[(String, Vec<String>)]) -> (bool, Vec<String>) {
-    let mut build: Vec<String> = vec!["test".into(), "--no-run".into()];
-    for (m, _) in mods {
-        build.extend(["-p".into(), package(m)]);
+    // 빌드: 대상을 고르지 않은 모듈은 한 번에, 대상을 고른 모듈은 그 대상만(`--test`는 모든 -p에 걸리므로 따로).
+    let mut builds: Vec<Vec<String>> = Vec::new();
+    let whole: Vec<&String> = mods.iter().filter(|(_, t)| t.is_empty()).map(|(m, _)| m).collect();
+    if !whole.is_empty() {
+        let mut b: Vec<String> = vec!["test".into(), "--no-run".into()];
+        for m in whole {
+            b.extend(["-p".into(), package(m)]);
+        }
+        builds.push(b);
     }
-    let o = cargo(repo, &build);
-    if !o.ok() {
-        println!("✗ 3 테스트: 컴파일 안 됨 — 고치기: 아래 오류를 고친다");
-        println!("{}", tail(&o.stdout, 40));
-        return (false, Vec::new());
+    for (m, targets) in mods.iter().filter(|(_, t)| !t.is_empty()) {
+        let mut b: Vec<String> = vec!["test".into(), "--no-run".into(), "-p".into(), package(m)];
+        b.extend(targets.iter().flat_map(|t| target_args(t)));
+        builds.push(b);
     }
+    let t0 = std::time::Instant::now();
+    for b in &builds {
+        let o = cargo(repo, b);
+        if !o.ok() {
+            println!("✗ 3 테스트: 컴파일 안 됨 — 고치기: 아래 오류를 고친다");
+            println!("{}", tail(&o.stdout, 40));
+            return (false, Vec::new());
+        }
+    }
+    println!("  3 테스트 빌드 ({})", util::took(t0.elapsed()));
     let (mut all_ok, mut ok_mods) = (true, Vec::new());
     for (m, targets) in mods {
+        let t0 = std::time::Instant::now();
         let (good, msg, flaky) = one(repo, m, targets);
+        let msg = format!("{msg} ({})", util::took(t0.elapsed()));
         let scope = if targets.is_empty() { String::new() } else { format!(" ({})", targets.join(" · ")) };
         if good {
             println!("✓ 3 테스트: {m}{scope} — {msg}");

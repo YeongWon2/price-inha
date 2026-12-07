@@ -20,6 +20,19 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
+/// 걸린 시간을 사람이 읽는 글로(`0.4초` · `12초` · `3분 05초`).
+#[must_use]
+pub fn took(d: std::time::Duration) -> String {
+    let ms = d.as_millis();
+    if ms < 10_000 {
+        format!("{}.{}초", ms / 1000, ms % 1000 / 100)
+    } else if ms < 60_000 {
+        format!("{}초", ms / 1000)
+    } else {
+        format!("{}분 {:02}초", ms / 60_000, ms % 60_000 / 1000)
+    }
+}
+
 /// 지금 시각(UTC) `YYYY-MM-DDTHH:MM:SS`.
 #[must_use]
 pub fn now_iso() -> String {
@@ -176,7 +189,16 @@ pub fn write(p: &Path, s: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{digest, iso_from_unix, unix_from_iso};
+    use super::{digest, iso_from_unix, took, unix_from_iso};
+    use std::time::Duration;
+
+    #[test]
+    fn took_reads_well() {
+        assert_eq!(took(Duration::from_millis(420)), "0.4초");
+        assert_eq!(took(Duration::from_millis(9_950)), "9.9초");
+        assert_eq!(took(Duration::from_secs(42)), "42초");
+        assert_eq!(took(Duration::from_secs(185)), "3분 05초");
+    }
 
     #[test]
     fn digest_is_20_hex() {

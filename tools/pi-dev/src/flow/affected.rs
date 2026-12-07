@@ -5,6 +5,7 @@
 mod fill;
 pub mod fp;
 pub mod graph;
+pub mod targets;
 pub mod web;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +16,9 @@ use crate::core::{Repo, git, util};
 use crate::model::{self, Graph as Rules, RISK};
 use fp::{Ids, RULE_INPUTS, Tools};
 use graph::{Graph, closure};
+
+/// 시험 파일만 바뀐 크레이트의 까닭 글(이 까닭이면 바뀐 시험 대상만 돈다).
+const TEST_ONLY: &str = "시험만 바뀜(그 크레이트만)";
 
 /// 바뀌면 전체를 도는 곳(앞부분이 같으면).
 const ALL_PREFIXES: [&str; 7] =
@@ -77,6 +81,13 @@ fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
     (start, set.into_iter().collect())
 }
 
+/// `start` 커밋과 작업 트리의 `name`(Cargo.toml · Cargo.lock)이 우리 크레이트 판 줄만 다른가.
+fn own_versions_only(root: &std::path::Path, start: &str, name: &str) -> bool {
+    let old = git::run(root, &["show", &format!("{start}:{name}")]);
+    let Ok(now) = util::read(&root.join(name)) else { return false };
+    old.ok() && fp::without_own_versions(name, &old.stdout) == fp::without_own_versions(name, &now)
+}
+
 fn lock_versions_changed(root: &std::path::Path, start: &str) -> bool {
     let d = git::run(root, &["diff", "-U0", start, "--", "Cargo.lock"]).stdout;
     d.lines().any(|l| {
@@ -101,6 +112,9 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         existing,
     };
     for f in files {
+        if (f == "Cargo.toml" || f == "Cargo.lock") && own_versions_only(&repo.root, &start, &f) {
+            continue; // 판 올리기만(우리 크레이트 판 줄) — 검사 입력이 같다
+        }
         if ALL_PREFIXES.iter().any(|p| f.starts_with(p)) {
             return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
         }
@@ -211,14 +225,14 @@ struct Ctx<'a> {
 
 impl Ctx<'_> {
     /// 모듈마다 시험을 도는 까닭.
-    fn reasons(&self, refs: &Graph) -> BTreeMap<String, String> {
+    fn reasons(&self, refs: &Graph, paths: &graph::RefPaths) -> BTreeMap<String, String> {
         let d = self.data;
         let mut why = BTreeMap::new();
         for c in &d.code {
             why.insert(c.clone(), if self.why_all.is_some() { "전체" } else { "코드가 바뀜" }.to_string());
         }
         for c in &d.test {
-            why.entry(c.clone()).or_insert_with(|| "시험만 바뀜(그 크레이트만)".into());
+            why.entry(c.clone()).or_insert_with(|| TEST_ONLY.into());
         }
         let code: Vec<&String> = d.code.iter().collect();
         for c in closure(&code, self.rev) {
@@ -237,7 +251,10 @@ impl Ctx<'_> {
         }
         for c in d.code.union(&d.test) {
             for u in ref_users.get(c).into_iter().flatten() {
-                why.entry(u.clone()).or_insert_with(|| format!("{c} 의 파일을 읽음"));
+                // 읽는 경로가 바뀐 파일에 닿을 때만(전체 검사면 늘).
+                if self.why_all.is_some() || graph::reads_changed(paths, u, c, &d.files) {
+                    why.entry(u.clone()).or_insert_with(|| format!("{c} 의 파일을 읽음"));
+                }
             }
         }
         for r in RISK {

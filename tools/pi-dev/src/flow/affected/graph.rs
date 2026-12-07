@@ -104,6 +104,47 @@ pub fn file_refs(root: &Path, mods: &[String]) -> Graph {
     refs
 }
 
+/// (읽는 모듈, 읽히는 모듈) → 글로 가리킨 경로 앞부분들(`crates/<모듈>/` 뒤, 따옴표 · 빈칸 앞까지).
+/// 빈 글이면 그 모듈 어디든(경로를 조각으로 이어 붙이는 코드) — 크레이트 단위로 본다.
+pub type RefPaths = BTreeMap<(String, String), BTreeSet<String>>;
+
+/// [`file_refs`]와 같은 글을 읽어 가리킨 경로 앞부분까지 모은다.
+pub fn file_ref_paths(root: &Path, mods: &[String]) -> RefPaths {
+    let alt: Vec<String> = mods.iter().map(|m| regex::escape(m)).collect();
+    let Ok(rx) = Regex::new(&format!(r#"(?:\.\./|crates/)({})/([^"'\s)`,;]*)"#, alt.join("|"))) else {
+        return RefPaths::new();
+    };
+    let mut out = RefPaths::new();
+    for m in mods {
+        for sub in ["src", "tests", "build.rs"] {
+            let base = root.join(format!("crates/{m}/{sub}"));
+            let files = if base.is_file() { vec![base] } else { rs_files(&base) };
+            for f in files {
+                let Ok(bytes) = std::fs::read(&f) else { continue };
+                let text = String::from_utf8_lossy(&bytes);
+                for c in rx.captures_iter(&text) {
+                    if &c[1] != m {
+                        out.entry((m.clone(), c[1].to_string())).or_default().insert(c[2].to_string());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 바뀐 파일(`crates/<target>/…`) 가운데 `user`가 가리킨 경로에 닿는 것이 있는가.
+/// 경로를 모르면(가리킨 글이 없음) 안전하게 닿는다고 본다.
+#[must_use]
+pub fn reads_changed(paths: &RefPaths, user: &str, target: &str, changed: &[String]) -> bool {
+    let Some(set) = paths.get(&(user.to_string(), target.to_string())) else { return true };
+    let pre = format!("crates/{target}/");
+    changed
+        .iter()
+        .filter_map(|f| f.strip_prefix(&pre))
+        .any(|rest| set.iter().any(|p| p.is_empty() || rest.starts_with(p.as_str()) || p.starts_with(rest)))
+}
+
 /// 폴더 아래 `*.rs` 전부(없으면 빈 목록).
 fn rs_files(dir: &Path) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
@@ -124,7 +165,19 @@ fn rs_files(dir: &Path) -> Vec<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Graph, closure};
+    use super::{Graph, RefPaths, closure, reads_changed};
+
+    #[test]
+    fn reads_only_when_the_read_path_changed() {
+        let mut p = RefPaths::new();
+        p.entry(("office".into(), "server".into())).or_default().insert("web/dist/office".into());
+        let ch = |f: &[&str]| f.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert!(!reads_changed(&p, "office", "server", &ch(&["crates/server/tests/round77.rs"])));
+        assert!(reads_changed(&p, "office", "server", &ch(&["crates/server/web/dist/office/a.js"])));
+        assert!(reads_changed(&p, "notify", "server", &ch(&["crates/server/tests/x.rs"])), "경로를 모르면 닿는다");
+        p.entry(("notify".into(), "server".into())).or_default().insert(String::new());
+        assert!(reads_changed(&p, "notify", "server", &ch(&["crates/server/tests/x.rs"])), "빈 경로는 어디든");
+    }
 
     #[test]
     fn closure_includes_start_and_reach() {

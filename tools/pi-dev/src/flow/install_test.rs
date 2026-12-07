@@ -242,6 +242,8 @@ fn release_dry(t: &mut T) {
     let want = [
         "1. 확인",
         "릴리스 워크플로(다섯 대상)",
+        "push는 릴리스 앞 검사 뒤",
+        "3b. 판 올리기 push",
         "4. 태그 push",
         "[dry-run] git tag v9.9.9",
         "5. 릴리스 워크플로",
