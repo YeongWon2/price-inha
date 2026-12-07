@@ -106,6 +106,8 @@ fn one(repo: &Repo, m: &str, tools: &Tools) -> bool {
             .args(["test", "-q", "-p", &pkg, "--test", name])
             .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
             .run();
+        // 환경을 비우고 띄운 자식 프로세스는 기본 이름으로 작업 폴더에 남긴다 — 이 대상의 것으로 옮긴다.
+        adopt_default_profiles(&root.join(model::module_dir(m)), &prof_dir);
         if !ran.ok() {
             println!("✗ 실측 {m} {name}: 시험 실패 — 기록하지 않는다");
             let _ = std::fs::remove_file(out_dir.join(format!("{name}.json")));
@@ -130,6 +132,19 @@ fn one(repo: &Repo, m: &str, tools: &Tools) -> bool {
         println!("✓ 실측 {m} {name}: 파일 {}개 ({})", rec.files.len(), util::took(t0.elapsed()));
     }
     ok
+}
+
+/// `dir`의 `default*.profraw`를 `into`로 옮긴다(옮기지 못하면 지운다 — 작업 트리에 남기지 않는다).
+fn adopt_default_profiles(dir: &Path, into: &Path) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with("default")
+            && name.ends_with(".profraw")
+            && std::fs::rename(e.path(), into.join(&name)).is_err()
+        {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 /// 시험 출력에 돈 시험이 하나도 없다(`running 0 tests`뿐).
@@ -294,6 +309,18 @@ running 3 tests
 ..."
         ));
         assert!(!ran_none(""), "출력을 못 읽으면 돈 것으로 본다");
+    }
+
+    #[test]
+    fn default_profiles_move_out_of_the_crate_folder() {
+        let d = util::TempDir::new("pi-measure-t").unwrap();
+        let (krate, into) = (d.path().join("crate"), d.path().join("into"));
+        util::write(&krate.join("default_1_0_2.profraw"), "p").unwrap();
+        util::write(&krate.join("Cargo.toml"), "x").unwrap();
+        std::fs::create_dir_all(&into).unwrap();
+        adopt_default_profiles(&krate, &into);
+        assert!(!krate.join("default_1_0_2.profraw").exists() && into.join("default_1_0_2.profraw").exists());
+        assert!(krate.join("Cargo.toml").exists());
     }
 
     #[test]
