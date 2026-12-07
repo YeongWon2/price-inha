@@ -26,8 +26,8 @@ const HELP: &str = "로컬 측정 · 감사 (GitHub CI 대신, 2026-11-24 사용
   cargo pi nightly coverage               워크스페이스 줄 커버리지를 크레이트별 표로. 보고만.
   cargo pi nightly stress <runs> [cargo test 인자...]   간헐 실패 찾기: 여러 번 돌려 실패 줄만 모은다.
   cargo pi nightly e2e <runs>             브라우저 e2e(결정 23)를 여러 번 돌려 흔들리는지 · 걸린 시간을 본다.
-  cargo pi nightly full [--no-cache]      안전망: 깨끗한 작업 트리에서 전체 검사(통과 캐시로 고르기가 건너뛴 것만, --no-cache 면 전부), 통과하면 그 커밋을 적는다(결정 12 · 14).
-  cargo pi nightly all                    full · audit · mutants · coverage 를 차례로(오래 걸린다).
+  cargo pi nightly all                    audit · mutants · coverage 를 차례로(오래 걸린다).
+정기 전체 검사는 없다(결정 17). 전체가 필요하면 사람이 cargo pi verify --full --no-cache 를 돌린다.
 결과는 target/nightly/ 에 남는다(.gitignore). 네트워크가 필요한 것은 audit 뿐이다.";
 
 /// `cargo pi nightly …`.
@@ -42,10 +42,8 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         "coverage" => coverage(repo),
         "stress" => stress(repo, &v),
         "e2e" => e2e(repo, &v),
-        "full" => crate::flow::safety::full(repo, v.iter().any(|x| x == "--no-cache")),
         "all" => {
-            let f = crate::flow::safety::full(repo, false);
-            let a = audit(repo) && f;
+            let a = audit(repo);
             mutants(repo, &[]);
             coverage(repo);
             a
@@ -260,7 +258,18 @@ fn e2e_once(repo: &Repo, m: &str, w: &Path) -> crate::core::proc::Output {
 
 #[cfg(test)]
 mod tests {
-    use super::coverage_table;
+    use super::{HELP, coverage_table, run};
+    use crate::core::Repo;
+    use crate::core::args::Args;
+    use crate::core::util::TempDir;
+
+    /// 정기 · 안전망 전체 검사는 없다(결정 17, QMIT 07): 전체는 사람이 `verify --full --no-cache`로만.
+    #[test]
+    fn no_safety_net_full_run() {
+        assert!(!HELP.contains("nightly full") && !HELP.contains("안전망"), "{HELP}");
+        let d = TempDir::new("pi-nightly").unwrap();
+        assert_eq!(run(&Repo::at(d.path()), Args::new(vec!["full".into()])), 2, "full 은 모르는 명령");
+    }
 
     #[test]
     fn table() {

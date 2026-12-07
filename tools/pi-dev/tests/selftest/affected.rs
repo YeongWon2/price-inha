@@ -110,7 +110,7 @@ pub fn cases(fx: &Fx) {
     tests(fx);
     web(fx);
     cache(fx);
-    safety(fx);
+    full_cache(fx);
     flaky(fx);
 }
 
@@ -396,48 +396,18 @@ fn web(fx: &Fx) {
     );
 }
 
-/// 안전망(결정 12 · 14): 깨끗한 작업 트리에서 전체 검사를 돌리고 그 커밋을 적는다. 기본은 통과 캐시로 건너뛴 것만.
-fn safety(fx: &Fx) {
+/// 전체 검사의 통과 캐시(결정 14 · 17): 고르기로 일부만 돈 크레이트는 전부 다시 돌고, 전부 통과한 것은 건너뛴다.
+fn full_cache(fx: &Fx) {
     fx.case(
-        "안전망: 깨끗한 작업 트리에서 --no-cache 면 전부 돌리고 커밋을 적는다",
-        |_| {},
-        |f| {
-            let (c, out) = f.pi(&["nightly", "full", "--no-cache"]);
-            let head = f.git(&["rev-parse", "HEAD"]).1;
-            let written = f.read(".pipeline/full.ok").starts_with(head.trim());
-            (
-                c,
-                format!(
-                    "{out}
-기록={written}"
-                ),
-            )
-        },
-        &["✓ 안전망 통과", "기록=true", "✓ 3 테스트: store"],
-        false,
-    );
-    fx.case(
-        "안전망: 기본은 고르기가 일부만 돈 크레이트만 전부 다시 돌고, 전부 통과한 것은 캐시로 건너뛴다",
+        "전체 검사: 고르기가 일부만 돈 크레이트만 전부 다시 돌고, 전부 통과한 것은 캐시로 건너뛴다",
         |f| {
             vault(f, false);
             let _ = vaff(f); // secrets 의 lib · v 만 돌고 그만큼만 캐시에 적힌다
             f.git(&["commit", "-qam", "금고 닫기"]);
         },
-        |f| f.pi(&["nightly", "full"]),
-        &[
-            "통과 캐시로 고르기가 건너뛴 것만",
-            "✓ 3 테스트: secrets — 통과 2개",
-            "캐시: 3 테스트 market",
-            "✓ 안전망 통과",
-        ],
+        |f| f.pi(&["verify", "--full"]),
+        &["✓ 3 테스트: secrets — 통과 2개", "캐시: 3 테스트 market", "G2 통과"],
         false,
-    );
-    fx.case(
-        "안전망: 작업 트리가 깨끗하지 않으면 돌리지 않는다",
-        |f| touch(f, "store"),
-        |f| f.pi(&["nightly", "full"]),
-        &["✗ 안전망: 작업 트리가 깨끗하지 않다"],
-        true,
     );
 }
 

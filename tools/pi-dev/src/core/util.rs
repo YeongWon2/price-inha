@@ -152,6 +152,24 @@ impl Lock {
         f.lock().map_err(|e| format!("잠금 {}: {e}", path.display()))?;
         Ok(Self(f))
     }
+
+    /// 기다리지 않고 잡아 본다. 다른 쪽이 쥐고 있으면 `Ok(None)`.
+    pub fn try_acquire(path: &Path) -> Result<Option<Self>, String> {
+        if let Some(d) = path.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        let f = File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        match f.try_lock() {
+            Ok(()) => Ok(Some(Self(f))),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(e)) => Err(format!("잠금 {}: {e}", path.display())),
+        }
+    }
 }
 
 impl Drop for Lock {

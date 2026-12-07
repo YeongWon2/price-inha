@@ -125,6 +125,13 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
         }
     }
     o.full = !affected_mode;
+    // 한 번에 하나(결정 18): 범위 · 캐시를 보기 전에 잠가, 기다린 검사는 앞 검사가 남긴 통과 캐시를 쓴다.
+    let (key, label) = match (affected_mode, picks.is_empty()) {
+        (true, _) => ("affected", "G2 검사(영향 범위)"),
+        (false, true) => ("full", "G2 검사(전체)"),
+        (false, false) => ("modules", "G2 검사(모듈)"),
+    };
+    let turn = crate::flow::heavy::begin(repo, key, label);
     let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
     let t0 = Instant::now();
     let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0) };
@@ -147,6 +154,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     statics::install(&mut r, &p);
     println!();
     println!("{} (모두 {})", if r.fail { "G2 실패" } else { "G2 통과" }, util::took(t0.elapsed()));
+    turn.finish();
     Ok(i32::from(r.fail))
 }
 

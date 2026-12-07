@@ -2,13 +2,13 @@
 
 pub mod affected;
 pub mod gate;
+pub mod heavy;
 pub mod hook;
 pub mod install_test;
 pub mod ledger;
 pub mod nightly;
 pub mod order;
 pub mod release;
-pub mod safety;
 pub mod selftest;
 pub mod task;
 pub mod verify;
