@@ -1,10 +1,13 @@
 //! 실측 기록 만들기(2026-12-08 결정 24, QMIT 07 "실측으로 고르기"): 크레이트의 통합 시험 대상마다
 //! `-C instrument-coverage`로 돌려 지나간 함수를 남긴다. 고르기는 `affected::measured`가 한다.
 //!
-//!   cargo pi measure [모듈…]      (모듈을 안 주면 기록이 있는 모듈 — 하나도 없으면 쓰는 법)
+//!   cargo pi measure [--all] [모듈…]   (모듈을 안 주면 기록이 있는 모듈 — 하나도 없으면 쓰는 법)
 //!
-//! 무거운 검사와 같은 차례(`heavy`)를 쓴다. 빌드는 `target/measure`에 따로 — 보통 빌드 캐시를 흔들지 않는다.
-//! 실패한 시험 대상은 기록하지 않는다(그 대상은 이름 도달대로 돈다).
+//! 기록이 없거나 낡은(기록한 파일 중 하나라도 지금 글과 다른) 대상만 잰다 — 모두 그대로면 빌드도 하지 않는다.
+//! `--all`은 전부 다시 잰다. 무거운 검사와 같은 차례(`heavy`)를 쓴다. 빌드는 `target/measure`에 따로 —
+//! 보통 빌드 캐시를 흔들지 않고, 지우지 않으면 다음 측정이 이어 쓴다.
+//! 실패한 시험 대상은 한 번 더 돌린다(부하로 흔들림). 또 실패하면 기록하지 않는다(그 대상은 이름 도달대로 돈다).
+//! 이 컴퓨터에서 도는 시험이 없는 대상(`#![cfg(unix)]` 등)은 `none` 기록을 남긴다(결정 25).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -18,13 +21,18 @@ use crate::flow::affected::{fp, measured};
 use crate::flow::heavy;
 use crate::model;
 
-const USAGE: &str = "쓰는 법: cargo pi measure <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
+const USAGE: &str =
+    "쓰는 법: cargo pi measure [--all] <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
 
 /// `cargo pi measure`.
 pub fn run(repo: &Repo, mut a: Args) -> i32 {
-    let mut mods = Vec::new();
+    let (mut mods, mut all) = (Vec::new(), false);
     while let Some(m) = a.next() {
-        mods.push(m);
+        if m == "--all" {
+            all = true;
+        } else {
+            mods.push(m);
+        }
     }
     if mods.is_empty() {
         let d = measured::dir(repo);
@@ -48,7 +56,7 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
     let turn = heavy::begin(repo, "measure", "실측 기록");
     let mut fail = false;
     for m in &mods {
-        fail |= !one(repo, m, &tools);
+        fail |= !one(repo, m, &tools, all);
     }
     turn.finish();
     i32::from(fail)
@@ -69,69 +77,136 @@ fn llvm_tools(repo: &Repo) -> Option<Tools> {
     (t.profdata.is_file() && t.cov.is_file()).then_some(t)
 }
 
-/// 모듈 하나를 잰다. 실패가 없으면 true.
-fn one(repo: &Repo, m: &str, tools: &Tools) -> bool {
+/// 모듈 하나를 잰다(`all`이 아니면 기록이 없거나 낡은 대상만). 실패가 없으면 true.
+fn one(repo: &Repo, m: &str, tools: &Tools, all: bool) -> bool {
     let root = &repo.root;
-    let pkg = model::package(m);
-    let target_dir = root.join("target").join("measure");
+    // 잴 때의 글(blob)을 남긴다 — 작업 트리를 git 트리로 적으면 blob이 객체 저장소에 든다.
+    let blobs = tree_blobs(root, &fp::work_tree(root));
+    let out_dir = measured::dir(repo).join(m);
+    let want = |n: &str| all || !fresh(&out_dir.join(format!("{n}.json")), &blobs, m, n);
+    if !fs_targets(root, m).iter().any(|n| want(n)) {
+        println!("- 실측 {m}: 기록이 모두 지금 글과 같다 — 건너뜀(전부 다시 재려면 --all)");
+        return true;
+    }
     let Ok(scratch) = util::TempDir::new("pi-measure") else { return false };
-    let instr = |c: Cmd| {
-        c.cwd(root)
-            .env("RUSTFLAGS", "-C instrument-coverage")
-            .env("CARGO_TARGET_DIR", &target_dir.to_string_lossy())
-            .env("CARGO_INCREMENTAL", "0")
-    };
+    let run = Instr { root, pkg: model::package(m), target_dir: root.join("target").join("measure") };
     println!("실측 {m}: 빌드(-C instrument-coverage, target/measure)");
-    let build_prof = scratch.path().join("build-%p-%m.profraw");
-    let built = instr(Cmd::new("cargo"))
-        .args(["test", "-q", "-p", &pkg, "--tests", "--no-run", "--message-format=json"])
-        .env("LLVM_PROFILE_FILE", &build_prof.to_string_lossy())
+    let built = run
+        .cmd(&["--tests", "--no-run", "--message-format=json"])
+        .env("LLVM_PROFILE_FILE", &scratch.path().join("build-%p-%m.profraw").to_string_lossy())
         .run();
     let exes = test_exes(&built.stdout);
     if !built.ok() || exes.is_empty() {
         println!("✗ 실측 {m}: 빌드 실패 또는 시험 대상 없음\n{}", crate::core::proc::tail(&built.stderr, 20));
         return false;
     }
-    // 잴 때의 글(blob)을 남긴다 — 작업 트리를 git 트리로 적으면 blob이 객체 저장소에 든다.
-    let tree = fp::work_tree(root);
-    let blobs = tree_blobs(root, &tree);
-    let out_dir = measured::dir(repo).join(m);
     let _ = std::fs::create_dir_all(&out_dir);
     let mut ok = true;
-    for (name, exe) in &exes {
+    for (name, exe) in exes.iter().filter(|(n, _)| want(n)) {
         let prof_dir = scratch.path().join(name);
-        let _ = std::fs::create_dir_all(&prof_dir);
         let t0 = std::time::Instant::now();
-        let ran = instr(Cmd::new("cargo"))
-            .args(["test", "-q", "-p", &pkg, "--test", name])
-            .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
-            .run();
-        // 환경을 비우고 띄운 자식 프로세스는 기본 이름으로 작업 폴더에 남긴다 — 이 대상의 것으로 옮긴다.
-        adopt_default_profiles(&root.join(model::module_dir(m)), &prof_dir);
-        if !ran.ok() {
-            println!("✗ 실측 {m} {name}: 시험 실패 — 기록하지 않는다");
-            let _ = std::fs::remove_file(out_dir.join(format!("{name}.json")));
+        let path = out_dir.join(format!("{name}.json"));
+        let Some(stdout) = run.target(m, name, &prof_dir) else {
+            println!("✗ 실측 {m} {name}: 시험 실패(다시 돌려도) — 기록하지 않는다");
+            let _ = std::fs::remove_file(&path);
             ok = false;
             continue;
-        }
-        if ran_none(&ran.stdout) {
-            // 이 컴퓨터에서 도는 시험이 없다(`#![cfg(unix)]` 등) — 기록 없이 이름 도달대로 둔다.
-            println!("- 실측 {m} {name}: 건너뜀 — 이 컴퓨터에서 도는 시험이 없음");
-            let _ = std::fs::remove_file(out_dir.join(format!("{name}.json")));
-            continue;
-        }
-        let Some(rec) = record_of(root, tools, &prof_dir, exe, &blobs) else {
+        };
+        let rec = if ran_none(&stdout) {
+            println!("- 실측 {m} {name}: 이 컴퓨터에서 도는 시험이 없음 — 자기 시험 파일만 남긴다");
+            Some(none_record(&blobs, m, name))
+        } else {
+            record_of(root, tools, &prof_dir, exe, &blobs)
+        };
+        let Some(rec) = rec else {
             println!("✗ 실측 {m} {name}: 커버리지를 읽지 못했다");
             ok = false;
             continue;
         };
-        let text = serde_json::to_string(&rec).unwrap_or_default();
-        if util::write(&out_dir.join(format!("{name}.json")), &text).is_err() {
-            ok = false;
-        }
+        ok &= util::write(&path, &serde_json::to_string(&rec).unwrap_or_default()).is_ok();
         println!("✓ 실측 {m} {name}: 파일 {}개 ({})", rec.files.len(), util::took(t0.elapsed()));
     }
     ok
+}
+
+/// 계측 빌드로 부르는 `cargo test`.
+struct Instr<'a> {
+    root: &'a Path,
+    pkg: String,
+    target_dir: PathBuf,
+}
+
+impl Instr<'_> {
+    fn cmd(&self, extra: &[&str]) -> Cmd {
+        Cmd::new("cargo")
+            .cwd(self.root)
+            .args(["test", "-q", "-p", &self.pkg])
+            .args(extra.iter().copied())
+            .env("RUSTFLAGS", "-C instrument-coverage")
+            .env("CARGO_TARGET_DIR", &self.target_dir.to_string_lossy())
+            .env("CARGO_INCREMENTAL", "0")
+    }
+
+    /// 시험 대상 하나를 돌려 `prof_dir`에 기록을 모은다. 실패하면 기록을 비우고 한 번 더 — 또 실패하면 None.
+    fn target(&self, m: &str, name: &str, prof_dir: &Path) -> Option<String> {
+        for round in 0..2 {
+            let _ = std::fs::remove_dir_all(prof_dir);
+            let _ = std::fs::create_dir_all(prof_dir);
+            let ran = self
+                .cmd(&["--test", name])
+                .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
+                .run();
+            // 환경을 비우고 띄운 자식 프로세스는 기본 이름으로 작업 폴더에 남긴다 — 이 대상의 것으로 옮긴다.
+            adopt_default_profiles(&self.root.join(model::module_dir(m)), prof_dir);
+            if ran.ok() {
+                return Some(ran.stdout);
+            }
+            if round == 0 {
+                println!("  실측 {m} {name}: 시험 실패 — 한 번 더 돌린다(부하로 흔들렸을 수 있음)");
+            }
+        }
+        None
+    }
+}
+
+/// 기록 `path`가 있고, 기록한 파일이 모두 지금 글과 같다(도는 시험이 없는 대상은 자기 시험 파일도 늘지 않았다).
+fn fresh(path: &Path, blobs: &BTreeMap<String, String>, m: &str, t: &str) -> bool {
+    let Some(rec) = util::read(path).ok().and_then(|x| serde_json::from_str::<measured::Record>(&x).ok()) else {
+        return false;
+    };
+    let same = rec.files.iter().all(|(f, fr)| blobs.get(f) == Some(&fr.blob));
+    let grown = rec.none && blobs.keys().any(|f| measured::own_test_file(f, m, t) && !rec.files.contains_key(f));
+    same && !grown
+}
+
+/// 도는 시험이 없는 대상의 기록: 자기 시험 파일들(범위 없음 — 바뀌면 고른다).
+fn none_record(blobs: &BTreeMap<String, String>, m: &str, t: &str) -> measured::Record {
+    let files = blobs
+        .iter()
+        .filter(|(f, _)| measured::own_test_file(f, m, t))
+        .map(|(f, b)| (f.clone(), measured::FileRec { blob: b.clone(), hit: Vec::new(), all: Vec::new() }))
+        .collect();
+    measured::Record { at: util::now_iso(), files, none: true }
+}
+
+/// 시험 폴더의 대상 이름: `tests/<x>.rs` · `tests/<x>/main.rs`.
+fn fs_targets(root: &Path, m: &str) -> Vec<String> {
+    let dir = root.join(model::module_dir(m)).join("tests");
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let (p, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+            if p.is_dir() {
+                p.join("main.rs").is_file().then_some(name)
+            } else {
+                name.strip_suffix(".rs").map(str::to_string)
+            }
+        })
+        .collect();
+    out.sort();
+    out
 }
 
 /// `dir`의 `default*.profraw`를 `into`로 옮긴다(옮기지 못하면 지운다 — 작업 트리에 남기지 않는다).
@@ -216,7 +291,7 @@ fn record_of(
             Some((f, measured::FileRec { blob, hit: ranges(hit), all: ranges(all) }))
         })
         .collect();
-    Some(measured::Record { at: util::now_iso(), files })
+    Some(measured::Record { at: util::now_iso(), files, none: false })
 }
 
 type Spans = BTreeSet<(u32, u32)>;

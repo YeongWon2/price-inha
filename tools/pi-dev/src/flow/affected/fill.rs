@@ -18,6 +18,8 @@ struct Sel<'a> {
     ms: Option<measured::Store>,
     changed: Vec<String>,
     fwd: &'a Graph,
+    /// 모듈 → 기록이 없거나 낡아 판정하지 못한 대상(그 모듈을 한 번이라도 쟀을 때만).
+    stale: BTreeMap<String, Vec<String>>,
 }
 
 impl Sel<'_> {
@@ -27,7 +29,11 @@ impl Sel<'_> {
         let deps = graph::closure(&[m], self.fwd);
         let mine: Vec<String> =
             self.changed.iter().filter(|f| f.split('/').nth(1).is_some_and(|c| deps.contains(c))).cloned().collect();
-        s.untouched(m, t, &mine)
+        let out = s.untouched(m, t, &mine);
+        if !out && s.stale(m, t) {
+            self.stale.entry(m.to_string()).or_default().push(t.to_string());
+        }
+        out
     }
 }
 use crate::core::util;
@@ -144,7 +150,7 @@ impl Ctx<'_> {
             .filter(|f| f.starts_with("crates/") && f.ends_with(".rs") && !quiet.contains(f))
             .cloned()
             .collect();
-        Sel { ms, changed, fwd: self.fwd }
+        Sel { ms, changed, fwd: self.fwd, stale: BTreeMap::new() }
     }
 
     /// 설치 스크립트 시험(11): 전체 범위이거나 그 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀌면 돈다.
@@ -209,6 +215,12 @@ impl Ctx<'_> {
                 "  실측 기록으로 뺀 시험 {m}: {}개 — 바뀐 줄을 지나지 않음: {}",
                 dropped.len(),
                 dropped.join(" ")
+            ));
+        }
+        if let Some(old) = sel.stale.remove(m) {
+            p.notes.push(format!(
+                "  실측 기록이 없거나 낡아 판정 못 한 시험 {m}: {}개 — `cargo pi measure {m}`로 다시 재면 더 뺄 수 있다",
+                old.len()
             ));
         }
         match picked {

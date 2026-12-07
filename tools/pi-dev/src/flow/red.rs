@@ -178,6 +178,8 @@ pub fn tree(repo: &Repo, base: &str) -> Result<Tree, String> {
         }
         let _ = git::run(&repo.root, &["worktree", "remove", "--force", &dir.to_string_lossy()]);
     }
+    // 임시 폴더 정리로 지워진 작업 트리의 등록을 걷어낸다(폴더가 없는 것만).
+    let _ = git::run(&repo.root, &["worktree", "prune"]);
     let dir = fresh_dir();
     let d = dir.to_string_lossy().into_owned();
     let o = git::run(&repo.root, &["worktree", "add", "-q", "--detach", &d, base]);
