@@ -26,7 +26,8 @@ const HELP: &str = "로컬 측정 · 감사 (GitHub CI 대신, 2026-11-24 사용
   cargo pi nightly coverage               워크스페이스 줄 커버리지를 크레이트별 표로. 보고만.
   cargo pi nightly stress <runs> [cargo test 인자...]   간헐 실패 찾기: 여러 번 돌려 실패 줄만 모은다.
   cargo pi nightly e2e <runs>             브라우저 e2e(결정 23)를 여러 번 돌려 흔들리는지 · 걸린 시간을 본다.
-  cargo pi nightly all                    audit · mutants · coverage 를 차례로(오래 걸린다).
+  cargo pi nightly full                   안전망: 깨끗한 작업 트리에서 캐시 없는 전체 검사, 통과하면 그 커밋을 적는다(결정 12).
+  cargo pi nightly all                    full · audit · mutants · coverage 를 차례로(오래 걸린다).
 결과는 target/nightly/ 에 남는다(.gitignore). 네트워크가 필요한 것은 audit 뿐이다.";
 
 /// `cargo pi nightly …`.
@@ -41,8 +42,10 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         "coverage" => coverage(repo),
         "stress" => stress(repo, &v),
         "e2e" => e2e(repo, &v),
+        "full" => crate::flow::safety::full(repo),
         "all" => {
-            let a = audit(repo);
+            let f = crate::flow::safety::full(repo);
+            let a = audit(repo) && f;
             mutants(repo, &[]);
             coverage(repo);
             a

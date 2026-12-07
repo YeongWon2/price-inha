@@ -186,7 +186,10 @@ pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> 
         return Ok(());
     }
     match verify::run(repo, Args::new(args)) {
-        0 => Ok(()),
+        0 => {
+            crate::flow::safety::notice(repo); // 막지 않음 — 결정 12
+            Ok(())
+        }
         c => Err(c),
     }
 }

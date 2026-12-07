@@ -45,6 +45,7 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
         println!("흔들리는 시험 때문이면 cargo pi verify --affected --base origin/main 을 다시 돌려 확인한다.");
         return 1;
     }
+    crate::flow::safety::notice(repo); // 고르기가 놓친 깨짐을 잡는 전체 검사가 오래됐으면 알린다(막지 않음)
     0
 }
 

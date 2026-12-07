@@ -8,6 +8,7 @@ pub mod ledger;
 pub mod nightly;
 pub mod order;
 pub mod release;
+pub mod safety;
 pub mod selftest;
 pub mod task;
 pub mod verify;
