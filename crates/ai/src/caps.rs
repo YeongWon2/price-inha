@@ -43,8 +43,9 @@ const THINKING_PREFIXES: [&str; 9] = [
 ];
 
 /// 서버 쪽 대체 모델(`fallbacks: "default"`)을 받는 모델.
-const FALLBACK_MODELS: [&str; 5] = [
+const FALLBACK_MODELS: [&str; 6] = [
     "claude-fable-5-2",
+    "claude-mythos-5-2",
     "claude-fable-5-1",
     "claude-opus-5-5",
     "claude-opus-5",
@@ -75,6 +76,7 @@ mod tests {
         assert!(!thinking("siheom-model-a"));
         assert!(fallback("claude-sonnet-5-5"));
         assert!(!fallback("claude-sonnet-5"));
+        assert!(fallback("claude-mythos-5-2"));
         assert!(!fallback("claude-haiku-5-5"));
     }
 }
