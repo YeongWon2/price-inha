@@ -127,7 +127,8 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
     } else {
         r.ok(&format!("3w 화면 형 검사 (tsc): {m} — 캐시"));
     }
-    vitest(r, m, &vit, &get("VFILES"), &fpw, &npm());
+    // 고른 시험은 화면 폴더 안에서 부른다 — 밖에서 부르면 vitest가 설정(jsdom · include)을 읽지 못한다.
+    vitest(r, m, &vit, &get("VFILES"), &fpw, (&npm(), &Cmd::new("npm").cwd(&w)));
     match bld.as_str() {
         "run" => {
             if r.show(&format!("3w 화면 빌드 · dist 대조: {m}"), None, &dist_fresh(&w, &wrel)) {
@@ -148,7 +149,7 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
     e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));
 }
 
-fn vitest(r: &mut Run<'_>, m: &str, vit: &str, vfiles: &str, fpw: &str, npm: &Cmd) {
+fn vitest(r: &mut Run<'_>, m: &str, vit: &str, vfiles: &str, fpw: &str, (npm, in_web): (&Cmd, &Cmd)) {
     match vit {
         "all" => {
             if r.run(&format!("3w 화면 시험 (vitest 전체): {m}"), &npm.clone().args(["test", "--silent"])) {
@@ -158,19 +159,17 @@ fn vitest(r: &mut Run<'_>, m: &str, vit: &str, vfiles: &str, fpw: &str, npm: &Cm
         "related" | "tests" => {
             let (mut srcs, mut tests) = (Vec::new(), Vec::new());
             for f in vfiles.split_whitespace() {
-                match f.strip_prefix("../") {
-                    Some(t) if f.starts_with("../tests/web/") => tests.push(t.to_string()),
-                    _ => srcs.push(f.to_string()),
-                }
+                if f.starts_with("../tests/web/") { tests.push(f.to_string()) } else { srcs.push(f.to_string()) }
             }
             let mut ok = true;
             if !srcs.is_empty() {
-                let c = npm.clone().args(["exec", "--", "vitest", "related", "--run", "--passWithNoTests"]).args(srcs);
+                let c =
+                    in_web.clone().args(["exec", "--", "vitest", "related", "--run", "--passWithNoTests"]).args(srcs);
                 ok &= r.run(&format!("3w 화면 시험 (vitest related: import 그래프로 이어진 시험): {m}"), &c);
             }
             if !tests.is_empty() {
                 let label = format!("3w 화면 시험 (vitest: 바뀐 시험 · 파일을 읽는 시험 {}개): {m}", tests.len());
-                ok &= r.run(&label, &npm.clone().args(["exec", "--", "vitest", "run"]).args(tests));
+                ok &= r.run(&label, &in_web.clone().args(["exec", "--", "vitest", "run"]).args(tests));
             }
             if ok {
                 let items: Vec<String> = vfiles.split_whitespace().map(str::to_string).collect();
