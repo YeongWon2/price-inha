@@ -167,14 +167,27 @@ impl Fx {
         expect: &[&str],
         should_fail: bool,
     ) {
+        // 고치는 동안 경우 몇 개만: PI_SELFTEST_ONLY=<이름 일부>. PI_SELFTEST_SHOW=1이면 출력도 본다.
+        if std::env::var("PI_SELFTEST_ONLY").is_ok_and(|o| !name.contains(&o)) {
+            return;
+        }
         let t0 = std::time::Instant::now();
         self.reset();
+        // 처음 전체 검사의 통과 캐시로 시작한다 — 고친 곳(과 그 지문이 바뀐 곳)만 다시 돈다.
+        let seed = self.tmp.join("seed-passed.json");
+        if seed.exists() {
+            let _ = std::fs::create_dir_all(self.p(".pipeline/cache"));
+            let _ = std::fs::copy(&seed, self.p(".pipeline/cache/passed.json"));
+        }
         mutate(self);
         let (code, out) = run(self);
         let good = (code != 0) == should_fail && expect.iter().all(|e| out.contains(e));
         let secs = t0.elapsed().as_secs_f64();
         println!("{} {name} ({secs:.1}초)", if good { "✓" } else { "✗" });
         self.times.borrow_mut().push((secs, name.to_string()));
+        if std::env::var("PI_SELFTEST_SHOW").as_deref() == Ok("1") {
+            println!("{out}");
+        }
         if !good {
             println!("    기대: {} + {expect:?} / 실제 종료 코드 {code}", if should_fail { "실패" } else { "통과" });
             let lines: Vec<&str> = out.trim().lines().collect();
@@ -277,6 +290,17 @@ fn selftest() {
     let top = fx.git(&["rev-parse", "--show-toplevel"]).1;
     let same = Path::new(top.trim()).canonicalize().ok() == fx.dir.canonicalize().ok();
     assert!(same, "가짜 저장소의 git 루트가 다르다: {top}");
+
+    // 캐시 없이 처음 전체 검사: 통과하면 그 통과 캐시를 뒤 경우들의 시작점으로 둔다(경우마다 22개 크레이트를 다시 돌지 않게).
+    let t0 = std::time::Instant::now();
+    let (code, out) = fx.pi(&["verify"]);
+    let good = code == 0 && out.contains("G2 통과");
+    let _ = std::fs::copy(fx.p(".pipeline/cache/passed.json"), tmp.join("seed-passed.json"));
+    fx.times.borrow_mut().push((t0.elapsed().as_secs_f64(), "처음 전체 검사(캐시 없이)".into()));
+    fx.record(good, "깨끗한 저장소: 캐시 없이 처음 전체 검사(G2) 통과");
+    if !good {
+        println!("{out}");
+    }
 
     arch::cases(&fx);
     verify::cases(&fx);
