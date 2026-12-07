@@ -66,7 +66,7 @@ fn install(t: &mut T, rel: &str) {
 fn refuse(t: &mut T) -> Result<(), String> {
     // 3 sha256이 틀리면
     let r2 = make_release(&t.p("r2"), "v9.9.9", None)?;
-    let n2 = r2.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+    let n2 = r2.file_name().map_or_default(|x| x.to_string_lossy().into_owned());
     util::write(&t.p("r2").join(format!("{n2}.sha256")), &format!("{}  {n2}\n", "0".repeat(64)))?;
     refused(t, "3", &r2, "SHA-256 이 맞지 않는다", "sha256 이 틀리면 깔지 않는다", "sha256 이 틀리면 깔지 않는다");
     // 4 sha256 파일이 없으면

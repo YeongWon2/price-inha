@@ -37,7 +37,7 @@ impl Rx {
 /// 금지 모양 하나.
 pub fn patterns(ctx: &mut Ctx) -> Result<(), String> {
     let cfg_test = rx(CFG_TEST)?;
-    let list = ctx.rules.get("patterns").map(|p| p.items().to_vec()).unwrap_or_default();
+    let list = ctx.rules.get("patterns").map_or_default(|p| p.items().to_vec());
     let mut seen = Seen::default();
     for pat in &list {
         pattern(ctx, pat, &cfg_test, &mut seen)?;
@@ -54,7 +54,7 @@ struct Seen {
 
 fn pattern(ctx: &mut Ctx, pat: &V, cfg_test: &Regex, seen: &mut Seen) -> Result<(), String> {
     let re = Rx::new(&pat.need("regex")?.py_str())?;
-    let excepts: Vec<String> = pat.get("except").map(|e| e.items().iter().map(V::py_str).collect()).unwrap_or_default();
+    let excepts: Vec<String> = pat.get("except").map_or_default(|e| e.items().iter().map(V::py_str).collect());
     let except_tests = pat.get("except_tests").is_some_and(V::truthy);
     for scope in pat.need("scope")?.items() {
         let key = (scope.py_str(), !except_tests);
@@ -67,7 +67,7 @@ fn pattern(ctx: &mut Ctx, pat: &V, cfg_test: &Regex, seen: &mut Seen) -> Result<
                 let text = py::read(&path)?;
                 seen.lines.insert(path.clone(), py::splitlines(&text).into_iter().map(str::to_string).collect());
             }
-            let lines = seen.lines.get(&path).map(Vec::as_slice).unwrap_or_default();
+            let lines = seen.lines.get(&path).map_or_default(Vec::as_slice);
             let mut in_test_mod = false;
             for (i, line) in lines.iter().enumerate() {
                 if except_tests && cfg_test.is_match(line) {

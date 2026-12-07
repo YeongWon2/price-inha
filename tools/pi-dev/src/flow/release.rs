@@ -215,7 +215,7 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
     }
     let archive = archive_name(&tag, target).map_err(die)?;
     let need = missing(target, os);
-    let suffix = target.map(|t| format!(" ({t})")).unwrap_or_default();
+    let suffix = target.map_or_default(|t| format!(" ({t})"));
     println!("판: {tag} · 대상: {os}-{arch}{suffix} · 묶음: dist/{archive}");
     if !need.is_empty() {
         println!("교차 빌드에 필요한 것이 없다(이 명령은 깔지 않는다):");

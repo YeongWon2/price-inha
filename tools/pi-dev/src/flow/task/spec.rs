@@ -65,7 +65,7 @@ impl Spec {
     /// 절의 글머리(`- `) 줄들.
     #[must_use]
     pub fn bullets(&self, name: &str) -> Vec<String> {
-        self.section(name).map(bullets_of).unwrap_or_default()
+        self.section(name).map_or_default(bullets_of)
     }
 
     /// 작업내용을 `### <모듈>` 묶음으로.
@@ -218,7 +218,7 @@ fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
 }
 
 fn check_refs(spec: &Spec, out: &mut Vec<String>) {
-    let origin = spec.section("원본 동작 근거").map(|b| b.join("\n")).unwrap_or_default();
+    let origin = spec.section("원본 동작 근거").map_or_default(|b| b.join("\n"));
     if !ORIGIN.as_ref().is_some_and(|r| r.is_match(&origin)) {
         out.push("[spec-origin] 원본 동작 근거에 \"원본: Hermes · OpenClaw · DeskRPG\" 가운데 따른 것이나 \"원본에 없음\"을 써요(AGENTS 8번)".into());
     }
@@ -227,7 +227,7 @@ fn check_refs(spec: &Spec, out: &mut Vec<String>) {
 fn check_reconcile(spec: &Spec, out: &mut Vec<String>) {
     for row in spec.reconcile() {
         let path = row.first().cloned().unwrap_or_default();
-        let verdict: String = row.get(1).map(|v| v.split_whitespace().collect()).unwrap_or_default();
+        let verdict: String = row.get(1).map_or_default(|v| v.split_whitespace().collect());
         if !VERDICTS.contains(&verdict.as_str()) {
             out.push(format!(
                 "[spec-reconcile] 판정이 넷 가운데 하나가 아니에요 — {path}: '{verdict}' (유지 · 고침 · 지움 · 열어 둠)"

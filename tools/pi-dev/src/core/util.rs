@@ -175,7 +175,7 @@ pub fn rel(root: &Path, p: &Path) -> String {
 /// "<해시>  <이름>\n" — sha256sum · shasum -a 256 과 같은 꼴.
 pub fn sha256_line(path: &std::path::Path) -> Result<String, String> {
     let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let n = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let n = path.file_name().map_or_default(|s| s.to_string_lossy().into_owned());
     Ok(format!("{}  {n}\n", sha256_hex(&b)))
 }
 

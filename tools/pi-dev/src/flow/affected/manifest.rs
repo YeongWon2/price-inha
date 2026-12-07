@@ -52,9 +52,8 @@ fn collect(t: &Table, out: &mut BTreeSet<String>) {
 
 /// 두 루트 Cargo.toml 사이에 바뀐 공통 의존 이름들. 공통 설정이 바뀌었거나 못 읽으면 `Err`(전체).
 pub fn changed_deps(old: &str, new: &str) -> Result<BTreeSet<String>, String> {
-    let ((old_rest, old_deps), (new_rest, new_deps)) = match (split_root(old), split_root(new)) {
-        (Some(o), Some(n)) => (o, n),
-        _ => return Err("Cargo.toml 을 읽지 못함".into()),
+    let (Some((old_rest, old_deps)), Some((new_rest, new_deps))) = (split_root(old), split_root(new)) else {
+        return Err("Cargo.toml 을 읽지 못함".into());
     };
     if old_rest != new_rest {
         return Err("Cargo.toml 의 공통 설정(의존 말고)이 바뀜".into());

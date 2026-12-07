@@ -175,8 +175,7 @@ fn patterns(fx: &Fx) {
     let ids: Vec<String> = r
         .get("patterns")
         .and_then(toml::Value::as_array)
-        .map(|a| a.iter().filter_map(|p| p.get("id")?.as_str().map(str::to_string)).collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.iter().filter_map(|p| p.get("id")?.as_str().map(str::to_string)).collect());
     for pid in ids {
         let Some((_, rel, line)) = PATTERN_SAMPLES.iter().find(|(id, ..)| *id == pid) else {
             fx.record(

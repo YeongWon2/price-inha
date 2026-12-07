@@ -41,10 +41,9 @@ fn s(v: &Value) -> &str {
 
 /// 워크스페이스 구성원(`local`): 이름이 겹치면 자리는 처음, 값은 마지막(파이썬 dict).
 pub fn locals<'a>(root: &Path, meta: &'a Value) -> Result<Vec<Pkg<'a>>, String> {
-    let members: Vec<&str> =
-        meta["workspace_members"].as_array().map(|a| a.iter().map(s).collect()).unwrap_or_default();
+    let members: Vec<&str> = meta["workspace_members"].as_array().map_or_default(|a| a.iter().map(s).collect());
     let mut out: Vec<Pkg<'a>> = Vec::new();
-    for p in meta["packages"].as_array().map(Vec::as_slice).unwrap_or_default() {
+    for p in meta["packages"].as_array().map_or_default(Vec::as_slice) {
         if !members.contains(&s(&p["id"])) {
             continue;
         }
@@ -73,7 +72,7 @@ pub fn direction(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
             );
             continue;
         };
-        for dep in p.v["dependencies"].as_array().map(Vec::as_slice).unwrap_or_default() {
+        for dep in p.v["dependencies"].as_array().map_or_default(Vec::as_slice) {
             if dep.get("kind").and_then(Value::as_str) == Some("dev") {
                 continue; // 테스트용 의존은 방향 검사에서 뺀다
             }
@@ -197,7 +196,7 @@ pub fn workspace(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
     for (_, r) in ctx.rules.need("crates")?.entries() {
         allowed.extend(r.need("external")?.items().iter().map(V::py_str).filter(|e| e != "*"));
     }
-    allowed.extend(dw.get("extra").map(|e| e.items().iter().map(V::py_str).collect::<Vec<_>>()).unwrap_or_default());
+    allowed.extend(dw.get("extra").map_or_default(|e| e.items().iter().map(V::py_str).collect::<Vec<_>>()));
     let root_toml = rules::parse(&py::read(&ctx.root.join("Cargo.toml"))?).map_err(|e| format!("Cargo.toml: {e}"))?;
     let deps = root_toml.get("workspace").and_then(|w| w.get("dependencies")).cloned().unwrap_or(V::Tab(Vec::new()));
     let new_why = dw.get("new_why").map_or_else(|| "새 바깥 의존은 사용자 승인으로만 더한다".into(), V::py_str);
@@ -220,9 +219,8 @@ pub fn workspace(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
 
 /// ARCH-DEP-BAN: 전체 의존 나무에 금지 의존이 있는가.
 pub fn banned(ctx: &mut Ctx, meta: &Value) -> Result<(), String> {
-    let all: Vec<&str> =
-        meta["packages"].as_array().map(|a| a.iter().map(|p| s(&p["name"])).collect()).unwrap_or_default();
-    let list = ctx.rules.get("banned_deps").map(|b| b.items().to_vec()).unwrap_or_default();
+    let all: Vec<&str> = meta["packages"].as_array().map_or_default(|a| a.iter().map(|p| s(&p["name"])).collect());
+    let list = ctx.rules.get("banned_deps").map_or_default(|b| b.items().to_vec());
     for b in &list {
         let name = b.need("name")?.py_str();
         if all.contains(&name.as_str()) {

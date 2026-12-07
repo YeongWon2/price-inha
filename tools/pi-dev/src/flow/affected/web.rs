@@ -43,7 +43,7 @@ fn page_of(name: &str) -> bool {
 }
 
 fn read(p: &Path) -> String {
-    std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+    std::fs::read(p).map_or_default(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 /// 화면 모듈 하나의 계획.
@@ -87,7 +87,7 @@ fn glob(dir: &Path, suffix: &str) -> Vec<PathBuf> {
 }
 
 fn name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name().map_or_default(|n| n.to_string_lossy().into_owned())
 }
 
 fn rel(base: &Path, p: &Path) -> Option<String> {
@@ -99,14 +99,14 @@ fn ts_imports(web: &Path) -> Graph {
     let mut graph = Graph::new();
     let Ok(webr) = std::fs::canonicalize(web) else { return graph };
     for f in walk(&web.join("src")) {
-        let ext = f.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        let ext = f.extension().map_or_default(|e| e.to_string_lossy().into_owned());
         if ext != "ts" && ext != "css" {
             continue;
         }
         let Ok(fr) = std::fs::canonicalize(&f) else { continue };
         let text = if ext == "ts" { read(&f) } else { String::new() };
         let mut deps = BTreeSet::new();
-        for c in IMPORT_RX.as_ref().map(|r| r.captures_iter(&text).collect::<Vec<_>>()).unwrap_or_default() {
+        for c in IMPORT_RX.as_ref().map_or_default(|r| r.captures_iter(&text).collect::<Vec<_>>()) {
             let spec = c.get(1).or_else(|| c.get(2)).map_or("", |m| m.as_str());
             let spec = spec.split('?').next().unwrap_or_default();
             if !spec.starts_with('.') {
@@ -156,7 +156,7 @@ fn specs_for(e2e: &Path, pages: &BTreeSet<String>) -> Vec<String> {
     for spec in glob(e2e, ".spec.ts") {
         let text = read(&spec);
         let lits: BTreeSet<String> =
-            GOTO_LIT.as_ref().map(|r| r.captures_iter(&text).map(|c| c[1].to_string()).collect()).unwrap_or_default();
+            GOTO_LIT.as_ref().map_or_default(|r| r.captures_iter(&text).map(|c| c[1].to_string()).collect());
         let dynamic = is_match(&GOTO_DYN, &text);
         let hit = PAGES.iter().any(|(p, url)| {
             pages.contains(*p) && ((*url != "/" && text.contains(url)) || (*url == "/" && lits.contains("/")))
@@ -173,7 +173,7 @@ fn fs_tests(tdir: &Path) -> Vec<String> {
     let helpers: Vec<String> = glob(tdir, ".ts")
         .into_iter()
         .filter(|h| !name(h).ends_with(".test.ts") && is_match(&FS_RX, &read(h)))
-        .map(|h| h.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default())
+        .map(|h| h.file_stem().map_or_default(|s| s.to_string_lossy().into_owned()))
         .collect();
     glob(tdir, ".test.ts")
         .into_iter()

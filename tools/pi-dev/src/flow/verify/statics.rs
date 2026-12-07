@@ -208,7 +208,7 @@ pub fn off(r: &mut Run<'_>, picks: &[String]) {
             }
         }
         for f in files_under(&r.repo.path(d), &["node_modules", "dist"]) {
-            let ext = f.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+            let ext = f.extension().map_or_default(|e| e.to_string_lossy().into_owned());
             if ["ts", "js", "mjs", "cjs", "html"].contains(&ext.as_str()) {
                 web.push(f);
             }
@@ -307,6 +307,6 @@ mod tests {
         let doc = "# x\n### ai\n- 따른 것: a — 원본: Hermes\n### agent\n- 원본에 없음\n## 끝\n- y\n";
         assert_eq!(module_section(doc, "ai"), ["- 따른 것: a — 원본: Hermes"]);
         assert_eq!(module_section(doc, "agent"), ["- 원본에 없음"]);
-        assert!(module_section(doc, "a").is_empty());
+        assert_eq!(module_section(doc, "a"), [] as [std::string::String; 0]);
     }
 }

@@ -78,7 +78,7 @@ fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
 
 /// `--only 폴더,폴더`: 그 폴더의 문제만 남긴다. 전체에 걸친 문제(`Cargo.*` · `docs/`)는 늘 남긴다.
 fn filter_only(problems: Vec<String>, only: Option<&str>) -> Vec<String> {
-    let dirs: Vec<&str> = only.map(|o| o.split(',').filter(|d| !d.is_empty()).collect()).unwrap_or_default();
+    let dirs: Vec<&str> = only.map_or_default(|o| o.split(',').filter(|d| !d.is_empty()).collect());
     if dirs.is_empty() {
         return problems;
     }

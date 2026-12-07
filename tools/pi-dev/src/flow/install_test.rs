@@ -233,7 +233,7 @@ fn release_dry(t: &mut T) {
     );
     let state = || {
         let g = |a: &[&str]| crate::core::git::out(&root, a).unwrap_or_default();
-        let toml = std::fs::read(root.join("Cargo.toml")).map(|b| util::sha256_hex(&b)).unwrap_or_default();
+        let toml = std::fs::read(root.join("Cargo.toml")).map_or_default(|b| util::sha256_hex(&b));
         format!("{}\n{}\n{toml}", g(&["rev-parse", "HEAD"]), g(&["tag", "--list", "v9.9.9"]))
     };
     let before = state();

@@ -30,14 +30,12 @@ fn read(repo: &Repo, rf: Option<&str>, rel: &str) -> Result<Option<String>, Stri
 
 fn npm_locks(repo: &Repo, rf: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = match rf {
-        None => std::fs::read_dir(repo.path("crates"))
-            .map(|rd| {
-                rd.flatten()
-                    .map(|e| format!("crates/{}/web/package-lock.json", e.file_name().to_string_lossy()))
-                    .filter(|p| repo.path(p).is_file())
-                    .collect()
-            })
-            .unwrap_or_default(),
+        None => std::fs::read_dir(repo.path("crates")).map_or_default(|rd| {
+            rd.flatten()
+                .map(|e| format!("crates/{}/web/package-lock.json", e.file_name().to_string_lossy()))
+                .filter(|p| repo.path(p).is_file())
+                .collect()
+        }),
         Some(r) => git::run(&repo.root, &["ls-tree", "-r", "--name-only", r, "--", "crates"])
             .stdout
             .lines()

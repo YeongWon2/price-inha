@@ -282,7 +282,12 @@ fn selftest() {
     }
     let tmp = std::env::temp_dir().join(format!("pi-selftest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let fx = Fx { dir: tmp.join("repo"), tmp: tmp.clone(), results: Default::default(), times: Default::default() };
+    let fx = Fx {
+        dir: tmp.join("repo"),
+        tmp: tmp.clone(),
+        results: std::cell::RefCell::default(),
+        times: std::cell::RefCell::default(),
+    };
     let _ = std::fs::create_dir_all(&fx.dir);
     let before = real_repo_state();
     build(&fx);

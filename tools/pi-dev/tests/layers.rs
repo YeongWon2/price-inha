@@ -20,7 +20,7 @@ fn src() -> Vec<(String, String)> {
     files(&root, &mut v);
     v.into_iter()
         .map(|p| {
-            let rel = p.strip_prefix(&root).map(|r| r.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+            let rel = p.strip_prefix(&root).map_or_default(|r| r.to_string_lossy().replace('\\', "/"));
             (rel, std::fs::read_to_string(&p).unwrap_or_default())
         })
         .collect()

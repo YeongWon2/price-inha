@@ -170,7 +170,7 @@ mod tests {
     fn splitlines_like_python() {
         assert_eq!(splitlines("a\r\nb\rc\nd\u{c}e\u{2028}f\n"), vec!["a", "b", "c", "d", "e", "f"]);
         assert_eq!(splitlines("a\n\n"), vec!["a", ""]);
-        assert!(splitlines("").is_empty());
+        assert_eq!(splitlines(""), [] as [&str; 0]);
     }
 
     #[test]

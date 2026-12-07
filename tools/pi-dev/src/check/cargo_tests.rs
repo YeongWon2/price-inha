@@ -272,6 +272,6 @@ mod tests {
     fn mods_with_targets() {
         let got = parse_mods(&["store:lib,a".into(), "ai".into()]);
         assert_eq!(got[0], ("store".to_string(), vec!["lib".to_string(), "a".to_string()]));
-        assert!(got[1].1.is_empty());
+        assert_eq!(got[1].1, [] as [std::string::String; 0]);
     }
 }

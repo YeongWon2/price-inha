@@ -99,6 +99,23 @@ pub fn cases(fx: &Fx) {
         &["MODE=affected", "ALL_TEST_MODS=server", "TARGETS_server=wf", "읽는 바깥 파일이 바뀜"],
         false,
     );
+    roots(fx);
+    fx.case(
+        "영향 범위: 문서만 고치면 시험은 없고 정적 검사만 돈다",
+        |f| f.append("docs/domain/decisions.md", "고침"),
+        vaff,
+        &["바뀐 코드 없음", "✓ 5b 원본 동작 근거: store", "G2 통과"],
+        false,
+    );
+    tests(fx);
+    web(fx);
+    cache(fx);
+    safety(fx);
+    flaky(fx);
+}
+
+/// 영향 범위: 크레이트 밖 루트 파일(Cargo.lock · Cargo.toml · clippy.toml · 훅 · 공급망 설정)은 읽는 검사만.
+fn roots(fx: &Fx) {
     fx.case(
         "영향 범위: Cargo.lock 에서 바깥 의존 판이 바뀌면 그 의존에 닿는 크레이트만",
         |f| {
@@ -190,18 +207,6 @@ version = \"1.0.1\"",
         &["MODE=affected", "ALL_TEST_MODS=''"],
         false,
     );
-    fx.case(
-        "영향 범위: 문서만 고치면 시험은 없고 정적 검사만 돈다",
-        |f| f.append("docs/domain/decisions.md", "고침"),
-        vaff,
-        &["바뀐 코드 없음", "✓ 5b 원본 동작 근거: store", "G2 통과"],
-        false,
-    );
-    tests(fx);
-    web(fx);
-    cache(fx);
-    safety(fx);
-    flaky(fx);
 }
 
 /// 영향 시험: 바뀐 · 기대는 · 돈 · 안전 크레이트만 돌고, 건너뛴 것을 밝히고, 정적 검사는 늘 돈다.

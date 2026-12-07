@@ -68,16 +68,14 @@ fn tasks(repo: &Repo) -> Vec<(TaskView, Option<SystemTime>)> {
         .map(|id| {
             let t = TaskPaths::new(repo, &id);
             let locked = task::locked_ids(&t);
-            let pending = task::load_progress(&t)
-                .map(|p| {
-                    p.groups
-                        .iter()
-                        .flat_map(|(_, m, items)| {
-                            items.iter().map(|it| (it.id.clone(), m.clone(), locked.contains(&it.id)))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            let pending = task::load_progress(&t).map_or_default(|p| {
+                p.groups
+                    .iter()
+                    .flat_map(|(_, m, items)| {
+                        items.iter().map(|it| (it.id.clone(), m.clone(), locked.contains(&it.id)))
+                    })
+                    .collect()
+            });
             let at = std::fs::metadata(&t.progress).and_then(|m| m.modified()).ok();
             (TaskView { id, pending }, at)
         })
@@ -236,8 +234,7 @@ impl Agents {
         let map = |k: &str| -> BTreeMap<String, i64> {
             v.get(k)
                 .and_then(Value::as_object)
-                .map(|o| o.iter().filter_map(|(id, t)| Some((id.clone(), t.as_i64()?))).collect())
-                .unwrap_or_default()
+                .map_or_default(|o| o.iter().filter_map(|(id, t)| Some((id.clone(), t.as_i64()?))).collect())
         };
         let now = util::now_unix();
         let mut a = Self { running: map("running"), pending: map("pending") };
@@ -342,7 +339,7 @@ mod tests {
             edited_files(&json!({"command": patch})),
             ["crates/a/src/lib.rs", "crates/a/tests/t.rs", "docs/old.md", "crates/b/src/x.rs", "crates/b/src/y.rs"]
         );
-        assert!(edited_files(&json!({"command": "ls"})).is_empty());
+        assert_eq!(edited_files(&json!({"command": "ls"})), [] as [std::string::String; 0]);
     }
 
     #[test]

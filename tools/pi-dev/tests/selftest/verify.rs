@@ -64,7 +64,13 @@ pub fn cases(fx: &Fx) {
         let b = t[a + 4..].find("\n### ").map_or(t.len(), |x| x + a + 4);
         f.write("docs/domain/origins.md", &format!("{}{}", &t[..a], t.get(b + 1..).unwrap_or_default()));
     };
-    fx.case("도메인 문서에 원본 동작 근거가 없으면 잡는다", drop_origin, verify, &["✗ 5b 원본 동작 근거 없음 (ai)"], true);
+    fx.case(
+        "도메인 문서에 원본 동작 근거가 없으면 잡는다",
+        drop_origin,
+        verify,
+        &["✗ 5b 원본 동작 근거 없음 (ai)"],
+        true,
+    );
     secrets(fx);
     disabled(fx);
     install(fx);
