@@ -352,13 +352,46 @@ fn web(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 시험: 공통 화면 파일이 바뀌면 vitest · e2e 전체",
+        "영향 시험: 화면 설정 파일이 바뀌면 vitest · e2e 전체",
         |f| {
             fake_web(f);
-            f.write("crates/server/web/src/paths.ts", "export const p = 1;\n");
+            f.append("crates/server/web/package.json", "");
+            f.write("crates/server/web/vite.config.ts", "export default {};\n");
         },
         plan,
         &["VITEST_server=all", "E2E_server=all"],
+        false,
+    );
+    fx.case(
+        "영향 시험: 공통 화면 파일은 import 그래프로 그것을 쓰는 화면의 e2e 만 (결정 16)",
+        |f| {
+            fake_web(f);
+            f.write("crates/server/web/src/ui/u.ts", "export const u = 1;\n");
+            f.write("crates/server/web/src/office/a.ts", "import { u } from \"../ui/u\";\nexport const a = u;\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "사무실이 공통 파일을 씀"]);
+            f.append("crates/server/web/src/ui/u.ts", "export const v = 2;");
+        },
+        plan,
+        &["VITEST_server=related", "E2E_server=specs", "SPECS_server=office.spec.ts\n"],
+        false,
+    );
+    fx.case(
+        "영향 시험: 아무도 쓰지 않는 화면 파일을 지우면 화면 시험 · e2e · Rust 시험이 없다 (결정 16)",
+        |f| {
+            fake_web(f);
+            f.write("crates/server/web/src/ui/dead.ts", "export const d = 1;\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "죽은 파일"]);
+            f.rm("crates/server/web/src/ui/dead.ts");
+        },
+        plan,
+        &[
+            "VITEST_server=none",
+            "E2E_server=none",
+            "BUILD_server=run",
+            "건너뜀: 3 테스트 · 2 clippy server — 까닭(돌릴 시험 대상이 없음",
+        ],
         false,
     );
 }

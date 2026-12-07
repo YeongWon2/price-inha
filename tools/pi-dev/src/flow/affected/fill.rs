@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::fp::{self, Cache, Ids, Tools};
 use super::items::{self, Pick};
 use super::web::{self, WebPlan};
-use super::{CODE_CHANGED, Ctx, Graph, OUTSIDE_READ, Plan, REV_DEP, TEST_ONLY, graph, targets};
+use super::{CODE_CHANGED, Ctx, Graph, OUTSIDE_READ, Plan, REV_DEP, TEST_ONLY, WEB_ONLY, graph, targets};
 
 type Reach = BTreeMap<String, Pick>;
 use crate::core::util;
@@ -165,7 +165,7 @@ impl Ctx<'_> {
         let narrow = why == CODE_CHANGED || why.starts_with(REV_DEP);
         let mut t: BTreeSet<String> = match why {
             TEST_ONLY => targets::for_tests(root, m, &self.data.files)?.into_iter().collect(),
-            OUTSIDE_READ => BTreeSet::new(),
+            OUTSIDE_READ | WEB_ONLY => BTreeSet::new(),
             _ if narrow => BTreeSet::new(),
             _ => return None, // 돈 · 안전 · 공통 의존 · 파일을 읽음 — 전부
         };
@@ -174,6 +174,10 @@ impl Ctx<'_> {
             Some(Pick::Whole) => return None,
             Some(Pick::Targets(x)) => t.extend(x.iter().cloned()),
             None => {}
+        }
+        // 화면 소스가 바뀌었으면 web 경로를 글로 담은 대상(화면 파일을 읽는 시험).
+        if self.data.web.contains(m) {
+            t.extend(targets::readers_of(root, m, "web"));
         }
         let reads = self.outside.get(m);
         for f in self.data.outside.iter().filter(|f| reads.is_some_and(|r| r.contains(*f))) {

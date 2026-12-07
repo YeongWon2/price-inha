@@ -8,7 +8,8 @@ use regex::Regex;
 
 use super::graph::{Graph, closure};
 
-/// 페이지 폴더(`web/src/<폴더>`)와 주소. 여기 없는 곳(ui/ · paths.ts · 설정)이 바뀌면 e2e 전체.
+/// 페이지 폴더(`web/src/<폴더>`)와 주소. 페이지 밖 파일(ui/ · paths.ts 등)은 import 그래프로 그것을 쓰는
+/// 페이지에 잇는다(결정 16). 설정 · 시험 도움 파일이 바뀌면 전체.
 const PAGES: [(&str, &str); 8] = [
     ("setup", "/"),
     ("keys", "/keys"),
@@ -20,7 +21,15 @@ const PAGES: [(&str, &str); 8] = [
     ("history", "/history/"),
 ];
 const HTML_PAGE: [(&str, &str); 2] = [("index.html", "setup"), ("keys.html", "keys")];
-const WEB_COMMON: [&str; 2] = ["src/ui/", "src/paths.ts"];
+
+/// 화면 소스(`web/`, 빌드 결과 `web/dist/` 말고)만 바뀜: 실행 파일에는 커밋된 dist만 들어가므로(build.rs)
+/// Rust 시험은 web 경로를 읽는 대상만 돈다(결정 16). 화면 시험 · e2e는 아래 [`plan`]이 고른다.
+pub(super) const WEB_ONLY: &str = "화면 소스만 바뀜(web 경로를 읽는 시험 대상만)";
+
+/// 크레이트 안 경로(`crates/<m>/` 뒤)가 화면 소스인가(빌드 결과 dist는 실행 파일에 들어가므로 코드로 본다).
+pub(super) fn is_web_source(rest: &str) -> bool {
+    rest.starts_with("web/") && !rest.starts_with("web/dist/")
+}
 
 static HTTP_RX: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^crates/server/src/(.*(^|/)(page|reach|app|demo|main|lib)(\.rs$|/)|.*http.*\.rs$|.*demo.*\.rs$)").ok()
@@ -31,6 +40,9 @@ static FS_RX: LazyLock<Option<Regex>> = LazyLock::new(|| {
 static IMPORT_RX: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r#"(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*\(?\s*['"]([^'"]+)['"]"#).ok()
 });
+/// 글자 그대로가 아닌 import(`import(x)` · `import.meta.glob`) — 있으면 그래프를 믿지 않는다.
+static DYN_IMPORT_RX: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"import\s*\(\s*[^'"\s)]|import\.meta\.glob"#).ok());
 static GOTO_LIT: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"goto\(\s*['"]([^'"]*)['"]"#).ok());
 static GOTO_DYN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r#"goto\(\s*[^'"\s)]"#).ok());
 
@@ -131,21 +143,29 @@ fn ts_imports(web: &Path) -> Graph {
     graph
 }
 
-/// 바뀐 web/src 파일들을 가져다 쓰는 페이지 폴더들. 모르는 곳(공통)에 닿으면 None(= 전체).
+/// 바뀐 web/src 파일들을 (import를 거슬러) 가져다 쓰는 페이지 폴더들. 페이지 밖 파일(ui/ 등)은 거쳐 가는
+/// 곳이고, 아무 페이지에도 닿지 않으면(지운 파일 · 아무도 안 쓰는 파일) 비어 있다. 모르면 `None`(= 전체):
+/// 글자 그대로가 아닌 import가 있거나, 아무도 import하지 않는 CSS(HTML이 직접 걸 수 있다)가 바뀜.
 fn pages_of(web: &Path, changed_src: &[String]) -> Option<BTreeSet<String>> {
+    let graph = ts_imports(web);
+    if graph.keys().any(|f| f.ends_with(".ts") && is_match(&DYN_IMPORT_RX, &read(&web.join(f)))) {
+        return None;
+    }
     let mut rev = Graph::new();
-    for (f, deps) in ts_imports(web) {
+    for (f, deps) in &graph {
         for d in deps {
-            rev.entry(d).or_default().insert(f.clone());
+            rev.entry(d.clone()).or_default().insert(f.clone());
         }
+    }
+    if changed_src.iter().any(|f| f.ends_with(".css") && web.join(f).is_file() && !rev.contains_key(f)) {
+        return None;
     }
     let mut pages = BTreeSet::new();
     for f in closure(changed_src, &rev) {
         let parts: Vec<&str> = f.split('/').collect();
-        if parts.len() < 3 || !page_of(parts[1]) {
-            return None;
+        if parts.len() >= 3 && page_of(parts[1]) {
+            pages.insert(parts[1].to_string());
         }
-        pages.insert(parts[1].to_string());
     }
     Some(pages)
 }
@@ -203,32 +223,38 @@ pub fn plan(root: &Path, m: &str, files: &[String], notes: &mut Vec<String>) -> 
     let src_like =
         wf.iter().any(|f| ["src/", "dist/", "public/"].iter().any(|x| f.starts_with(x)) || f.ends_with(".html"));
     let config = wf.iter().any(|f| !f.contains('/') && !f.ends_with(".html"));
-    let common = src.iter().any(|f| WEB_COMMON.iter().any(|c| f.starts_with(c)) || f.ends_with(".css"));
-    if config || helpers || common {
+    // 지운 파일은 vitest related에 넘기지 않는다(쓰던 곳이 남았으면 형 검사가 잡는다).
+    let live: BTreeSet<String> = src.iter().filter(|f| web.join(f).is_file()).cloned().collect();
+    if config || helpers {
         p.vitest = "all";
-        notes.push(format!("  화면 시험 범위: {m} — 전체 (공통 · 설정 · 시험 도움 파일 · CSS 가 바뀜)"));
+        notes.push(format!("  화면 시험 범위: {m} — 전체 (설정 · 시험 도움 파일이 바뀜)"));
     } else if src_like || !tf.is_empty() {
         let mut tests: BTreeSet<String> =
             tf.iter().filter(|f| f.ends_with(".test.ts")).map(|f| format!("../tests/web/{f}")).collect();
         if src_like {
             tests.extend(fs_tests(&root.join(&pre_t)));
         }
-        p.vitest = if src.is_empty() { "tests" } else { "related" };
-        let srcs: BTreeSet<String> = src.iter().cloned().collect();
-        p.vfiles = srcs.into_iter().chain(tests.iter().cloned()).collect();
-        let lead = if src.is_empty() {
+        p.vitest = match (live.is_empty(), tests.is_empty()) {
+            (true, true) => "none",
+            (true, false) => "tests",
+            _ => "related",
+        };
+        p.vfiles = live.iter().cloned().chain(tests.iter().cloned()).collect();
+        let lead = if live.is_empty() {
             String::new()
         } else {
-            format!("import 그래프로 이어진 시험(vitest related {}개 파일) + ", src.len())
+            format!("import 그래프로 이어진 시험(vitest related {}개 파일) + ", live.len())
         };
-        notes.push(format!("  화면 시험 범위: {m} — {lead}시험 {}개(바뀐 시험 · 파일을 읽는 시험)", tests.len()));
+        if p.vitest != "none" {
+            notes.push(format!("  화면 시험 범위: {m} — {lead}시험 {}개(바뀐 시험 · 파일을 읽는 시험)", tests.len()));
+        }
     }
     e2e_plan(root, m, &web, (&wf, &ef, &src), http, &mut p);
     if p.e2e == "all" {
         notes.push(format!(
             "  e2e 범위: {m} — 전체 (공통 화면 · 설정 · HTTP 경로 · 시험 도움 파일이 바뀜, 또는 대응을 모름)"
         ));
-    } else if p.e2e == "specs" {
+    } else if p.e2e == "specs" && !p.specs.is_empty() {
         notes.push(format!("  e2e 범위: {m} — 바뀐 화면에 대응하는 spec {}개: {}", p.specs.len(), p.specs.join(" ")));
     }
     p

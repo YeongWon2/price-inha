@@ -21,6 +21,7 @@ use crate::core::{Repo, git, util};
 use crate::model::{self, Graph as Rules, RISK};
 use fp::{Ids, Tools};
 use graph::{Graph, closure};
+use web::{WEB_ONLY, is_web_source};
 
 /// 시험 파일만 바뀐 크레이트의 까닭 글(이 까닭이면 바뀐 시험 대상만 돈다).
 const TEST_ONLY: &str = "시험만 바뀜(그 크레이트만)";
@@ -81,6 +82,7 @@ struct Data {
     files: Vec<String>,
     code: BTreeSet<String>,
     test: BTreeSet<String>,
+    web: BTreeSet<String>, // 화면 소스만 바뀐 크레이트(WEB_ONLY)
     ignored: BTreeMap<String, String>,
     order: Vec<String>,
     existing: Vec<String>,
@@ -115,6 +117,7 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         files: Vec::new(),
         code: BTreeSet::new(),
         test: BTreeSet::new(),
+        web: BTreeSet::new(),
         ignored: BTreeMap::new(),
         order: rules.order.clone(),
         existing,
@@ -153,6 +156,8 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
             }
             if rest.starts_with("tests/") {
                 d.test.insert(c.into())
+            } else if is_web_source(rest) {
+                d.web.insert(c.into())
             } else {
                 d.code.insert(c.into())
             };
@@ -219,6 +224,7 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
             files: Vec::new(),
             code: existing.iter().cloned().collect(),
             test: BTreeSet::new(),
+            web: BTreeSet::new(),
             ignored: BTreeMap::new(),
             order: rules.order.clone(),
             existing,
@@ -279,8 +285,10 @@ impl Ctx<'_> {
             };
             why.insert(c.clone(), r.to_string());
         }
-        for c in &d.test {
-            why.entry(c.clone()).or_insert_with(|| TEST_ONLY.into());
+        for (set, w) in [(&d.test, TEST_ONLY), (&d.web, WEB_ONLY)] {
+            for c in set {
+                why.entry(c.clone()).or_insert_with(|| w.into());
+            }
         }
         let code: Vec<&String> = d.code.iter().collect();
         for c in closure(&code, self.rev) {
@@ -297,7 +305,7 @@ impl Ctx<'_> {
                 ref_users.entry(t.clone()).or_default().insert(user.clone());
             }
         }
-        for c in d.code.union(&d.test) {
+        for c in d.code.iter().chain(&d.test).chain(&d.web) {
             for u in ref_users.get(c).into_iter().flatten() {
                 // 읽는 경로가 바뀐 파일에 닿을 때만(전체 검사면 늘).
                 if self.why_all.is_some() || graph::reads_changed(paths, u, c, &d.files) {
