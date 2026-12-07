@@ -477,6 +477,14 @@ fn base_env() -> Vec<(String, String)> {
     ]
 }
 
+/// 버전 · 로그인 확인의 기본 제한. 윈도의 가짜는 띄우는 품이 커서(여럿이 함께 돌면 1초를 넘는다)
+/// 늘린다. 시간 초과를 보는 시험은 제 제한을 따로 둔다.
+const CHECK_LIMIT: Duration = if cfg!(windows) {
+    Duration::from_secs(10)
+} else {
+    Duration::from_secs(2)
+};
+
 /// 모든 칸을 적은 설정. 추가 인자를 받는 칸이 없음을 이 모양이 못 박는다.
 fn config(f: &Fake) -> ClaudeCliConfig {
     ClaudeCliConfig {
@@ -488,8 +496,8 @@ fn config(f: &Fake) -> ClaudeCliConfig {
         max_concurrency: 2,
         max_output_bytes: 1_000_000,
         kill_grace: Duration::from_millis(100),
-        version_timeout: Duration::from_secs(2),
-        auth_timeout: Duration::from_secs(2),
+        version_timeout: CHECK_LIMIT,
+        auth_timeout: CHECK_LIMIT,
     }
 }
 
@@ -562,8 +570,15 @@ async fn dies_soon(pid: u32) -> bool {
 }
 
 /// 3초 안에 파일이 생기면 참.
+#[cfg(unix)]
 async fn appears_soon(path: &Path) -> bool {
-    for _ in 0..60 {
+    appears_within(path, Duration::from_secs(3)).await
+}
+
+/// `limit` 안에 파일이 생기면 참.
+async fn appears_within(path: &Path, limit: Duration) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < limit {
         if path.exists() {
             return true;
         }
@@ -1461,14 +1476,30 @@ async fn 끝낼_때는_그룹에_sigterm을_먼저_보내고_유예_뒤_sigkill�
 // 검증: A11, E38
 #[tokio::test]
 async fn 버려진_호출은_프로세스와_임시_파일을_남기지_않는다() {
+    // 윈도의 가짜는 띄우는 품이 커서(바쁠 때 1초를 넘는다) 버리는 시각을 늘리고, 가짜와 자식이
+    // 그보다 오래 머물게 해 저절로 끝난 것을 죽인 것으로 잘못 보지 않게 한다. 공급자의 제한은
+    // 버리는 시각보다 길게 둔다(제한으로 먼저 끝나면 버린 것이 아니다).
+    let (abandon, stay, child) = if cfg!(windows) {
+        (
+            5000,
+            "15",
+            SPAWN_GRANDCHILD.replace("/bin/sleep 5 ", "/bin/sleep 20 "),
+        )
+    } else {
+        (1500, "5", SPAWN_GRANDCHILD.to_string())
+    };
     let mut b = Behave::with_stdout(String::new());
-    b.before = SPAWN_GRANDCHILD.to_string();
-    b.after = "/bin/sleep 5".to_string();
+    b.before = child;
+    b.after = format!("/bin/sleep {stay}");
     let f = Fake::new(b);
-    let provider = ClaudeCliProvider::new(config(&f));
+    let mut cfg = config(&f);
+    if cfg!(windows) {
+        cfg.timeout = Duration::from_secs(30);
+    }
+    let provider = ClaudeCliProvider::new(cfg);
 
     let abandoned = tokio::time::timeout(
-        Duration::from_millis(1500),
+        Duration::from_millis(abandon),
         provider.complete(simple_request()),
     )
     .await;
@@ -1496,10 +1527,16 @@ async fn 실패_결과_줄이_나온_뒤_늦게_끝나도_그_결과가_우선�
         stream(&[fail_result("Not logged in · Please run /login", None)]),
         1,
     );
-    b.after = "/bin/sleep 5".to_string();
+    // 윈도의 가짜는 띄우는 품이 커서(바쁠 때 1초를 넘는다) 제한과 머무는 시간을 함께 늘린다.
+    let (stay, limit) = if cfg!(windows) {
+        ("15", 5000)
+    } else {
+        ("5", 1500)
+    };
+    b.after = format!("/bin/sleep {stay}");
     let f = Fake::new(b);
     let mut cfg = config(&f);
-    cfg.timeout = Duration::from_millis(1500);
+    cfg.timeout = Duration::from_millis(limit);
 
     let err = call(cfg, simple_request()).await.unwrap_err();
 
@@ -1555,7 +1592,7 @@ async fn 줄에서_기다린_시간도_전체_제한에_든다() {
     // 한 호출은 `work`만큼 자고, 제한은 한 호출(띄우는 품 포함)보다 길고 두 호출보다 짧다. 윈도의 가짜는
     // `cmd.exe` · MSYS를 거쳐 띄우는 품이 커서(여럿이 함께 돌 때 1초를 넘기도 한다) 두 값을 함께 늘린다.
     let (work, limit) = if cfg!(windows) {
-        ("3", 5000)
+        ("4", 7000)
     } else {
         ("1.5", 2500)
     };
@@ -1830,12 +1867,26 @@ async fn 확인이_제한을_넘기면_시간_초과이고_로그인_확인은_�
         CliStatus::TimedOut
     );
 
-    // 로그인 확인이 늦다. 기다리기만 그만두고 프로세스는 끝까지 돈다. 윈도의 가짜는 띄우는 품이 커서
-    // (버전 확인을 띄우는 데만 수백 ms) 늦는 시간과 "곧 돌아옴"의 한계를 함께 늘린다.
-    let (slow, prompt) = if cfg!(windows) {
-        ("2.5", Duration::from_millis(2000))
+    // 로그인 확인이 늦다. 기다리기만 그만두고 프로세스는 끝까지 돈다. 확인은 제한 뒤 3초까지만 스스로
+    // 끝나기를 기다리므로(그 뒤엔 끝낸다) 늦는 시간은 그 안이어야 한다. 윈도의 가짜는 띄우는 품이 커서
+    // (바쁠 때 1초를 넘는다) 버전 확인 제한 · 로그인 확인 제한 · "곧 돌아옴"의 한계 · 끝까지 돌았는지 볼
+    // 시간을 늘린다. 기다리지 않았음은 돌아온 때 로그인 확인이 아직 끝나지 않았음으로도 본다.
+    let (slow, auth_limit, prompt, version_limit, done_within) = if cfg!(windows) {
+        (
+            "2",
+            Duration::from_millis(1500),
+            Duration::from_millis(6500),
+            Duration::from_secs(5),
+            Duration::from_secs(10),
+        )
     } else {
-        ("1", Duration::from_millis(800))
+        (
+            "1",
+            Duration::from_millis(150),
+            Duration::from_millis(800),
+            Duration::from_secs(2),
+            Duration::from_secs(3),
+        )
     };
     let slow_auth = format!(
         "/bin/sleep {slow}\necho done > \"$L/auth_done\"\n{}",
@@ -1843,7 +1894,8 @@ async fn 확인이_제한을_넘기면_시간_초과이고_로그인_확인은_�
     );
     let f = check_fake(&version_says("2.1.316"), &slow_auth);
     let mut cfg = config(&f);
-    cfg.auth_timeout = Duration::from_millis(150);
+    cfg.version_timeout = version_limit;
+    cfg.auth_timeout = auth_limit;
     let started = Instant::now();
     assert_eq!(
         ClaudeCliProvider::new(cfg).check().await,
@@ -1851,7 +1903,11 @@ async fn 확인이_제한을_넘기면_시간_초과이고_로그인_확인은_�
     );
     assert!(started.elapsed() < prompt, "기다리기를 그만두지 않았다");
     assert!(
-        appears_soon(&f.log.join("auth_done")).await,
+        !f.log.join("auth_done").exists(),
+        "로그인 확인이 끝나기를 기다렸다"
+    );
+    assert!(
+        appears_within(&f.log.join("auth_done"), done_within).await,
         "로그인 확인 프로세스를 죽였다"
     );
 }

@@ -485,7 +485,14 @@ async fn 확인은_한_공급자에서_동시에_하나만_돈다() {
         logged_in_json()
     );
     let f = Fake::new(b);
-    let provider = ClaudeCliProvider::new(config(&f));
+    let mut cfg = config(&f);
+    if cfg!(windows) {
+        // 윈도의 가짜는 띄우는 품이 커서(바쁠 때 1초를 넘는다) 차례로 두 번 도는 확인이 제한에 걸리지
+        // 않게 늘린다. 재는 것은 동시에 돈 수라 제한과 상관없다.
+        cfg.version_timeout = Duration::from_secs(10);
+        cfg.auth_timeout = Duration::from_secs(10);
+    }
+    let provider = ClaudeCliProvider::new(cfg);
 
     let (first, second) = tokio::join!(provider.check(), provider.check());
 
