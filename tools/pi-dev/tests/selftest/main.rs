@@ -149,6 +149,61 @@ impl Fx {
         self.git(&["tag", "-f", name]);
     }
 
+    /// 실측을 흉내 낸 기록(`tools/test-map/<모듈>/<대상>.json`): 크레이트마다 통합 시험 대상의 자기 시험 파일을
+    /// 모든 줄을 지나간 것으로 적는다(`cargo pi measure` 대신 — 가짜 저장소에는 잴 도구가 없다).
+    /// 이미 기록이 있는 대상은 그대로 둔다.
+    pub fn measure_fake(&self) {
+        for e in std::fs::read_dir(self.p("crates")).into_iter().flatten().flatten() {
+            let m = e.file_name().to_string_lossy().into_owned();
+            for (t, files) in test_targets(&e.path().join("tests")) {
+                let out = self.p(&format!("tools/test-map/{m}/{t}.json"));
+                if out.exists() {
+                    continue;
+                }
+                let mut parts = Vec::new();
+                for f in files {
+                    let rel = f.strip_prefix(&self.dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
+                    let n = std::fs::read_to_string(&f).unwrap_or_default().lines().count().max(1);
+                    let blob = self.git(&["hash-object", "-w", &rel]).1.trim().to_string();
+                    parts.push(format!("\"{rel}\":{{\"blob\":\"{blob}\",\"hit\":[[1,{n}]],\"all\":[[1,{n}]]}}"));
+                }
+                self.write(
+                    &format!("tools/test-map/{m}/{t}.json"),
+                    &format!("{{\"at\":\"t\",\"files\":{{{}}}}}", parts.join(",")),
+                );
+            }
+        }
+    }
+}
+
+/// 시험 폴더의 통합 시험 대상: (이름, 그 대상의 Rust 파일들).
+fn test_targets(tdir: &Path) -> Vec<(String, Vec<PathBuf>)> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(tdir).into_iter().flatten().flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().into_owned();
+        if p.is_file() && name.ends_with(".rs") {
+            out.push((name.trim_end_matches(".rs").to_string(), vec![p]));
+        } else if p.join("main.rs").is_file() {
+            let mut files = Vec::new();
+            let mut stack = vec![p];
+            while let Some(d) = stack.pop() {
+                for x in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                    let xp = x.path();
+                    if xp.is_dir() {
+                        stack.push(xp);
+                    } else if xp.extension().is_some_and(|e| e == "rs") {
+                        files.push(xp);
+                    }
+                }
+            }
+            out.push((name, files));
+        }
+    }
+    out
+}
+
+impl Fx {
     /// 앞 경우가 커밋하거나 태그를 옮겼어도 처음 상태로.
     pub fn reset(&self) {
         self.git(&["checkout", "-q", "--", "."]);
@@ -264,6 +319,7 @@ fn build(fx: &Fx) {
     fx.git(&["config", "commit.gpgsign", "false"]);
     let _ = sh(&fx.dir, "cargo", &["generate-lockfile"], &[]);
     let _ = sh(&fx.dir, "cargo", &["fmt", "--all"], &[]);
+    fx.measure_fake();
     fx.git(&["add", "-A"]);
     fx.git(&["commit", "-q", "-m", "base"]);
     fx.git(&["tag", "base"]);

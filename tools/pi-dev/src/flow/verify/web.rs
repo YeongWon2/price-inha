@@ -100,6 +100,18 @@ fn tmpdir() -> String {
     std::env::var("TMPDIR").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into())
 }
 
+/// `ESLint` · tsc가 볼 파일, 전체인가("*" — 사람이 `--full`로 부름), 알림 글.
+fn lint_scope(v: &str) -> (Vec<String>, bool, String) {
+    let files: Vec<String> = v.split_whitespace().map(str::to_string).collect();
+    let whole = files.iter().any(|f| f == "*");
+    let scope = if whole {
+        "전체".to_string()
+    } else {
+        format!("바뀐 파일과 그것을 import하는 파일 {}개", files.len())
+    };
+    (files, whole, scope)
+}
+
 /// 화면 모듈 하나.
 pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
     let wrel = format!("crates/{m}/web");
@@ -120,12 +132,21 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         return;
     }
     let npm = || Cmd::new("npm").cwd(&r.repo.root).args(["--prefix", wrel.as_str()]);
-    if tsc == "run" {
-        if r.run(&format!("3w 화면 형 검사 (tsc): {m}"), &npm().args(["run", "--silent", "typecheck"])) {
-            r.rec(&format!("tsc:{m}"), &fpw, &[]);
+    let (lintf, whole, scope) = lint_scope(&get("LINTF"));
+    match tsc.as_str() {
+        "run" => {
+            let o = npm().args(["run", "--silent", "typecheck"]).run_merged();
+            let (o, outside) = if whole { (o, 0) } else { only_errors_in(o, &lintf) };
+            let label = format!("3w 화면 형 검사 (tsc — {scope}의 오류): {m}");
+            if outside > 0 {
+                println!("  참고: 고른 파일 밖의 형 오류 {outside}줄은 이 변경과 이어지지 않아 막지 않는다");
+            }
+            if r.show(&label, None, &o) {
+                r.rec(&format!("tsc:{m}"), &fpw, &lintf);
+            }
         }
-    } else {
-        r.ok(&format!("3w 화면 형 검사 (tsc): {m} — 캐시"));
+        "done" => r.ok(&format!("3w 화면 형 검사 (tsc): {m} — 캐시")),
+        _ => {}
     }
     // 고른 시험은 화면 폴더 안에서 부른다 — 밖에서 부르면 vitest가 설정(jsdom · include)을 읽지 못한다.
     vitest(r, m, &vit, &get("VFILES"), &fpw, (&npm(), &Cmd::new("npm").cwd(&w)));
@@ -138,15 +159,69 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         "done" => r.ok(&format!("3w 화면 빌드 · dist 대조: {m} — 캐시")),
         _ => {}
     }
-    if lint == "run" {
-        let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
-        if r.run_fix(&format!("3l 화면 린트 (eslint): {m}"), Some(fix), &npm().args(["run", "--silent", "lint"])) {
-            r.rec(&format!("lint:{m}"), &fpw, &[]);
+    match lint.as_str() {
+        "run" => {
+            let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
+            // 바뀐 파일과 그것을 import하는 파일만(package.json 의 lint 스크립트와 같은 설정 · 경고 0).
+            let crate_dir = r.repo.path(&format!("crates/{m}"));
+            let c = if whole {
+                npm().args(["run", "--silent", "lint"])
+            } else {
+                Cmd::new("node")
+                    .cwd(&crate_dir)
+                    .args([
+                        "web/node_modules/eslint/bin/eslint.js",
+                        "-c",
+                        "web/eslint.config.js",
+                        "--max-warnings",
+                        "0",
+                    ])
+                    .args(lintf.clone())
+            };
+            let label = format!("3l 화면 린트 (eslint — {scope}): {m}");
+            if r.run_fix(&label, Some(fix), &c) {
+                r.rec(&format!("lint:{m}"), &fpw, &lintf);
+            }
         }
-    } else {
-        r.ok(&format!("3l 화면 린트 (eslint): {m} — 캐시"));
+        "done" => r.ok(&format!("3l 화면 린트 (eslint): {m} — 캐시")),
+        _ => {}
     }
     e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));
+}
+
+/// tsc 출력에서 고른 파일(크레이트 기준 `web/src/…` · `tests/…`)의 오류만 남긴다: (남긴 결과, 뺀 오류 줄 수).
+/// tsc 는 화면 폴더(`web/`)에서 돌아 경로가 그 폴더 기준(`src/x.ts(1,2): error …` · `../tests/…`)이다.
+fn only_errors_in(o: crate::core::proc::Output, files: &[String]) -> (crate::core::proc::Output, usize) {
+    if o.ok() {
+        return (o, 0);
+    }
+    let all = format!("{}{}", o.stdout, o.stderr);
+    let crate_rel = |p: &str| -> String {
+        let p = p.replace('\\', "/");
+        match p.strip_prefix("../") {
+            Some(r) => r.to_string(),
+            None => format!("web/{p}"),
+        }
+    };
+    let (mut keep, mut out) = (Vec::new(), 0usize);
+    let mut current_kept = true;
+    for l in all.lines() {
+        if let Some((path, _)) = l.split_once('(').filter(|_| l.contains("): error TS")) {
+            current_kept = files.iter().any(|f| *f == crate_rel(path.trim()));
+            if !current_kept {
+                out += 1;
+            }
+        }
+        if current_kept {
+            keep.push(l);
+        }
+    }
+    let errors = keep.iter().filter(|l| l.contains("): error TS")).count();
+    let has_paths = all.lines().any(|l| l.contains("): error TS"));
+    if has_paths && errors == 0 {
+        return (crate::core::proc::Output { code: 0, stdout: String::new(), stderr: String::new() }, out);
+    }
+    (crate::core::proc::Output { code: o.code, stdout: keep.join("\n"), stderr: String::new() }, out)
 }
 
 fn vitest(r: &mut Run<'_>, m: &str, vit: &str, vfiles: &str, fpw: &str, (npm, in_web): (&Cmd, &Cmd)) {
@@ -217,7 +292,27 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
 
 #[cfg(test)]
 mod tests {
-    use super::{BROWSER_JS, web_deps};
+    use super::{BROWSER_JS, only_errors_in, web_deps};
+
+    #[test]
+    fn tsc_errors_only_in_picked_files() {
+        let o = crate::core::proc::Output {
+            code: 2,
+            stdout: "src/a.ts(1,2): error TS1: x\n  more\n../tests/web/b.test.ts(3,4): error TS2: y\nsrc/c.ts(1,1): error TS3: z"
+                .into(),
+            stderr: String::new(),
+        };
+        let (k, out) = only_errors_in(o.clone(), &["web/src/a.ts".into()]);
+        assert!(
+            !k.ok() && k.stdout.contains("TS1") && k.stdout.contains("more") && !k.stdout.contains("TS2"),
+            "{}",
+            k.stdout
+        );
+        assert_eq!(out, 2);
+        let (k, out) = only_errors_in(o, &["web/src/zz.ts".into()]);
+        assert!(k.ok());
+        assert_eq!(out, 3);
+    }
     use crate::core::proc::Cmd;
 
     /// 브라우저 e2e: chromium이 없으면 실패로 본다(옛 selftest). 화면 의존이 필요해 `PI_SELFTEST=1`일 때만.

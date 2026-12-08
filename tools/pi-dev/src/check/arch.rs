@@ -5,6 +5,7 @@
 
 mod code;
 mod deps;
+mod guard;
 mod py;
 mod rules;
 mod web;
@@ -65,6 +66,9 @@ fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
     code::patterns(&mut ctx)?;
     code::structure(&mut ctx)?;
     code::limits(&mut ctx)?;
+    // 5. 설정 보호 · 넓히기 막기
+    guard::config(&mut ctx)?;
+    guard::no_widen(&mut ctx);
 
     let problems = filter_only(ctx.problems, only.as_deref());
     for p in &problems {

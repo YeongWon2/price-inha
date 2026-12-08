@@ -280,3 +280,32 @@ fix = "기본 주소는 127.0.0.1로 두고, 다른 주소는 사용자가 설�
 lib_crates_have_no_main = true     # 실행 파일은 price-inha 하나
 lib_crates_have_error_rs = true    # 라이브러리마다 src/error.rs에 오류 타입
 tests_only_in_tests_dir = false    # src 안의 단위 테스트는 허용
+
+# 설정 보호(2026-12-08 결정 27, CONFIG-GUARD): 도구 설정이 바뀌면 영향 범위는 시험을 고르지 않고 이 검사만 돈다.
+# 그래서 규칙을 느슨하게 하는 설정은 여기서 늘 막는다. 파일마다 꼭 있어야 할 글(정규식).
+[[guard]]
+file = "Cargo.toml"
+must = [
+  'unsafe_code = "forbid"',
+  'unwrap_used = "(deny|forbid)"',
+  'expect_used = "(deny|forbid)"',
+  'panic = "(deny|forbid)"',
+  'dbg_macro = "(deny|forbid)"',
+  'wildcard_imports = "(deny|forbid)"',
+]
+why = "공통 lint 설정이 느슨해졌다"
+
+[[guard]]
+glob = "crates/*/Cargo.toml"
+must = ['\[lints\]\s*\r?\nworkspace = true']
+why = "크레이트가 공통 lint 설정을 받지 않는다"
+
+[[guard]]
+file = "crates/server/web/tsconfig.json"
+must = ['"strict":\s*true']
+why = "화면 형 검사의 strict 가 꺼졌다"
+
+[[guard]]
+file = "crates/server/web/package.json"
+must = ['"lint": "[^"]*--max-warnings 0']
+why = "화면 린트가 경고를 허용한다"

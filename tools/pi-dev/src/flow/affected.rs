@@ -1,6 +1,11 @@
 //! 영향 범위 자동 선택(QMIT 결정 6 · pipeline.md 5장, PD17). 옛 `scripts/affected.py`와 같은 규칙.
 //!
 //! 기준(기본 origin/main, 없으면 HEAD~1)과 작업 트리(커밋 안 된 것 · 새 파일 포함)의 차이로 고른다.
+//!
+//! 이어진 것만 검사한다(2026-12-08 결정 27): 이어짐은 import(크레이트 · 화면 import 그래프), 실제로 지난 코드
+//! (실측 기록), 실제로 읽은 파일 · 값(실측 기록의 지나간 줄, `reads`)으로만 정한다. 어떤 변경에도 전체로 넓히지
+//! 않는다 — 근거를 만들 수 없으면(기준 · Cargo · 그래프를 못 읽음, 바뀌지 않은 시험에 실측 기록이 없음) 멈추고 알린다.
+//! 정적 검사(구조 · 문서 · 설정 보호 · 순서 · 공급망)는 바뀐 파일과 상관없이 늘 돈다.
 
 pub mod checker;
 mod fill;
@@ -10,8 +15,10 @@ pub mod items;
 pub mod lock;
 pub mod manifest;
 pub mod measured;
+pub mod reads;
 mod root;
 pub mod runtime;
+pub mod scan;
 pub mod targets;
 pub mod web;
 
@@ -23,27 +30,19 @@ use crate::core::{Repo, git, util};
 use crate::model::{self, Graph as Rules, RISK};
 use fp::{Ids, Tools};
 use graph::{Graph, closure};
-use web::{WEB_ONLY, is_web_source};
+use web::is_web_source;
 
 /// 시험 파일만 바뀐 크레이트의 까닭 글(이 까닭이면 바뀐 시험 대상만 돈다).
 const TEST_ONLY: &str = "시험만 바뀜(그 크레이트만)";
 /// 크레이트 코드가 바뀐 까닭 글 · 기대는 크레이트 까닭 글의 앞부분(이 둘은 바뀐 항목에 닿는 대상만 돈다).
 const CODE_CHANGED: &str = "코드가 바뀜";
 const REV_DEP: &str = "기댐(";
-/// 크레이트 밖 파일(`.github/…`)만 바뀌어 그 파일을 읽는 시험 대상만 도는 까닭 글.
-const OUTSIDE_READ: &str = "읽는 바깥 파일이 바뀜(그 시험 대상만)";
-/// 크레이트 밖이지만 시험이 읽을 수 있는 파일: 바뀌면 그 파일 이름을 담은 시험 대상만 돈다.
-const OUTSIDE_PREFIXES: [&str; 1] = [".github/"];
+/// 바뀐 파일을 실제로 읽거나(실측 기록의 지나간 줄) 실행 파일에 넣은 코드를 지나간 시험 대상만 도는 까닭 글.
+const READS: &str = "읽는 파일이 바뀜(그 시험 대상만)";
 /// 검사기. 바뀌어도 크레이트 시험 범위는 그대로다 — 자체 시험(0, 쓰는 파일이 바뀌었을 때) · 검사기 시험(0b)이 본다.
 const CHECKER: &str = "tools/pi-dev/";
 /// 설치 스크립트. 바뀌면 설치 스크립트 시험(11)만 돈다.
 const INSTALL_FILES: [&str; 2] = ["install.sh", "install.ps1"];
-
-/// 바뀌면 전체를 도는 곳(앞부분이 같으면).
-const ALL_PREFIXES: [&str; 4] = ["Cargo.toml", "tools/", ".cargo/", "rust-toolchain"];
-/// 크레이트 시험과 상관없는 곳(정적 검사는 늘 전부 돈다 · 맨 위 파일은 `root`). 여기 말고 crates/ 밖에서 모르는 파일이
-/// 바뀌면 안전하게 전체를 돈다. `.claude/` · `.codex/`는 훅 설정(검사기를 부를 뿐)이다.
-const NO_CODE_PREFIXES: [&str; 6] = ["docs/", "assets/", ".githooks/", ".pipeline/", ".claude/", ".codex/"];
 
 /// 검사 계획: 이름 → 값(옛 셸 대입문과 같은 순서)과 알림 줄.
 #[derive(Debug, Clone, Default)]
@@ -85,16 +84,17 @@ struct Data {
     files: Vec<String>,
     code: BTreeSet<String>,
     test: BTreeSet<String>,
-    web: BTreeSet<String>, // 화면 소스만 바뀐 크레이트(WEB_ONLY)
     ignored: BTreeMap<String, String>,
     order: Vec<String>,
     existing: Vec<String>,
-    /// 바뀐 크레이트 밖 파일(`OUTSIDE_PREFIXES`).
-    outside: Vec<String>,
+    /// 실측 기록으로 읽는 시험을 찾을 파일(크레이트 밖 · 크레이트 안 Rust가 아닌 것 · 시험 도움 Rust 파일 등).
+    loose: Vec<String>,
     /// 루트 `Cargo.toml`의 공통 의존 · `Cargo.lock`에서 닿는 의존이 바뀐 크레이트(`code`에도 든다).
     deps: BTreeSet<String>,
-    /// `clippy.toml`이 바뀜: clippy만 모든 크레이트에서 다시(시험은 그대로).
-    clippy_all: bool,
+    /// 시험 없이 빌드 · clippy만 모든 크레이트에서(컴파일러 판 · Cargo.toml 공통 설정이 바뀜). 까닭.
+    build_all: Option<String>,
+    /// 바뀐 도구 설정(설정 보호 검사만).
+    tool_cfg: Vec<String>,
     /// 크레이트 → 공백 · 일반 주석만 바뀐 Rust 파일: 그것뿐이면 clippy만(시험은 결과가 같다, 결정 20).
     quiet: BTreeMap<String, Vec<String>>,
     /// 기준 커밋(바뀐 파일의 옛 글을 읽는다).
@@ -111,10 +111,12 @@ fn changed_files(root: &std::path::Path, base: &str) -> (String, Vec<String>) {
     (start, set.into_iter().collect())
 }
 
-/// `Err(까닭)`이면 전체를 돈다.
+/// `Err(까닭)`이면 근거를 만들 수 없다 — 넓히지 않고 멈춘다.
 fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, String> {
     if !git::is_commit(&repo.root, base) {
-        return Err(format!("기준 {base} 이 커밋이 아니다"));
+        return Err(format!(
+            "기준 {base} 이 커밋이 아니다 — 고치기: --base <기준 커밋>을 준다(git fetch 뒤 origin/main 등)"
+        ));
     }
     let (start, files) = changed_files(&repo.root, base);
     let existing = model::existing(repo, rules);
@@ -127,19 +129,13 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         if f.starts_with(CHECKER) || INSTALL_FILES.contains(&f.as_str()) {
             continue; // 크레이트 시험과 상관없다 — 0 · 0b · 11이 본다(`Side`)
         }
-        if OUTSIDE_PREFIXES.iter().any(|p| f.starts_with(p)) {
-            d.outside.push(f);
-            continue; // 그 파일을 읽는 시험 대상만
-        }
         if f.strip_prefix(measured::DIR).is_some_and(|r| r.starts_with('/')) {
             continue; // 실측 기록(결정 26) — 시험을 고르는 데만 쓰고 시험 결과는 바꾸지 않는다
         }
-        if ALL_PREFIXES.iter().any(|p| f.starts_with(p)) {
-            return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
-        }
         if let Some((c, rest)) = f.strip_prefix("crates/").and_then(|r| r.split_once('/')) {
             if !d.existing.iter().any(|e| e == c) {
-                return Err(format!("크레이트가 아닌 곳이거나 지운 크레이트: {f}"));
+                d.loose.push(f); // 크레이트가 아닌 곳 · 지운 크레이트 — 읽는 시험만(구조 검사는 늘 돈다)
+                continue;
             }
             if o.wip.iter().any(|w| w == c) {
                 d.ignored.entry(c.into()).or_insert_with(|| "다른 노드가 작업 중 — 그 모듈의 G2 가 본다".into());
@@ -155,20 +151,25 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
                 d.quiet.entry(c.into()).or_default().push(f);
                 continue;
             }
-            if rest.starts_with("tests/") {
-                d.test.insert(c.into())
-            } else if is_web_source(rest) {
-                d.web.insert(c.into())
+            if rest == "Cargo.toml" {
+                // 크레이트 의존 설정: 그 크레이트(와 기대는 크레이트)가 판이 바뀐 의존을 쓴다.
+                d.code.insert(c.into());
+                d.deps.insert(c.into());
+            } else if !rest.ends_with(".rs") || is_web_source(rest) {
+                d.loose.push(f.clone()); // Rust가 아닌 파일 · 화면 소스: 읽는(넣는) 시험만, 화면 검사는 web이 고른다
+            } else if rest.starts_with("tests/") {
+                if targets::target_of(&repo.root, c, rest).is_some() {
+                    d.test.insert(c.into());
+                } else {
+                    d.loose.push(f.clone()); // 여러 대상이 쓰는 시험 도움 파일 — 쓰는 대상만
+                }
             } else {
-                d.code.insert(c.into())
-            };
+                d.code.insert(c.into());
+            }
             d.files.push(f);
             continue;
         }
-        if NO_CODE_PREFIXES.iter().any(|p| f.starts_with(p)) || (!f.contains('/') && f.ends_with(".md")) {
-            continue;
-        }
-        return Err(format!("모르는 곳이 바뀜: {f}"));
+        d.loose.push(f); // 크레이트 밖(문서 · 워크플로 · 모르는 파일): 읽는 시험만, 없으면 정적 검사만
     }
     Ok(d)
 }
@@ -203,27 +204,21 @@ pub fn default_base(repo: &Repo, base: Option<&str>) -> String {
     )
 }
 
-/// 계획을 세운다. 그래프를 읽지 못하면 전체로 다시 세운다.
+/// 멈춤 글의 머리(계획 대신 이것으로 끝난다).
+pub const STOP: &str = "멈춤(이어진 근거를 만들 수 없음)";
+
+/// 계획을 세운다. 근거를 만들 수 없으면(`Err`) 넓히지 않고 멈춘다. `--full`(사람이 손으로 부르는 전체 검사)만 전부를 고른다.
 pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
     let rules = Rules::load(repo)?;
     let base = default_base(repo, o.base.as_deref());
-    let mut why_all = o.full.then(|| "전체 검사".to_string());
+    let why_all = o.full.then(|| "전체 검사(사람이 --full 로 부름)".to_string());
     let data = if o.full {
-        None
-    } else {
-        match classify(repo, &rules, &base, o) {
-            Ok(d) => Some(d),
-            Err(e) => {
-                why_all = Some(e);
-                None
-            }
-        }
-    };
-    let data = data.unwrap_or_else(|| {
         let existing = model::existing(repo, &rules);
         let code = existing.iter().cloned().collect();
         Data { code, order: rules.order.clone(), existing, start: base.clone(), ..Data::default() }
-    });
+    } else {
+        classify(repo, &rules, &base, o).map_err(|e| format!("{STOP}: {e}"))?
+    };
     let rev = graph::reverse(&repo.root);
     let fwd = graph::forward(&repo.root, &data.existing);
     let (rev, fwd) = match (rev, fwd) {
@@ -234,17 +229,40 @@ pub fn plan(repo: &Repo, o: &Opts) -> Result<Plan, String> {
                 data.existing.iter().map(|m| (m.clone(), data.existing.iter().cloned().collect())).collect()
             }),
         ),
-        _ => return plan(repo, &Opts { full: true, ..o.clone() }),
+        _ => {
+            return Err(format!(
+                "{STOP}: 크레이트 의존 그래프(cargo metadata)를 읽지 못함 — 고치기: cargo metadata 오류를 고친다"
+            ));
+        }
     };
     let mut p = Plan::default();
     if let Some(w) = &why_all {
         p.notes.push(format!("범위: 전체 — {w}"));
     }
     let side = side_changes(&repo.root, &base);
-    let outside = targets::outside_reads(&repo.root, &data.existing, &OUTSIDE_PREFIXES);
-    let ctx =
-        Ctx { repo, o, why_all: why_all.as_deref(), data: &data, rev: &rev, fwd: &fwd, side: &side, outside: &outside };
+    let outside = targets::outside_reads(&repo.root, &data.existing, &[".github/"]);
+    let tree = fp::work_tree(&repo.root);
+    let found = if why_all.is_some() {
+        scan::Found::default()
+    } else {
+        scan::readers(repo, &tree, &data, o).map_err(|e| format!("{STOP}: {e}"))?
+    };
+    let ctx = Ctx {
+        repo,
+        o,
+        why_all: why_all.as_deref(),
+        data: &data,
+        rev: &rev,
+        fwd: &fwd,
+        side: &side,
+        outside: &outside,
+        found: &found,
+    };
     ctx.fill(&mut p);
+    let stop = p.get("STOP").to_string();
+    if !stop.is_empty() {
+        return Err(format!("{STOP}: {stop}"));
+    }
     Ok(p)
 }
 
@@ -257,13 +275,15 @@ struct Ctx<'a> {
     fwd: &'a Graph,
     /// 크레이트 밖에서 바뀐 검사기 · 설치 스크립트.
     side: &'a Side,
-    /// 크레이트 → 그 시험이 읽는 크레이트 밖 파일.
+    /// 크레이트 → 그 시험이 읽는 크레이트 밖 파일(지문에만 쓴다 — 고르기는 `found`).
     outside: &'a Graph,
+    /// 바뀐 파일을 실제로 읽거나 넣은 코드를 지나간 시험 대상(실측 기록).
+    found: &'a scan::Found,
 }
 
 impl Ctx<'_> {
     /// 모듈마다 시험을 도는 까닭.
-    fn reasons(&self, refs: &Graph, paths: &graph::RefPaths) -> BTreeMap<String, String> {
+    fn reasons(&self) -> BTreeMap<String, String> {
         let d = self.data;
         let mut why = BTreeMap::new();
         for c in &d.code {
@@ -275,10 +295,8 @@ impl Ctx<'_> {
             };
             why.insert(c.clone(), r.to_string());
         }
-        for (set, w) in [(&d.test, TEST_ONLY), (&d.web, WEB_ONLY)] {
-            for c in set {
-                why.entry(c.clone()).or_insert_with(|| w.into());
-            }
+        for c in &d.test {
+            why.entry(c.clone()).or_insert_with(|| TEST_ONLY.into());
         }
         let code: Vec<&String> = d.code.iter().collect();
         for c in closure(&code, self.rev) {
@@ -289,27 +307,8 @@ impl Ctx<'_> {
                 v.insert(format!("{REV_DEP}{})", src.join(", ")));
             }
         }
-        let mut ref_users = Graph::new();
-        for (user, targets) in refs {
-            for t in targets {
-                ref_users.entry(t.clone()).or_default().insert(user.clone());
-            }
-        }
-        for c in d.code.iter().chain(&d.test).chain(&d.web) {
-            for u in ref_users.get(c).into_iter().flatten() {
-                // 읽는 경로가 바뀐 파일에 닿을 때만(전체 검사면 늘).
-                if self.why_all.is_some() || graph::reads_changed(paths, u, c, &d.files) {
-                    why.entry(u.clone()).or_insert_with(|| format!("{c} 의 파일을 읽음"));
-                }
-            }
-        }
-        for f in &d.outside {
-            for (m, files) in self.outside {
-                let in_focus = self.o.focus.is_empty() || self.o.focus.contains(m);
-                if files.contains(f) && in_focus {
-                    why.entry(m.clone()).or_insert_with(|| OUTSIDE_READ.into());
-                }
-            }
+        for m in self.found.by_target.keys().map(|(m, _)| m) {
+            why.entry(m.clone()).or_insert_with(|| READS.into());
         }
         for r in RISK {
             let r = r.to_string();
@@ -353,7 +352,7 @@ impl Ctx<'_> {
 
 const USAGE: &str = "\
 cargo pi affected plan [--full] [--no-cache] [--base <ref>] [--focus a,b] [--wip c,d]   검사 계획
-cargo pi affected mods [--base <ref>] [--focus a,b] [--wip c,d]   돌릴 Rust 시험 모듈 한 줄(ALL · 빈 줄 · 모듈들)
+cargo pi affected mods [--base <ref>] [--focus a,b] [--wip c,d]   돌릴 Rust 시험 모듈 한 줄(빈 줄 · 모듈들 — 전부로 넓히지 않음)
 cargo pi affected deps <모듈>                기대는 모듈 · 파일을 읽는 모듈
 cargo pi affected checker                    자체 시험 도장에 드는 검사기 파일(+)과 0b 검사기 시험만 보는 파일(-)
 cargo pi affected tree-fp <경로…>            작업 트리에서 그 경로들의 지문
@@ -417,11 +416,6 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
         "mods" => {
             let o = Opts { no_cache: true, ..opts(&mut a)? };
             a.rest()?;
-            let rules = Rules::load(repo)?;
-            let base = default_base(repo, o.base.as_deref());
-            if classify(repo, &rules, &base, &o).is_err() {
-                return Ok("ALL\n".into());
-            }
             Ok(format!("{}\n", plan(repo, &o)?.get("ALL_TEST_MODS")))
         }
         "checker" => {
@@ -456,11 +450,13 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
     }
 }
 
-/// 기대는 모듈 · 파일을 읽는 모듈(자신 빼고). 그래프를 읽지 못하면 `ALL`.
+/// 기대는 모듈 · 파일을 읽는 모듈(자신 빼고). 그래프를 읽지 못하면 멈춘다(`Err`).
 pub fn deps(repo: &Repo, m: &str) -> Result<String, String> {
     let rules = Rules::load(repo)?;
     let ex = model::existing(repo, &rules);
-    let Some(fwd) = graph::forward(&repo.root, &ex) else { return Ok("ALL".into()) };
+    let Some(fwd) = graph::forward(&repo.root, &ex) else {
+        return Err(format!("{STOP}: 크레이트 의존 그래프(cargo metadata)를 읽지 못함"));
+    };
     let refs = graph::file_refs(&repo.root, &ex);
     let mut set = closure(&[m], &fwd);
     set.extend(refs.get(m).into_iter().flatten().cloned());

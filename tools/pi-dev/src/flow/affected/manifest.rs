@@ -50,26 +50,25 @@ fn collect(t: &Table, out: &mut BTreeSet<String>) {
     }
 }
 
-/// 두 루트 Cargo.toml 사이에 바뀐 공통 의존 이름들. 공통 설정이 바뀌었거나 못 읽으면 `Err`(전체).
-pub fn changed_deps(old: &str, new: &str) -> Result<BTreeSet<String>, String> {
+/// 두 루트 Cargo.toml 사이에 바뀐 공통 의존 이름들과 공통 설정(의존 말고)이 바뀌었는지. 못 읽으면 `Err`(멈춤).
+pub fn changed_deps(old: &str, new: &str) -> Result<(BTreeSet<String>, bool), String> {
     let (Some((old_rest, old_deps)), Some((new_rest, new_deps))) = (split_root(old), split_root(new)) else {
         return Err("Cargo.toml 을 읽지 못함".into());
     };
-    if old_rest != new_rest {
-        return Err("Cargo.toml 의 공통 설정(의존 말고)이 바뀜".into());
-    }
     let names: BTreeSet<&String> = old_deps.keys().chain(new_deps.keys()).collect();
-    Ok(names.into_iter().filter(|n| old_deps.get(*n) != new_deps.get(*n)).cloned().collect())
+    let deps = names.into_iter().filter(|n| old_deps.get(*n) != new_deps.get(*n)).cloned().collect();
+    Ok((deps, old_rest != new_rest))
 }
 
-/// `start` 커밋과 작업 트리의 루트 Cargo.toml 사이에 쓰는 공통 의존이 바뀐 크레이트들(`Err`면 전체).
-pub fn touched(repo: &Repo, start: &str, existing: &[String]) -> Result<BTreeSet<String>, String> {
+/// `start` 커밋과 작업 트리의 루트 Cargo.toml 사이에 쓰는 공통 의존이 바뀐 크레이트들과 공통 설정이 바뀌었는지
+/// (`Err`면 근거를 못 만듦 = 멈춤).
+pub fn touched(repo: &Repo, start: &str, existing: &[String]) -> Result<(BTreeSet<String>, bool), String> {
     let old = git::run(&repo.root, &["show", &format!("{start}:Cargo.toml")]);
     if !old.ok() {
         return Err("기준의 Cargo.toml 을 읽지 못함".into());
     }
     let now = util::read(&repo.root.join("Cargo.toml")).unwrap_or_default();
-    let changed = changed_deps(&old.stdout, &now)?;
+    let (changed, common) = changed_deps(&old.stdout, &now)?;
     let mut out = BTreeSet::new();
     for m in existing {
         let text = util::read(&repo.root.join(format!("crates/{m}/Cargo.toml"))).unwrap_or_default();
@@ -78,7 +77,7 @@ pub fn touched(repo: &Repo, start: &str, existing: &[String]) -> Result<BTreeSet
             out.insert(m.clone());
         }
     }
-    Ok(out)
+    Ok((out, common))
 }
 
 /// 크레이트 지문에 넣을 루트 Cargo.toml 부분: 공통 설정 + `crates`(그 크레이트와 기대는 크레이트들의 Cargo.toml 글)가
@@ -111,13 +110,19 @@ mod tests {
     #[test]
     fn one_shared_dependency_names_only_that_dependency() {
         let got = changed_deps(&root("0.12", "deny", "0.1.0"), &root("0.13", "deny", "0.1.0"));
-        assert_eq!(got, Ok(BTreeSet::from(["age".to_string()])));
+        assert_eq!(got, Ok((BTreeSet::from(["age".to_string()]), false)));
     }
 
     #[test]
     fn other_sections_mean_everything_but_own_version_is_nothing() {
-        assert!(changed_deps(&root("0.12", "deny", "0.1.0"), &root("0.12", "warn", "0.1.0")).is_err());
-        assert_eq!(changed_deps(&root("0.12", "deny", "0.1.0"), &root("0.12", "deny", "0.1.1")), Ok(BTreeSet::new()));
+        assert_eq!(
+            changed_deps(&root("0.12", "deny", "0.1.0"), &root("0.12", "warn", "0.1.0")),
+            Ok((BTreeSet::new(), true))
+        );
+        assert_eq!(
+            changed_deps(&root("0.12", "deny", "0.1.0"), &root("0.12", "deny", "0.1.1")),
+            Ok((BTreeSet::new(), false))
+        );
     }
 
     #[test]

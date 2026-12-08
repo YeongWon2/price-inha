@@ -65,6 +65,43 @@ fn mods_is(f: &Fx, want: &str) -> (i32, String) {
     if c == 0 && out.trim() == want { (0, "맞음".into()) } else { (1, out) }
 }
 
+/// 계획 출력의 `이름=값` 줄 값(셸 따옴표를 벗긴다).
+fn var(out: &str, name: &str) -> Option<String> {
+    let v = out.lines().find_map(|l| l.strip_prefix(&format!("{name}=")))?;
+    Some(v.trim_matches('\'').to_string())
+}
+
+/// 고른 시험: `모듈:대상,대상`(대상을 좁히지 않으면 `모듈:*`)을 빈칸으로 이은 것.
+fn picked(out: &str) -> String {
+    let mods = var(out, "ALL_TEST_MODS").unwrap_or_default();
+    mods.split_whitespace()
+        .map(|m| {
+            let t = var(out, &format!("TARGETS_{m}")).map_or_else(|| "*".to_string(), |t| t.replace(' ', ","));
+            format!("{m}:{t}")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// 고른 시험이 `want`와 정확히 같은가(같으면 첫 줄 "맞음", 출력도 함께).
+fn picked_is(f: &Fx, want: &str) -> (i32, String) {
+    let (c, out) = plan(f);
+    let got = picked(&out);
+    if c == 0 && got == want {
+        (0, format!("맞음\n{out}"))
+    } else {
+        (1, format!("고름: [{got}] / 기대: [{want}]\n{out}"))
+    }
+}
+
+/// 모듈 `m`에 글 `lit`을 지나가는 줄에 담은 시험 대상 `t`를 더하고, 재고(흉내), 커밋한다.
+fn reader(f: &Fx, m: &str, t: &str, lit: &str) {
+    f.write(&format!("crates/{m}/tests/{t}.rs"), &format!("#[test]\nfn reads() {{\n    let _ = {lit:?};\n}}\n"));
+    f.measure_fake();
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", &format!("{m} 에 읽는 시험 {t}")]);
+}
+
 pub fn cases(fx: &Fx) {
     fx.case(
         "영향 범위: 크레이트 하나를 고치면 그 크레이트와 기대는 크레이트",
@@ -101,16 +138,17 @@ pub fn cases(fx: &Fx) {
     fx.case(
         "영향 범위: 크레이트 밖 파일(.github)이 바뀌면 그 파일을 읽는 시험 대상만",
         |f| {
-            f.write("crates/server/tests/wf.rs", "#[test]\nfn reads() {\n    let _ = \"release.yml\";\n}\n");
-            f.git(&["add", "crates/server/tests/wf.rs"]);
-            f.git(&["commit", "-qm", "워크플로를 읽는 시험"]);
+            reader(f, "server", "wf", ".github/workflows/release.yml");
             f.write(".github/workflows/release.yml", "name: release\n");
         },
-        plan,
-        &["MODE=affected", "ALL_TEST_MODS=server", "TARGETS_server=wf", "읽는 바깥 파일이 바뀜"],
+        |f| picked_is(f, "server:wf"),
+        &["맞음", "근거 server/wf: 읽는 파일이 바뀜 — .github/workflows/release.yml"],
         false,
     );
     roots(fx);
+    roots_more(fx);
+    connected(fx);
+    connected_more(fx);
     fx.case(
         "영향 범위: 문서만 고치면 시험은 없고 정적 검사만 돈다",
         |f| f.append("docs/domain/decisions.md", "고침"),
@@ -127,6 +165,7 @@ pub fn cases(fx: &Fx) {
     );
     tests(fx);
     web(fx);
+    web_more(fx);
     cache(fx);
     full_cache(fx);
     flaky(fx);
@@ -187,17 +226,33 @@ version = \"1.0.1\"",
         false,
     );
     fx.case(
-        "영향 범위: 루트 Cargo.toml 의 공통 설정(lints 등)이 바뀌면 전체",
-        |f| f.replace("Cargo.toml", "unsafe_code = \"forbid\"", "unsafe_code = \"deny\""),
-        plan,
-        &["범위: 전체 — Cargo.toml 의 공통 설정(의존 말고)이 바뀜"],
+        "영향 범위: 루트 Cargo.toml 의 공통 설정(lints 등)이 바뀌면 시험 없이 빌드 · 정적 분석만",
+        |f| f.replace("Cargo.toml", "dbg_macro = \"deny\"", "dbg_macro = \"forbid\""),
+        |f| picked_is(f, ""),
+        &[
+            "맞음",
+            "MODE=affected",
+            "  clippy market: Cargo.toml 의 공통 설정이 바뀜(빌드 · 정적 분석만)",
+            "CLIPPY_MODS='store",
+        ],
         false,
     );
     fx.case(
-        "영향 범위: clippy.toml 이 바뀌면 시험 없이 clippy 만 모든 크레이트에서",
+        "영향 범위: 컴파일러 판(rust-toolchain)만 바뀌면 시험 없이 빌드 · 정적 분석만",
+        |f| f.write("rust-toolchain.toml", "[toolchain]\nchannel = \"stable\"\n"),
+        |f| picked_is(f, ""),
+        &["맞음", "MODE=affected", "  clippy market: 컴파일러 판이 바뀜(빌드 · 정적 분석만)", "CLIPPY_MODS='store"],
+        false,
+    );
+}
+
+/// 크레이트 밖 루트 파일(이어서).
+fn roots_more(fx: &Fx) {
+    fx.case(
+        "영향 범위: 도구 설정(clippy.toml)이 바뀌면 설정 보호 검사만",
         |f| f.append("clippy.toml", "# 고침"),
-        plan,
-        &["MODE=affected", "ALL_TEST_MODS=''", "  clippy market: clippy.toml 이 바뀜(clippy만)", "CLIPPY_MODS='store"],
+        |f| picked_is(f, ""),
+        &["맞음", "MODE=affected", "CLIPPY_MODS=''", "도구 설정이 바뀜: clippy.toml — 설정 보호 검사만"],
         false,
     );
     fx.case(
@@ -224,6 +279,130 @@ version = \"1.0.1\"",
         plan,
         &["MODE=affected", "ALL_TEST_MODS=''"],
         false,
+    );
+}
+
+/// 기록 하나를 손으로 적는다: 파일마다 지나간 줄 범위(`"[[1,9]]"` · 빈 `"[]"`).
+fn rec(f: &Fx, m: &str, t: &str, files: &[(&str, &str)]) {
+    let parts: Vec<String> = files
+        .iter()
+        .map(|(p, hit)| {
+            let blob = f.git(&["hash-object", "-w", p]).1.trim().to_string();
+            format!("\"{p}\":{{\"blob\":\"{blob}\",\"hit\":{hit},\"all\":[[1,99]]}}")
+        })
+        .collect();
+    f.write(&format!("tools/test-map/{m}/{t}.json"), &format!("{{\"at\":\"t\",\"files\":{{{}}}}}", parts.join(",")));
+}
+
+/// 이어진 것만 검사(2026-12-08 결정 27): 변경 예시마다 고른 시험이 정해진 목록과 정확히 같다.
+fn connected(fx: &Fx) {
+    fx.case(
+        "이어진 것만: 문서를 바꾸면 그 문서 경로를 실제로 읽는 시험만",
+        |f| {
+            reader(f, "server", "doc", "docs/domain/decisions.md");
+            f.append("docs/domain/decisions.md", "고침");
+        },
+        |f| picked_is(f, "server:doc"),
+        &["맞음", "근거 server/doc: 읽는 파일이 바뀜 — docs/domain/decisions.md"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 폴더 이름만 같은 시험은 문서를 바꿔도 돌지 않는다",
+        |f| {
+            reader(f, "server", "doc", "docs");
+            f.append("docs/domain/decisions.md", "고침");
+        },
+        |f| picked_is(f, ""),
+        &["맞음", "MODE=affected"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 규격 파일의 값 하나를 바꾸면 그 값을 실제로 읽은 시험만",
+        |f| {
+            f.write("crates/server/tests/fixtures/spec.json", "{\"alpha\": 1, \"beta\": 2}\n");
+            for (t, key) in [("a", "alpha"), ("b", "beta")] {
+                f.write(
+                    &format!("crates/server/tests/{t}.rs"),
+                    &format!("#[test]\nfn reads() {{\n    let _ = (\"tests/fixtures/spec.json\", \"{key}\");\n}}\n"),
+                );
+            }
+            f.measure_fake();
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "규격 파일을 읽는 시험"]);
+            f.replace("crates/server/tests/fixtures/spec.json", "\"alpha\": 1", "\"alpha\": 3");
+        },
+        |f| picked_is(f, "server:a"),
+        &["맞음", "근거 server/a: 읽는 규격 값이 바뀜 — crates/server/tests/fixtures/spec.json (열쇠 alpha)"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 새로 더한 시험 파일은 그 파일만",
+        |f| f.write("crates/server/tests/n.rs", "#[test]\nfn new_one() {}\n"),
+        |f| picked_is(f, "server:n"),
+        &["맞음", "근거 server/n: 시험 파일이 바뀜"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 바꾸지 않은 시험에 실측 기록이 없으면 넓히지 않고 기록하라고 멈춘다",
+        |f| {
+            f.write("crates/secrets/tests/u.rs", "#[test]\nfn u() {\n    assert_eq!(pi_secrets::add(1, 1), 2);\n}\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "재지 않은 시험"]);
+            touch(f, "secrets");
+        },
+        plan,
+        &["멈춤", "실측 기록이 없는 시험 대상: secrets/u", "cargo pi measure secrets"],
+        true,
+    );
+    fx.case(
+        "이어진 것만: 어느 시험도 읽지 않는 파일이 바뀌면 규칙 검사만",
+        |f| f.write("scripts/notes.txt", "메모\n"),
+        |f| picked_is(f, ""),
+        &["맞음", "MODE=affected", "CLIPPY_MODS=''"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 기준을 못 찾으면 넓히지 않고 멈춘다",
+        |f| touch(f, "store"),
+        |f| f.pi(&["affected", "plan", "--base", "no-such-ref"]),
+        &["멈춤", "기준 no-such-ref 이 커밋이 아니다"],
+        true,
+    );
+}
+
+/// 이어진 것만(이어서): 읽지 않는 파일 · 넓히기 막기 · 설정 보호.
+fn connected_more(fx: &Fx) {
+    fx.case(
+        "이어진 것만: 실행 파일에 넣는 파일이 바뀌면 그 코드를 지나간 시험만",
+        |f| {
+            f.write("crates/secrets/data/t.txt", "글\n");
+            f.append("crates/secrets/src/lib.rs", "/// 글.\npub fn text() -> &'static str {\n    include_str!(\"../data/t.txt\")\n}");
+            f.write("crates/secrets/tests/e.rs", "#[test]\nfn text() {\n    assert!(!pi_secrets::text().is_empty());\n}\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "넣는 파일"]);
+            rec(f, "secrets", "e", &[("crates/secrets/tests/e.rs", "[[1,4]]"), ("crates/secrets/src/lib.rs", "[[9,12]]")]);
+            rec(f, "secrets", "t", &[("crates/secrets/tests/t.rs", "[[1,4]]"), ("crates/secrets/src/lib.rs", "[]")]);
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "잼"]);
+            f.write("crates/secrets/data/t.txt", "바뀐 글\n");
+        },
+        |f| picked_is(f, "secrets:e"),
+        &["맞음", "근거 secrets/e: 실행 파일에 넣는 파일이 바뀜 — crates/secrets/data/t.txt (crates/secrets/src/lib.rs 를 지나감)"],
+        false,
+    );
+    fx.case(
+        "이어진 것만: 대상을 통째로 넓히는 워크플로는 규칙 검사가 막는다",
+        |f| f.write(".github/workflows/ci.yml", "jobs:\n  x:\n    steps:\n      - run: cargo pi verify\n"),
+        |f| f.pi(&["arch"]),
+        &["[ARCH-NO-WIDEN] .github/workflows/ci.yml:4"],
+        true,
+    );
+    fx.case(
+        "이어진 것만: 도구 설정으로 규칙을 느슨하게 하면 설정 보호 검사가 막는다",
+        |f| f.replace("Cargo.toml", "unsafe_code = \"forbid\"", "unsafe_code = \"deny\""),
+        |f| f.pi(&["arch"]),
+        &["[CONFIG-GUARD] Cargo.toml", "unsafe_code"],
+        true,
     );
 }
 
@@ -303,6 +482,7 @@ fn vault(f: &Fx, ai_uses: bool) {
         );
         f.append("crates/ai/src/lib.rs", "pub mod key;");
     }
+    f.measure_fake();
     f.git(&["add", "-A"]);
     f.git(&["commit", "-qm", "secrets 에 금고"]);
     f.append("crates/secrets/src/vault.rs", "/// 닫는다.\npub fn close_vault() {}");
@@ -370,14 +550,71 @@ fn web(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 시험: 화면 설정 파일이 바뀌면 vitest · e2e 전체",
+        "영향 시험: 화면 도구 설정(의존 말고)이 바뀌면 설정 보호 검사만",
         |f| {
             fake_web(f);
-            f.append("crates/server/web/package.json", "");
+            f.replace("crates/server/web/package.json", "\"private\": true", "\"private\": true, \"scripts\": {}");
             f.write("crates/server/web/vite.config.ts", "export default {};\n");
         },
         plan,
-        &["VITEST_server=all", "E2E_server=all"],
+        &[
+            "VITEST_server=none",
+            "E2E_server=none",
+            "TSC_server=none",
+            "LINT_server=none",
+            "BUILD_server=none",
+            "도구 설정이 바뀜: crates/server/web/vite.config.ts — 설정 보호 검사만",
+        ],
+        false,
+    );
+    fx.case(
+        "영향 시험: 화면 시험 도움 파일이 바뀌면 그것을 import하는 시험만",
+        |f| {
+            fake_web(f);
+            f.write("crates/server/tests/web/h.ts", "export const h = 1;\n");
+            f.write("crates/server/tests/web/x.test.ts", "import { h } from \"./h\";\nexport const x = h;\n");
+            f.write("crates/server/tests/web/y.test.ts", "export const y = 1;\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "도움 파일"]);
+            f.append("crates/server/tests/web/h.ts", "export const g = 2;");
+        },
+        plan,
+        &["VITEST_server=tests", "VFILES_server=../tests/web/x.test.ts\n", "E2E_server=none"],
+        false,
+    );
+    fx.case(
+        "영향 시험: ESLint · tsc 는 바뀐 파일과 그것을 import하는 파일만",
+        |f| {
+            fake_web(f);
+            f.write("crates/server/web/src/ui/u.ts", "export const u = 1;\n");
+            f.write("crates/server/web/src/office/a.ts", "import { u } from \"../ui/u\";\nexport const a = u;\n");
+            f.git(&["add", "-A"]);
+            f.git(&["commit", "-qm", "사무실이 공통 파일을 씀"]);
+            f.append("crates/server/web/src/ui/u.ts", "export const v = 2;");
+        },
+        plan,
+        &["LINTF_server='web/src/office/a.ts web/src/ui/u.ts'", "TSC_server=run", "LINT_server=run"],
+        false,
+    );
+}
+
+/// 화면 범위(이어서).
+fn web_more(fx: &Fx) {
+    fx.case(
+        "영향 시험: 서버 코드가 바뀌면 바뀐 줄의 주소를 여는 화면의 e2e spec 만",
+        |f| {
+            fake_web(f);
+            f.write(
+                "crates/server/src/page.rs",
+                "//! 쪽.\n\n/// 사무실 주소.\npub const OFFICE: &str = \"/office/\";\n",
+            );
+        },
+        plan,
+        &[
+            "E2E_server=specs",
+            "SPECS_server=office.spec.ts\n",
+            "근거 e2e server/office.spec.ts: office 화면을 염 — 서버가 여는 주소가 바뀜",
+        ],
         false,
     );
     fx.case(
@@ -404,12 +641,7 @@ fn web(fx: &Fx) {
             f.rm("crates/server/web/src/ui/dead.ts");
         },
         plan,
-        &[
-            "VITEST_server=none",
-            "E2E_server=none",
-            "BUILD_server=run",
-            "건너뜀: 3 테스트 · 2 clippy server — 까닭(돌릴 시험 대상이 없음",
-        ],
+        &["VITEST_server=none", "E2E_server=none", "BUILD_server=run", "건너뜀: 3 테스트 server — 까닭(영향 없음)"],
         false,
     );
 }

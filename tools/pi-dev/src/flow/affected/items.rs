@@ -179,7 +179,7 @@ fn one(root: &Path, m: &str, c: &Crate, seeds: &BTreeSet<String>, i: &Input<'_>)
     for f in i.files.iter().filter(|f| f.starts_with(&pre)) {
         let rest = &f[pre.len()..];
         if rest.starts_with("tests/") || super::is_web_source(rest) {
-            continue; // 시험은 targets::for_tests가, 화면 소스는 web 경로를 읽는 대상(WEB_ONLY)이 고른다
+            continue; // 시험은 targets::for_tests가, 화면 소스는 web 계획과 그 경로를 읽는 대상(scan)이 고른다
         }
         let base = rest.rsplit('/').next().unwrap_or(rest);
         if !rest.starts_with("src/") || !rest.ends_with(".rs") || ["lib.rs", "main.rs", "mod.rs"].contains(&base) {

@@ -142,7 +142,8 @@ fn rest_after(root: &Path, m: &str, files: &[String], sel: &[String]) -> Option<
     if files.iter().any(|f| !doc(f) && !dirs.iter().any(|d| f.starts_with(d.as_str()))) {
         return Some(sel.to_vec());
     }
-    let wp = affected::web::plan(root, m, files, &mut Vec::new());
+    // 바뀐 파일은 실패 때의 작업 트리 뒤 것 — 이어진 근거를 못 만들면 앞서 고른 spec을 그대로 다시 돈다.
+    let Ok(wp) = affected::web::plan(root, "HEAD", m, files, &mut Vec::new()) else { return Some(sel.to_vec()) };
     match wp.e2e {
         "all" => Some(sel.to_vec()),
         "specs" => {
@@ -216,6 +217,9 @@ mod tests {
         let d = TempDir::new("pi-rerun").unwrap();
         let sel: Vec<String> = vec!["e2e/a.spec.ts".into(), "e2e/b.spec.ts".into()];
         let f = |v: &[&str]| v.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        for s in ["a", "c"] {
+            util::write(&d.path().join(format!("crates/server/tests/e2e/{s}.spec.ts")), "").unwrap(); // 지운 spec은 돌지 않는다
+        }
         assert_eq!(rest_after(d.path(), "server", &f(&["docs/domain/decisions.md", "AGENTS.md"]), &sel), None);
         assert_eq!(rest_after(d.path(), "server", &[], &sel), None, "바뀐 것 없음");
         assert_eq!(rest_after(d.path(), "server", &f(&["crates/server/src/lib.rs"]), &sel), Some(sel.clone()));

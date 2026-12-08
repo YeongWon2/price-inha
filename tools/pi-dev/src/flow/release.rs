@@ -162,25 +162,19 @@ fn say_run(dry: bool, line: &str) {
     }
 }
 
-/// 릴리스 앞 검사(pipeline.md 5장): 직전 정식 태그 뒤로 바뀐 것의 영향 범위, 통과 캐시를 쓴다. 직전 태그가 없거나
-/// 지금 커밋과 같으면 전체. 실패면 종료 코드.
+/// 릴리스 앞 검사(pipeline.md 5장, 2026-12-08 결정 27): 직전 정식 태그 뒤로 바뀐 것과 이어진 것만(push 관문과 같은
+/// `affected` 판정), 통과 캐시를 쓴다. 직전 태그가 지금 커밋과 같으면 바뀐 것이 없어 정적 검사만 돈다.
+/// 직전 태그가 없는 첫 릴리스는 모든 파일이 새로 생긴 것이라 바뀐 것이 전부다. 실패면 종료 코드.
 pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> {
     // 캐시를 쓴다(2026-12-07 사용자 "릴리즈도 이렇게 오래 걸리면 안 될 것 같은데"): 커밋마다 push 전 관문이 같은
     // 입력 지문으로 이미 통과시킨 검사는 다시 돌리지 않는다. 입력(코드 · 규칙 · 도구 판)이 하나라도 다르면 다시 돈다.
-    let args: Vec<String> = match prev {
-        Some(p) if git::rev(&repo.root, p) == git::rev(&repo.root, "HEAD") => {
-            println!("- 릴리스 앞 검사: 직전 태그 {p} 가 지금 커밋과 같아 전체(통과 캐시 씀)");
-            vec!["--full".into()]
-        }
-        Some(p) => {
-            println!("- 릴리스 앞 검사: {p} 뒤로 바뀐 것의 영향 범위(통과 캐시 씀)");
-            vec!["--affected".into(), "--base".into(), p.into()]
-        }
+    let args = pre_args(prev);
+    match prev {
+        Some(p) => println!("- 릴리스 앞 검사: {p} 뒤로 바뀐 것과 이어진 것만(통과 캐시 씀)"),
         None => {
-            println!("- 릴리스 앞 검사: 직전 릴리스 태그가 없어 전체(통과 캐시 씀)");
-            vec!["--full".into()]
+            println!("- 릴리스 앞 검사: 첫 릴리스 — 직전 태그가 없어 모든 파일이 새로 생긴 것이다(전부, 통과 캐시 씀)");
         }
-    };
+    }
     if dry {
         say_run(true, &format!("cargo pi verify {}", args.join(" ")));
         return Ok(());
@@ -188,6 +182,15 @@ pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> 
     match verify::run(repo, Args::new(args)) {
         0 => Ok(()),
         c => Err(c),
+    }
+}
+
+/// 릴리스 앞 검사의 `cargo pi verify` 인자: 직전 태그와 견준 영향 범위. 첫 릴리스는 바뀐 것이 전부다.
+#[must_use]
+pub fn pre_args(prev: Option<&str>) -> Vec<String> {
+    match prev {
+        Some(p) => vec!["--affected".into(), "--base".into(), p.into()],
+        None => vec!["--full".into()],
     }
 }
 
@@ -374,7 +377,13 @@ fn done(dry: bool, tag: &str, archive: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{RELEASE_TARGETS, archive_name, os_arch, readme_excerpt};
+    use super::{RELEASE_TARGETS, archive_name, os_arch, pre_args, readme_excerpt};
+
+    #[test]
+    fn release_check_compares_with_previous_tag() {
+        assert_eq!(pre_args(Some("v0.1.5")), ["--affected", "--base", "v0.1.5"]);
+        assert_eq!(pre_args(None), ["--full"], "첫 릴리스는 모든 파일이 새로 생겼다");
+    }
 
     #[test]
     fn targets() {

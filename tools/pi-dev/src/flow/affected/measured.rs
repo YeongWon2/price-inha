@@ -128,6 +128,8 @@ pub struct Store {
     texts: HashMap<String, Option<String>>,
     /// 지금 보는 모듈이 기대는 크레이트(비면 모름 = 모든 크레이트). 상수 이름 찾기를 이 안으로 좁힌다.
     deps: BTreeSet<String>,
+    /// (모듈, 대상) → 읽는 것(지나간 줄의 경로 · 글자).
+    reads: HashMap<(String, String), Option<super::reads::Reads>>,
 }
 
 impl Store {
@@ -160,6 +162,7 @@ impl Store {
             diffs: HashMap::new(),
             texts: HashMap::new(),
             deps: BTreeSet::new(),
+            reads: HashMap::new(),
         }
     }
 
@@ -183,6 +186,45 @@ impl Store {
                 o.ok().then(|| hunks(&o.stdout, side))
             })
             .clone()
+    }
+
+    /// 대상 `t`가 실제로 읽는 것: 기록한 자기 시험 파일(도우미 포함)의 지나간 줄(도는 시험이 없는 `none` 기록은
+    /// 그 파일 전부)에 적은 경로 · 글자. 기록이 없으면 `None`.
+    pub fn reads(&mut self, m: &str, t: &str) -> Option<super::reads::Reads> {
+        let key = (m.to_string(), t.to_string());
+        if let Some(r) = self.reads.get(&key) {
+            return r.clone();
+        }
+        let got = self.record(m, t).map(|rec| {
+            let mut texts = Vec::new();
+            for (f, fr) in &rec.files {
+                if !own_test_file(f, m, t) {
+                    continue;
+                }
+                let hit = if rec.none { vec![(1, u32::MAX)] } else { fr.hit.clone() };
+                if let Some(text) = self.text(&fr.blob) {
+                    texts.push((text, hit));
+                }
+            }
+            super::reads::collect(&self.root, m, &texts)
+        });
+        self.reads.insert(key, got.clone());
+        got
+    }
+
+    /// 대상 `t`가 파일 `f`(저장소 기준)의 함수를 하나라도 지나갔나(기록이 없으면 아니다).
+    pub fn ran_file(&mut self, m: &str, t: &str, f: &str) -> bool {
+        self.record(m, t).is_some_and(|r| r.files.get(f).is_some_and(|fr| !fr.hit.is_empty()))
+    }
+
+    /// 대상 `t`의 기록에 파일 `f`가 있나(그 시험 바이너리에 든다).
+    pub fn has_file(&mut self, m: &str, t: &str, f: &str) -> bool {
+        self.record(m, t).is_some_and(|r| r.files.contains_key(f))
+    }
+
+    /// 대상 `t`의 기록이 있나.
+    pub fn has_record(&mut self, m: &str, t: &str) -> bool {
+        self.record(m, t).is_some()
     }
 
     /// 다음 판정들의 모듈이 기대는 크레이트(자기 포함).
@@ -406,7 +448,13 @@ mod tests {
         assert!(s(&old).untouched("x", "t", &f), "기록 그대로");
         assert!(!s(&old).stale("x", "t") && !s(&in_b).stale("x", "t"), "기록 = 기준이면 이번 변경만 다르다");
         let lag = Store::with(root, &map, Default::default(), one(&in_a), one(&in_b));
-        assert!({ let mut l = lag; l.stale("x", "t") }, "기록이 기준 · 지금 모두와 다름");
+        assert!(
+            {
+                let mut l = lag;
+                l.stale("x", "t")
+            },
+            "기록이 기준 · 지금 모두와 다름"
+        );
         assert!(s(&old).stale("x", "없는대상") && !s(&old).stale("y", "t"), "잰 모듈의 기록 없는 대상만 낡음");
         assert!(!s(&in_b).untouched("x", "없는대상", &f), "기록 없음");
         let other = vec!["crates/x/src/g.rs".to_string()];
@@ -416,7 +464,10 @@ mod tests {
         let before = |base: &str| Store::with(root, &map, Default::default(), one(&old), one(base));
         assert!(!before(&in_a).untouched("x", "t", &f), "이번 변경이 지나간 a — 기록이 지금과 같아도 고른다");
         assert!(before(&in_b).untouched("x", "t", &f), "이번 변경이 지나가지 않은 b");
-        assert!(!Store::with(root, &map, Default::default(), one(&old), BTreeMap::new()).untouched("x", "t", &f), "새 파일");
+        assert!(
+            !Store::with(root, &map, Default::default(), one(&old), BTreeMap::new()).untouched("x", "t", &f),
+            "새 파일"
+        );
         let with_new_test = vec![f[0].clone(), "crates/x/tests/u.rs".to_string()];
         assert!(before(&in_b).untouched("x", "t", &with_new_test), "다른 시험 대상의 새 파일은 이 대상과 무관");
         let helper = vec![f[0].clone(), "crates/x/tests/common/mod.rs".to_string()];
@@ -439,12 +490,19 @@ mod tests {
         let root = d.path();
         assert!(git::run(root, &["init", "-q"]).ok());
         let caps = "crates/x/src/caps.rs";
-        let src = |a: &str| format!("const A: [&str; 1] = [\n    \"{a}\",\n];\nconst B: u32 = 1;\n\nfn hot() -> u32 {{\n    B\n}}\n\nfn cold() -> usize {{\n    A.len()\n}}\n");
+        let src = |a: &str| {
+            format!(
+                "const A: [&str; 1] = [\n    \"{a}\",\n];\nconst B: u32 = 1;\n\nfn hot() -> u32 {{\n    B\n}}\n\nfn cold() -> usize {{\n    A.len()\n}}\n"
+            )
+        };
         let (t0, b0) = commit(root, &[(caps, &src("a")), ("crates/x/src/other.rs", "fn z() {}\n")]);
         let map = root.join("map");
         let r = Record {
             at: "t".into(),
-            files: BTreeMap::from([(caps.to_string(), FileRec { blob: b0[caps].clone(), hit: vec![(6, 8)], all: vec![(6, 8), (10, 12)] })]),
+            files: BTreeMap::from([(
+                caps.to_string(),
+                FileRec { blob: b0[caps].clone(), hit: vec![(6, 8)], all: vec![(6, 8), (10, 12)] },
+            )]),
             none: false,
         };
         util::write(&map.join("x").join("t.json"), &serde_json::to_string(&r).unwrap()).unwrap();
@@ -462,17 +520,38 @@ mod tests {
         let (t3, b3) = commit(root, &[(caps, &src("z")), ("crates/x/src/other.rs", "const C: usize = A.len();\n")]);
         assert!(!store(&t3, &b3).untouched("x", "t", &changed), "기록에 없는 파일이 쓰는 상수");
         // 기대지 않는 크레이트 · 남의 시험 폴더에 같은 이름이 있어도 이 대상에는 들지 않는다.
-        let far = [("crates/y/src/lib.rs", "const C: usize = A.len();
-"), ("crates/w/tests/t.rs", "fn q() { A; }
-")];
-        let (t5, b5) = commit(root, &[(caps, &src("z")), ("crates/x/src/other.rs", "fn z() {}
-"), far[0], far[1]]);
+        let far = [
+            (
+                "crates/y/src/lib.rs",
+                "const C: usize = A.len();
+",
+            ),
+            (
+                "crates/w/tests/t.rs",
+                "fn q() { A; }
+",
+            ),
+        ];
+        let (t5, b5) = commit(
+            root,
+            &[
+                (caps, &src("z")),
+                (
+                    "crates/x/src/other.rs",
+                    "fn z() {}
+",
+                ),
+                far[0],
+                far[1],
+            ],
+        );
         let mut s5 = store(&t5, &b5);
         assert!(!s5.untouched("x", "t", &changed), "기댐을 모르면 모든 크레이트를 본다");
         s5.set_deps(BTreeSet::from(["x".to_string(), "w".to_string()]));
         assert!(s5.untouched("x", "t", &changed), "기대지 않는 y · 남의 시험 폴더 w/tests");
         // 값이 아닌 함수 밖 변경(새 항목)은 예전처럼 닿는다.
-        let (t4, b4) = commit(root, &[(caps, &format!("{}struct S;\n", src("a"))), ("crates/x/src/other.rs", "fn z() {}\n")]);
+        let (t4, b4) =
+            commit(root, &[(caps, &format!("{}struct S;\n", src("a"))), ("crates/x/src/other.rs", "fn z() {}\n")]);
         assert!(!store(&t4, &b4).untouched("x", "t", &changed), "함수 밖 새 항목");
     }
 
@@ -485,7 +564,11 @@ mod tests {
         let (_, b0) = commit(root, &[(own, "#![cfg(unix)]\n"), (help, "pub fn h() {}\n"), (lib, "fn a() {}\n")]);
         let map = root.join("map");
         let fr = |f: &str| FileRec { blob: b0[f].clone(), ..FileRec::default() };
-        let r = Record { at: "t".into(), files: BTreeMap::from([(own.into(), fr(own)), (help.into(), fr(help))]), none: true };
+        let r = Record {
+            at: "t".into(),
+            files: BTreeMap::from([(own.into(), fr(own)), (help.into(), fr(help))]),
+            none: true,
+        };
         util::write(&map.join("x").join("u.json"), &serde_json::to_string(&r).unwrap()).unwrap();
         let (_, b1) = commit(root, &[(lib, "fn a() { 1; }\n"), ("crates/x/tests/v.rs", "#[test] fn v() {}\n")]);
         let s = |now: &BTreeMap<String, String>| Store::with(root, &map, Default::default(), now.clone(), b0.clone());
