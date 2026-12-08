@@ -2,7 +2,7 @@
 //! 측정 기록으로 "바뀐 줄을 한 번도 지나지 않는다"가 증명된 대상을 뺀다.
 //!
 //! - 기록: 시험 대상마다 `cargo pi measure`가 `-C instrument-coverage`로 돌려 남긴다 — 파일마다 그때의 blob,
-//!   지나간 함수의 줄 범위(`hit`), 모든 함수의 줄 범위(`all`). 자리는 git 공용 폴더 `pi-dev/test-map/<모듈>/<대상>.json`.
+//!   지나간 함수의 줄 범위(`hit`), 모든 함수의 줄 범위(`all`). 자리는 저장소의 `tools/test-map/<모듈>/<대상>.json`(결정 26 — 커밋해 다른 컴퓨터도 pull만으로 쓴다).
 //! - 판정: 바뀐 줄 덩어리를 기록의 줄 번호로 놓고, 지나간 함수에 걸치거나 함수 밖이면(구조체 · 상수 · `use`)
 //!   닿는다. 주석 · 빈 줄만 바뀐 덩어리는 보지 않는다. 두 갈래를 모두 본다:
 //!   ① 이번 변경 중 측정 전에 들어간 것 — 기준 blob → 기록 blob 차이의 새 쪽 줄,
@@ -54,10 +54,13 @@ pub struct Hunk {
     pub other: Vec<String>,
 }
 
-/// 기록 자리: git 공용 폴더 `pi-dev/test-map/`.
+/// 기록 자리(저장소 기준). 크레이트 시험과 무관한 곳으로 분류된다(`affected::classify`).
+pub const DIR: &str = "tools/test-map";
+
+/// 기록 자리: 작업 트리의 `tools/test-map/` — 커밋해 나눈다.
 #[must_use]
 pub fn dir(repo: &Repo) -> PathBuf {
-    crate::flow::heavy::shared_dir(repo).join("test-map")
+    repo.root.join(DIR)
 }
 
 /// 덩어리 줄 번호를 어느 쪽 글로 읽나.

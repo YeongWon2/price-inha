@@ -131,6 +131,9 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
             d.outside.push(f);
             continue; // 그 파일을 읽는 시험 대상만
         }
+        if f.strip_prefix(measured::DIR).is_some_and(|r| r.starts_with('/')) {
+            continue; // 실측 기록(결정 26) — 시험을 고르는 데만 쓰고 시험 결과는 바꾸지 않는다
+        }
         if ALL_PREFIXES.iter().any(|p| f.starts_with(p)) {
             return Err(format!("그래프가 못 따라가는 파일이 바뀜: {f}"));
         }

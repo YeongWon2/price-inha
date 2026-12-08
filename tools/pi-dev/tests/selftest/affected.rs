@@ -118,6 +118,13 @@ pub fn cases(fx: &Fx) {
         &["바뀐 코드 없음", "✓ 5b 원본 동작 근거: store", "G2 통과"],
         false,
     );
+    fx.case(
+        "영향 범위: 실측 기록(tools/test-map)만 바뀌면 전체로 넘어가지 않고 시험도 없다",
+        |f| f.write("tools/test-map/store/suite.json", "{\"at\":\"t\",\"files\":{}}"),
+        plan,
+        &["MODE=affected", "ALL_TEST_MODS=''"],
+        false,
+    );
     tests(fx);
     web(fx);
     cache(fx);
