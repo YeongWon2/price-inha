@@ -197,8 +197,13 @@ function Remove-UserPath([string]$Dir) {
 # --- 지우기: 실행 파일만. 보관 폴더는 건드리지 않는다.
 function Invoke-Uninstall([string]$Dest, [string]$Dir) {
   if (Get-Command schtasks.exe -ErrorAction SilentlyContinue) {
+    # 작업이 없으면 schtasks 가 stderr 에 쓰고 1로 끝난다 — 윈도 PowerShell 5.1 은 Stop 아래에서 그 stderr 를 예외로 바꾸므로 잠시 Continue.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     & schtasks.exe /Query /TN $TaskName *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $has = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prev
+    if ($has) {
       Stop-Install "자동 실행 등록(예약 작업 $TaskName)이 남아 있다. 먼저 ``price-inha service uninstall`` 을 돌린 뒤 다시 지운다"
     }
   }

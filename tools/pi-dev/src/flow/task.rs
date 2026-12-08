@@ -12,7 +12,7 @@ use crate::core::Repo;
 use crate::core::args::Args;
 
 const USAGE: &str = "\
-cargo pi task new <id>                         스펙 틀 만들기 (id: YYYY-MM-DD-영문-이름)
+cargo pi task new <id> --module <모듈>[,…]      스펙 틀 만들기 — 모듈 코드(crates/)를 고칠 때만 (id: YYYY-MM-DD-영문-이름)
 cargo pi task check [<id>]                     스펙 · 장부 판정
 cargo pi task fill <id> [--reset]              사람 동의 뒤 스펙 작업내용 → 남은 일
 cargo pi task test <번호> <시험 파일> [--lock]  시험이 실패함을 증명하고 잠금(--lock: 지금 통과, 사람만: --relock)
@@ -23,6 +23,7 @@ cargo pi task edit-note <순번> \"<글>\" [--decision]
 cargo pi task remove-note <순번> [--decision]
 cargo pi task move <id>                        약속과 결정 · 원본 근거 → docs/domain/
 cargo pi task close <id>                       작업 문서를 지우고 도메인 문서와 함께 커밋
+cargo pi task drop <id>                        채우지 않은 · 커밋하지 않은 작업 틀 지우기
 ";
 
 /// 작업 폴더 경로들.
@@ -83,6 +84,7 @@ pub fn run(repo: &Repo, mut args: Args) -> i32 {
         "note" | "edit-note" | "remove-note" => cmd::note(repo, &sub, args),
         "move" => promote::move_out(repo, args),
         "close" => promote::close(repo, args),
+        "drop" => promote::discard(repo, args),
         _ => {
             print!("모르는 task 명령: {sub}\n{USAGE}");
             return 2;

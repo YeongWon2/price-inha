@@ -17,9 +17,10 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 
 ## 작업 흐름
 
-`cargo pi task new <YYYY-MM-DD-이름>` → 명세 쓰기 · `task check` → **사람 동의** → `task fill` →
+`cargo pi task new <YYYY-MM-DD-이름> --module <모듈>` → 명세 쓰기 · `task check` → **사람 동의** → `task fill` →
 할 일마다 `task test <번호> <시험 파일>`(red 증명 · 잠금) → 구현 → `task done <번호>` →
 `cargo pi verify --affected` → 검토 → `task move <id>`(결정 · 근거를 `docs/domain/`으로) → `task close <id>`.
+작업 문서는 모듈 코드(`crates/<모듈>/`)를 고칠 때만 연다. 검사기(`tools/pi-dev`) · 루트 설정은 작업 문서 없이 고치고 결정은 `docs/domain/decisions.md`에 바로 적는다. 채우지 않은 틀은 `cargo pi task drop <id>`로 지운다(손으로 지우지 않는다).
 
 ## 반드시 지키는 것
 

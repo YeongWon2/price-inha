@@ -131,16 +131,53 @@ fn valid_id(id: &str) -> bool {
         && id[11..].bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
+/// `--module a,b`의 모듈들(순서 · 겹침 정리). 없거나 모르는 이름이면 막는다.
+fn new_modules(picked: Option<&str>, known: &[String]) -> Result<Vec<String>, String> {
+    let why = "작업 문서는 모듈 코드(crates/<모듈>/)를 고칠 때만 연다 — 검사기(tools/pi-dev) · 루트 설정은 작업 문서 없이 고친다";
+    let Some(p) = picked else {
+        return Err(format!("--module <모듈>[,<모듈>…]을 줘요. {why}"));
+    };
+    let mut out: Vec<String> = Vec::new();
+    for m in p.split(',').map(str::trim).filter(|m| !m.is_empty()) {
+        if !known.iter().any(|k| k == m) {
+            return Err(format!("{m} 는 모듈이 아니에요(모듈: {}). {why}", known.join(" ")));
+        }
+        if !out.iter().any(|o| o == m) {
+            out.push(m.to_string());
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("--module 에 모듈을 줘요. {why}"));
+    }
+    Ok(out)
+}
+
+/// 명세 틀의 `### <모듈>` 칸을 고른 모듈마다 하나씩으로 바꾼다.
+fn template_for(tpl: &str, mods: &[String]) -> String {
+    let slot = "### <모듈>\n\n- <어떤 상황에서 무엇을 하면 어떻게 되는지. 글머리 하나 = 확인 하나 = 시험 하나>\n";
+    let body: Vec<String> = mods
+        .iter()
+        .map(|m| {
+            format!("### {m}\n\n- <어떤 상황에서 무엇을 하면 어떻게 되는지. 글머리 하나 = 확인 하나 = 시험 하나>\n")
+        })
+        .collect();
+    tpl.replace("\r\n", "\n").replacen(slot, &body.join("\n"), 1)
+}
+
+/// 작업 문서는 모듈 코드(`crates/<모듈>/`)를 고칠 때만 연다(결정 29): 고칠 모듈을 `--module a,b`로 밝혀야 틀을 만든다.
+/// 검사기(`tools/pi-dev`) · 루트 설정은 모듈이 아니라 열 수 없다 — 작업 문서 없이 고치고 결정은 도메인 문서에 적는다.
 pub fn new(repo: &Repo, mut a: Args) -> R {
+    let picked = a.value("--module")?;
     let id = a.next().ok_or("작업 id를 줘요(YYYY-MM-DD-영문-이름)")?;
     if !valid_id(&id) {
         return Err(format!("작업 id 모양: YYYY-MM-DD-영문-이름(소문자 · 숫자 · -) — {id}"));
     }
+    let mods = new_modules(picked.as_deref(), &modules(repo)?)?;
     let t = TaskPaths::new(repo, &id);
     if t.spec.exists() {
         return Err(format!("{} 가 이미 있어요", util::rel(&repo.root, &t.spec)));
     }
-    util::write(&t.spec, include_str!("../../../templates/spec.md"))?;
+    util::write(&t.spec, &template_for(include_str!("../../../templates/spec.md"), &mods))?;
     Ok(format!(
         "✓ {} 를 만들었어요. 빈칸(<…>)을 채우고 `cargo pi task check {id}` 뒤 사람에게 보여 줘요",
         util::rel(&repo.root, &t.spec)
@@ -438,7 +475,29 @@ pub fn note(repo: &Repo, sub: &str, mut a: Args) -> R {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_id;
+    use super::{new_modules, template_for, valid_id};
+
+    /// 모듈 밖 일(검사기 · 루트 설정)로는 작업 문서를 열 수 없다 — 모듈을 밝혀야 틀을 만든다(결정 29).
+    #[test]
+    fn new_needs_real_modules() {
+        let known: Vec<String> = ["ai", "server"].iter().map(|s| (*s).to_string()).collect();
+        assert!(new_modules(None, &known).unwrap_err().contains("--module"));
+        assert!(new_modules(Some("pi-dev"), &known).unwrap_err().contains("모듈이 아니에요"));
+        assert!(new_modules(Some(" , "), &known).is_err());
+        assert_eq!(new_modules(Some("server,ai,server"), &known).unwrap(), vec!["server", "ai"]);
+        let tpl = include_str!("../../../templates/spec.md");
+        let out = template_for(tpl, &["ai".into(), "server".into()]);
+        assert!(
+            out.contains(
+                "### ai
+"
+            ) && out.contains(
+                "### server
+"
+            ) && !out.contains("### <모듈>"),
+            "{out}"
+        );
+    }
 
     #[test]
     fn ids() {

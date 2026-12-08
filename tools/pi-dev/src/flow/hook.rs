@@ -301,7 +301,7 @@ fn session(repo: &Repo, prompt: bool) {
     let next = tv.iter().flat_map(|t| &t.pending).find(|(_, _, l)| !l).map_or_else(
         || {
             if tv.is_empty() {
-                "코드 변경은 `cargo pi task new <YYYY-MM-DD-이름>`로 연다(사람 동의 뒤 `task fill`)".to_string()
+                "모듈 코드(crates/) 변경은 `cargo pi task new <YYYY-MM-DD-이름> --module <모듈>`로 연다(사람 동의 뒤 `task fill`) — 모듈 밖(tools/pi-dev · 루트 설정)은 작업 문서 없이, 잘못 연 틀은 `cargo pi task drop <id>`".to_string()
             } else {
                 "남은 일의 시험이 모두 잠겼다 — 구현 뒤 `cargo pi task done <번호>`, 다 끝나면 `cargo pi verify --affected`"
                     .to_string()

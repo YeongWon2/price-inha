@@ -27,9 +27,21 @@ pub fn cases(fx: &Fx) {
         ("문서 주석 없는 공개 항목을 잡는다", "pub fn nodoc() -> i64 {\n    1\n}"),
         ("println! 을 잡는다", "/// 값.\npub fn pr() {\n    println!(\"x\");\n}"),
     ];
-    for (name, code) in clippy {
-        fx.case(name, |f| f.append(LIB, code), verify, &["✗ 2a clippy"], true);
-    }
+    // 한 파일에 넷을 모두 넣고 clippy를 한 번 돌려, 오류마다 찍히는 자기 코드 줄로 가른다.
+    let own = ["unwrap()", "todo!()", "pub fn nodoc", "println!(\"x\")"];
+    let cases: Vec<(&str, [&str; 2])> = clippy.iter().zip(own).map(|((n, _), o)| (*n, ["✗ 2a clippy", o])).collect();
+    let refs: Vec<(&str, &[&str])> = cases.iter().map(|(n, e)| (*n, &e[..])).collect();
+    fx.batch(
+        "clippy 넷",
+        &refs,
+        |f| {
+            for (_, code) in clippy {
+                f.append(LIB, code);
+            }
+        },
+        verify,
+        true,
+    );
     fx.case("깨진 테스트를 잡는다", |f| f.replace(LIB, "a + b", "a - b"), verify, &["✗ 3 테스트"], true);
     let lock = |f: &Fx, hash: &str| {
         f.write("docs/tasks/2026-12-06-x/spec.md", "# 시험\n");
@@ -100,30 +112,41 @@ fn secrets(fx: &Fx) {
     );
 }
 
-/// 검사를 끈 곳(결정 23: 화면 · 시험 TS 포함).
+/// 검사를 끈 곳(결정 23: 화면 · 시험 TS 포함). 다섯을 서로 다른 파일에 넣고 검사를 한 번 돌려, 찍힌 파일:줄로 가른다.
 fn disabled(fx: &Fx) {
-    fx.case(
-        "#[allow] 로 검사를 끄면 잡는다",
-        |f| f.append(LIB, "#[allow(dead_code)]\nfn hidden() {}"),
-        verify,
-        &["✗ 9 검사를 끈 곳"],
-        true,
-    );
-    fx.case(
-        "#[ignore] 로 테스트를 끄면 잡는다",
-        |f| f.append(LIB, "#[cfg(test)]\nmod t {\n    #[test]\n    #[ignore]\n    fn x() {}\n}"),
-        verify,
-        &["✗ 9 검사를 끈 곳"],
-        true,
-    );
-    let ts: [(&str, &str); 3] = [
-        ("eslint-disable 주석으로 린트를 끄면 잡는다", "// eslint-disable-next-line\nexport const x = 1;\n"),
-        ("@ts-ignore 로 형 검사를 끄면 잡는다", "// @ts-ignore\nexport const x: number = \"1\";\n"),
-        ("시험을 .skip · .only 로 건너뛰면 잡는다", "test.skip(\"x\", () => {});\n"),
+    let all: [(&str, &str, &str); 5] = [
+        ("#[allow] 로 검사를 끄면 잡는다", "crates/store/src/off_allow.rs", "#[allow(dead_code)]\nfn hidden() {}\n"),
+        (
+            "#[ignore] 로 테스트를 끄면 잡는다",
+            "crates/store/src/off_ignore.rs",
+            "#[cfg(test)]\nmod t {\n    #[test]\n    #[ignore]\n    fn x() {}\n}\n",
+        ),
+        (
+            "eslint-disable 주석으로 린트를 끄면 잡는다",
+            "crates/store/src/off_eslint.ts",
+            "// eslint-disable-next-line\nexport const x = 1;\n",
+        ),
+        (
+            "@ts-ignore 로 형 검사를 끄면 잡는다",
+            "crates/store/src/off_tsignore.ts",
+            "// @ts-ignore\nexport const x: number = \"1\";\n",
+        ),
+        ("시험을 .skip · .only 로 건너뛰면 잡는다", "crates/store/src/off_skip.ts", "test.skip(\"x\", () => {});\n"),
     ];
-    for (name, text) in ts {
-        fx.case(name, |f| f.write(PROBE, text), verify_store, &["✗ 9 검사를 끈 곳"], true);
-    }
+    // 검사를 끈 곳 판정은 파일 글만 본다 — 파일마다 찍히는 자기 경로로 가른다.
+    let expects: Vec<[&str; 2]> = all.iter().map(|(_, file, _)| ["✗ 9 검사를 끈 곳", *file]).collect();
+    let refs: Vec<(&str, &[&str])> = all.iter().zip(&expects).map(|((n, _, _), e)| (*n, &e[..])).collect();
+    fx.batch(
+        "검사 끄기 다섯",
+        &refs,
+        |f| {
+            for (_, file, text) in &all {
+                f.write(file, text);
+            }
+        },
+        verify_store,
+        true,
+    );
     fx.case(
         "설명 글 속의 eslint-disable 낱말은 잡지 않는다",
         |f| f.write(PROBE, "// 검사를 끄는 주석(eslint-disable)은 쓰지 않는다.\nexport const x = 1;\n"),

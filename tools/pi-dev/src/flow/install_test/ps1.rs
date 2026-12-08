@@ -87,6 +87,9 @@ pub fn pwsh_runs(t: &mut T) {
     ps_run(t, &["-From", &url, "-Prefix", &pre("p4"), "-NoSetup", "-NoPathUpdate"]);
     let pass = t.code != 0 && t.has("https 주소만") && !wz.join("p4").exists();
     t.check(pass, "pwsh: install.ps1 은 http 주소를 거절한다", "pwsh: install.ps1 http");
+    ps_run(t, &["-Uninstall", "-Prefix", &pre("p5"), "-DryRun"]);
+    let pass = t.code == 0 && t.has("깔린 실행 파일이 없다");
+    t.check(pass, "pwsh: install.ps1 -Uninstall 은 예약 작업이 없어도 멈추지 않는다", "pwsh: install.ps1 -Uninstall");
 }
 
 /// install.ps1을 pwsh로. 맥 · 리눅스는 깨끗한 환경(`env -i`), 윈도는 시스템 환경이 있어야 돌아 물려받는다.

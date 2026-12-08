@@ -97,7 +97,7 @@ pub fn code_owner(g: &Graph, tasks: &[TaskView], p: &str) -> Option<Block> {
         return Some(Block::new(
             "order-intake",
             format!("채운 작업이 없는데 {p} 를 고치려 한다 — 코드 변경은 작업 문서로 연다"),
-            "cargo pi task new <YYYY-MM-DD-이름> → 사람 동의 → cargo pi task fill <id>",
+            "cargo pi task new <YYYY-MM-DD-이름> --module <모듈> → 사람 동의 → cargo pi task fill <id>",
         ));
     }
     if tasks.iter().any(|t| t.modules.contains(&m)) {
@@ -131,7 +131,7 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
         return Some(Block::new(
             "order-progress",
             "progress.md 는 명령으로만 쓴다",
-            "cargo pi task add · done · note · edit-note · remove-note",
+            "cargo pi task add · done · note · edit-note · remove-note (채우지 않은 틀은 cargo pi task drop <id>)",
         ));
     }
     if let Some((_, by)) = c.locked_files.iter().find(|(f, _)| f == p) {
@@ -238,14 +238,62 @@ fn writes_to(seg: &str, hit: &dyn Fn(&str) -> bool) -> bool {
     let first = base_name(first);
     let writer = match first {
         "rm" | "mv" | "cp" | "tee" | "truncate" | "dd" | "touch" | "install" | "rmdir" => true,
+        // PowerShell 도구로 쓰거나 지우는 것도 같이 막는다(명령 이름은 대소문자를 가리지 않는다).
+        x if PS_WRITERS.contains(&x.to_ascii_lowercase().as_str()) => true,
         "sed" | "perl" => {
             w.iter().any(|x| x.starts_with("-i") || (x.starts_with('-') && x.contains('i') && first == "perl"))
         }
         "git" => git_sub(seg).is_some_and(|(s, _)| ["rm", "mv", "checkout", "restore", "clean"].contains(&s)),
         _ => false,
     };
-    writer && w.iter().skip(1).any(|x| hit(x))
+    // sed · perl의 바꾸기 식(`s/…/…/` · `-e` 뒤 글)은 쓰는 파일이 아니다 — 식 속 낱말로 막지 않는다(정상 작업이 막히지 않게).
+    let script = matches!(first, "sed" | "perl");
+    writer
+        && w.iter().enumerate().skip(1).any(|(i, x)| {
+            let expr = script
+                && (looks_like_expr(x)
+                    || w.get(i - 1)
+                        .is_some_and(|p| *p == "-e" || p.ends_with('e') && p.starts_with('-') && first == "perl"));
+            !expr && hit(x)
+        })
 }
+
+/// sed · perl 바꾸기 식 모양(`s/a/b/` · `s|a|b|` · `y/a/b/`, 따옴표째).
+fn looks_like_expr(x: &str) -> bool {
+    let x = x.trim_matches(['"', '\'']);
+    let mut c = x.chars();
+    matches!((c.next(), c.next()), (Some('s' | 'y'), Some(d)) if !d.is_alphanumeric() && d != '.' && d != '-' && d != '_' && d != '\\')
+}
+
+/// 파일을 쓰거나 지우는 PowerShell 명령과 별칭(소문자).
+const PS_WRITERS: [&str; 26] = [
+    "remove-item",
+    "del",
+    "erase",
+    "ri",
+    "rd",
+    "move-item",
+    "move",
+    "mi",
+    "copy-item",
+    "copy",
+    "cpi",
+    "rename-item",
+    "ren",
+    "rni",
+    "set-content",
+    "sc",
+    "add-content",
+    "ac",
+    "clear-content",
+    "clc",
+    "out-file",
+    "new-item",
+    "ni",
+    "md",
+    "mkdir",
+    "set-itemproperty",
+];
 
 /// 셸 낱말 `w`가 루트 기준 경로 `file`을 가리키는가(`./`를 떼고, 절대 경로는 끝이 맞는지 본다).
 fn same_file(w: &str, file: &str) -> bool {
@@ -325,6 +373,22 @@ const GIT_KNOWN: [&str; 42] = [
     "init",
 ];
 
+/// 넓히는 검사: `verify`에 `--full` · `--no-cache`가 있거나, `--affected`도 모듈 이름도 없다(인자 없는 verify = 전체).
+fn wide_verify(seg: &str) -> bool {
+    let w = words(seg);
+    let Some(at) = w.iter().position(|x| *x == "verify") else { return false };
+    let rest = &w[at + 1..];
+    if rest.iter().any(|x| *x == "--full" || *x == "--no-cache") {
+        return true;
+    }
+    let affected = rest.contains(&"--affected");
+    // 모듈 이름 모양(소문자 · `-` · `_`)만 고른 것으로 본다 — `> out.txt` · `2>&1` 같은 셸 낱말은 아니다.
+    let picks = rest.iter().any(|x| {
+        !x.is_empty() && x.chars().all(|c| c.is_ascii_lowercase() || c == '-' || c == '_') && !x.starts_with('-')
+    });
+    !affected && !picks
+}
+
 /// `cargo pi …` · `pi-dev …` — 실행기 명령은 기록을 써도 된다.
 fn is_pi(seg: &str) -> bool {
     let w = words(seg);
@@ -356,6 +420,13 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
                     "시험이 틀렸으면 멈추고 사람에게 알린다",
                 ));
             }
+            if wide_verify(seg) {
+                return Some(Block::new(
+                    "order-wide-verify",
+                    "전체 검사(인자 없는 verify · --full · --no-cache)는 사람만 부른다(결정 27) — 에이전트는 바뀐 곳이 닿는 범위만 돈다",
+                    "cargo pi verify --affected (모듈 하나만이면 cargo pi verify <모듈>)",
+                ));
+            }
             continue;
         }
         // 보안 검토: 셸로 잠긴 시험 파일을 쓰는 것(`sed -i` · `>` · `mv` …)도 고치기와 같이 막는다.
@@ -365,7 +436,11 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
         if writes_to(seg, &|w| w.contains(".pipeline")) {
             return edit(c, ".pipeline/");
         }
-        if writes_to(seg, &|w| w.ends_with("progress.md") || w.contains("docs/tasks")) {
+        // PowerShell 경로(`docs\tasks`)도 같은 경로로 본다.
+        if writes_to(seg, &|w| {
+            let w = w.replace('\\', "/");
+            w.ends_with("progress.md") || w.contains("docs/tasks")
+        }) {
             return edit(c, "docs/tasks/x/progress.md");
         }
     }

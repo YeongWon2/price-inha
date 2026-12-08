@@ -106,9 +106,60 @@ pub fn close(repo: &Repo, mut a: Args) -> R {
     Ok(format!("✓ {id}: 작업 문서를 지우는 커밋을 만들었어요"))
 }
 
+/// 채우지 않은(장부 없는) · 커밋하지 않은 작업 틀을 지운다. `docs/tasks/`가 비면 그것도 지운다.
+/// 손으로 지울 일이 없게 하려는 명령이다 — 채운 작업은 `move` · `close`로만 닫는다.
+pub fn discard(repo: &Repo, mut a: Args) -> R {
+    let id = a.next().ok_or("작업 id를 줘요")?;
+    let t = TaskPaths::new(repo, &id);
+    if !t.dir.is_dir() {
+        return Err(format!("{id}: 작업 폴더가 없어요"));
+    }
+    if t.progress.is_file() {
+        return Err(format!(
+            "{id}: 채운 작업이에요 — `cargo pi task move {id}` 뒤 `cargo pi task close {id}`로 닫아요"
+        ));
+    }
+    let rel = format!("docs/tasks/{id}");
+    if !git::out(&repo.root, &["ls-files", "--", &rel]).unwrap_or_default().trim().is_empty() {
+        return Err(format!("{id}: 커밋된 작업 문서예요 — 지우는 커밋은 사람이 정해요"));
+    }
+    std::fs::remove_dir_all(&t.dir).map_err(|e| format!("{}: {e}", t.dir.display()))?;
+    let _ = std::fs::remove_file(&t.state);
+    let tasks = repo.path("docs/tasks");
+    if std::fs::read_dir(&tasks).is_ok_and(|mut d| d.next().is_none()) {
+        let _ = std::fs::remove_dir(&tasks);
+    }
+    Ok(format!("✓ {id}: 채우지 않은 작업 틀을 지웠어요"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::insert_under;
+    use super::{discard, insert_under};
+    use crate::core::args::Args;
+    use crate::core::util::{TempDir, write};
+    use crate::core::{Repo, git};
+
+    #[test]
+    fn discard_removes_only_unfilled_untracked_template() {
+        let d = TempDir::new("pi-task-discard").unwrap();
+        let root = d.path();
+        git::out(root, &["init", "-q"]).unwrap();
+        let repo = Repo::at(root);
+        let args = |id: &str| Args::new(vec![id.to_string()]);
+        // 채우지 않은 틀: 지우고, 비면 docs/tasks 도 지운다.
+        write(&root.join("docs/tasks/2026-01-01-a/spec.md"), "# a\n").unwrap();
+        assert!(discard(&repo, args("2026-01-01-a")).is_ok());
+        assert!(!root.join("docs/tasks").exists());
+        // 채운 작업(장부 있음): 지우지 않는다.
+        write(&root.join("docs/tasks/2026-01-01-b/spec.md"), "# b\n").unwrap();
+        write(&root.join("docs/tasks/2026-01-01-b/progress.md"), "# b\n").unwrap();
+        assert!(discard(&repo, args("2026-01-01-b")).unwrap_err().contains("채운 작업"));
+        // 커밋된 틀: 지우지 않는다.
+        write(&root.join("docs/tasks/2026-01-01-c/spec.md"), "# c\n").unwrap();
+        git::out(root, &["add", "docs/tasks/2026-01-01-c"]).unwrap();
+        assert!(discard(&repo, args("2026-01-01-c")).unwrap_err().contains("커밋된"));
+        assert!(root.join("docs/tasks/2026-01-01-b").exists() && root.join("docs/tasks/2026-01-01-c").exists());
+    }
 
     #[test]
     fn insert_under_heading_keeps_next_section() {

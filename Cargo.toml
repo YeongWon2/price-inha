@@ -26,6 +26,18 @@ wildcard_imports = "deny"
 await_holding_lock = "deny"
 large_futures = "warn"
 
+# 빌드 시간 · 용량을 줄인다(검사기 tools/pi-dev와 같은 틀): 우리 코드는 낮은 최적화 · 조각 많이,
+# 거의 안 바뀌는 의존은 높은 최적화로 한 번만 짓는다. 시험 실행 파일(140개 안팎)마다 붙던 전체 디버그 정보가
+# 빌드 폴더의 대부분이라 우리 코드는 줄 표(패닉 · 실패 위치의 파일:줄)만, 의존은 디버그 정보 없이 둔다.
+[profile.dev]
+opt-level = 1
+codegen-units = 256
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
 # 바깥 · 내부 의존의 판은 여기 한 곳에서 정한다(QMIT 결정 5). 크레이트는 `workspace = true`로 받는다.
 # 기능(features)은 모든 크레이트가 같을 때만 여기 두고, 다르면 크레이트 쪽에 둔다.
 [workspace.dependencies]

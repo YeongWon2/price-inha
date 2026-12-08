@@ -253,6 +253,67 @@ impl Fx {
         self.results.borrow_mut().push((good, name.to_string()));
     }
 
+    /// 사례 여럿을 한 번에(위키 "사례마다 도구를 띄우지 않고 한 번 돌려 파일 이름으로 가른다"):
+    /// 서로 다른 자리에 모두 고친 뒤 검사를 한 번 돌리고, 사례마다 자기 기대 문구(자기 파일 · 코드)로 가른다.
+    /// 기대 문구는 사례마다 달라야 한다 — 겹치면 다른 사례의 결과로 통과할 수 있어 만들 때 실패시킨다.
+    ///
+    /// # Panics
+    /// 사례의 마지막 기대 문구가 비었거나 겹치면.
+    pub fn batch(
+        &self,
+        group: &str,
+        cases: &[(&str, &[&str])],
+        mutate: impl FnOnce(&Self),
+        run: impl FnOnce(&Self) -> (i32, String),
+        should_fail: bool,
+    ) {
+        let own: Vec<&str> = cases.iter().map(|(_, e)| *e.last().unwrap_or(&"")).collect();
+        let mut seen = std::collections::BTreeSet::new();
+        assert!(
+            own.iter().all(|e| !e.is_empty() && seen.insert(*e)),
+            "묶음 {group}: 사례마다 다른 기대 문구가 있어야 한다"
+        );
+        if std::env::var("PI_SELFTEST_ONLY")
+            .is_ok_and(|o| !group.contains(&o) && !cases.iter().any(|(n, _)| n.contains(&o)))
+        {
+            return;
+        }
+        let t0 = std::time::Instant::now();
+        self.reset();
+        let seed = self.tmp.join("seed-passed.json");
+        if seed.exists() {
+            let _ = std::fs::create_dir_all(self.p(".pipeline/cache"));
+            let _ = std::fs::copy(&seed, self.p(".pipeline/cache/passed.json"));
+        }
+        mutate(self);
+        let (code, out) = run(self);
+        let secs = t0.elapsed().as_secs_f64();
+        self.times.borrow_mut().push((secs, format!("{group} (사례 {}개 한 번에)", cases.len())));
+        if std::env::var("PI_SELFTEST_SHOW").as_deref() == Ok("1") {
+            println!("{out}");
+        }
+        let mut bad = false;
+        for (name, expect) in cases {
+            let good = (code != 0) == should_fail && expect.iter().all(|e| out.contains(e));
+            println!("{} {name} (묶음 {group})", if good { "✓" } else { "✗" });
+            if !good {
+                bad = true;
+                println!(
+                    "    기대: {} + {expect:?} / 실제 종료 코드 {code}",
+                    if should_fail { "실패" } else { "통과" }
+                );
+            }
+            self.results.borrow_mut().push((good, (*name).to_string()));
+        }
+        println!("  묶음 {group}: {secs:.1}초");
+        if bad {
+            let lines: Vec<&str> = out.trim().lines().collect();
+            for l in &lines[lines.len().saturating_sub(40)..] {
+                println!("    {l}");
+            }
+        }
+    }
+
     pub fn record(&self, good: bool, name: &str) {
         println!("{} {name}", if good { "✓" } else { "✗" });
         self.results.borrow_mut().push((good, name.to_string()));

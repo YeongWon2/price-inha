@@ -12,5 +12,6 @@ pub mod order;
 pub mod red;
 pub mod release;
 pub mod selftest;
+pub mod sweep;
 pub mod task;
 pub mod verify;

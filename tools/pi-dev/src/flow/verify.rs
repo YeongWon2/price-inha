@@ -133,6 +133,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
         (false, false) => ("modules", "G2 검사(모듈)"),
     };
     let turn = crate::flow::heavy::begin(repo, key, label);
+    crate::flow::sweep::before(repo);
     let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
     let t0 = Instant::now();
     let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0) };

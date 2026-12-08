@@ -179,6 +179,56 @@ fn bash_writes_to_locked_tests_are_blocked() {
     assert_eq!(rule(&c, &bash("sed -i 's/a/b/' crates/ai/tests/other.rs")), None);
 }
 
+/// PowerShell 도구로 작업 문서 · 기록 · 잠긴 시험을 지우거나 써도 막고, `cargo pi task drop`은 둔다.
+#[test]
+fn powershell_writes_are_blocked_too() {
+    let mut c = ctx();
+    c.tasks.push(task(&[]));
+    c.locked_files.insert(("crates/ai/tests/t.rs".into(), "2026-12-06-x 1-1".into()));
+    for (cmd, want) in [
+        ("Remove-Item -Recurse -Force docs\\tasks", "order-progress"),
+        ("remove-item docs\\tasks\\2026-12-09-x\\spec.md", "order-progress"),
+        ("del docs/tasks/2026-12-09-x", "order-progress"),
+        ("Set-Content crates\\ai\\tests\\t.rs 'x'", "order-tests-locked"),
+        ("Move-Item tmp.rs crates/ai/tests/t.rs", "order-tests-locked"),
+        ("Remove-Item -Recurse .pipeline\\cache", "order-ledger"),
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), Some(want), "{cmd}");
+    }
+    assert_eq!(rule(&c, &bash("Get-Content docs\\tasks\\x\\spec.md")), None);
+    // 바꾸기 식 속 낱말은 쓰는 파일이 아니다 — 다른 문서를 고치는 정상 작업을 막지 않는다.
+    assert_eq!(rule(&c, &bash("perl -pi -e 's/docs\\tasks/docs\\\\tasks/g' docs/domain/decisions.md")), None);
+    assert_eq!(rule(&c, &bash("sed -i 's|docs/tasks|x|' AGENTS.md")), None);
+    // 고치는 파일이 작업 문서면 그대로 막는다.
+    assert_eq!(rule(&c, &bash("sed -i 's/a/b/' docs/tasks/x/progress.md")), Some("order-progress"));
+    assert_eq!(rule(&c, &bash("perl -pi -e 's/a/b/' docs\\tasks\\x\\progress.md")), Some("order-progress"));
+    assert_eq!(rule(&c, &bash("cargo pi task drop 2026-12-09-x")), None);
+}
+
+/// 전체 검사는 사람만 부른다(결정 27): 에이전트의 인자 없는 verify · --full · --no-cache는 막고, 범위 검사는 둔다.
+#[test]
+fn agent_cannot_widen_verify() {
+    let c = ctx();
+    for cmd in [
+        "cargo pi verify",
+        "cargo pi verify --full",
+        "cargo pi verify --affected --no-cache",
+        "cargo pi verify > out.txt 2>&1",
+        "cargo pi selftest; cargo pi verify --full > v.txt",
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), Some("order-wide-verify"), "{cmd}");
+    }
+    for cmd in [
+        "cargo pi verify --affected",
+        "cargo pi verify --affected --base origin/main > v.txt 2>&1",
+        "cargo pi verify ai server",
+        "cargo pi selftest",
+        "cargo pi task check",
+    ] {
+        assert_eq!(rule(&c, &bash(cmd)), None, "{cmd}");
+    }
+}
+
 /// 보안 검토: 다시 잠그는 `--relock`은 사람만 쓴다.
 #[test]
 fn relock_is_for_humans() {
