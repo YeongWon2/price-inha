@@ -123,6 +123,8 @@ pub struct Store {
     records: HashMap<(String, String), Option<Record>>,
     diffs: HashMap<(String, String, bool), Option<Vec<Hunk>>>,
     texts: HashMap<String, Option<String>>,
+    /// 지금 보는 모듈이 기대는 크레이트(비면 모름 = 모든 크레이트). 상수 이름 찾기를 이 안으로 좁힌다.
+    deps: BTreeSet<String>,
 }
 
 impl Store {
@@ -154,6 +156,7 @@ impl Store {
             records: HashMap::new(),
             diffs: HashMap::new(),
             texts: HashMap::new(),
+            deps: BTreeSet::new(),
         }
     }
 
@@ -179,6 +182,18 @@ impl Store {
             .clone()
     }
 
+    /// 다음 판정들의 모듈이 기대는 크레이트(자기 포함).
+    pub fn set_deps(&mut self, deps: BTreeSet<String>) {
+        self.deps = deps;
+    }
+
+    /// 파일 `p`가 모듈 `m`의 시험 바이너리에 들 수 있나: 기대는 크레이트의 것이고, 남의 크레이트 시험 폴더가 아니다.
+    fn linkable(&self, p: &str, m: &str) -> bool {
+        let mut parts = p.split('/').skip(1);
+        let Some(c) = parts.next() else { return true };
+        (self.deps.is_empty() || self.deps.contains(c)) && (c == m || parts.next() != Some("tests"))
+    }
+
     fn text(&mut self, blob: &str) -> Option<String> {
         let root = &self.root;
         self.texts
@@ -191,7 +206,7 @@ impl Store {
     }
 
     /// 덩어리 `h`(기록 `rec`의 파일 `f` 줄 번호)가 이 대상에 닿는가.
-    fn hits(&mut self, rec: &Record, t: &str, f: &str, h: &Hunk) -> bool {
+    fn hits(&mut self, rec: &Record, (m, t): (&str, &str), f: &str, h: &Hunk) -> bool {
         let fr = &rec.files[f];
         if !touches(fr, h) {
             return false;
@@ -203,19 +218,19 @@ impl Store {
         }
         let Some(text) = self.text(&fr.blob) else { return true };
         let Some((name, span)) = consts::value_edit(&text, h.start, h.len, &h.other) else { return true };
-        self.name_used(rec, t, f, span, &name)
+        self.name_used(rec, (m, t), f, span, &name)
     }
 
     /// 상수 `name`(파일 `decl`의 줄 `span`에 선언)이 이 대상에 닿을 수 있는 곳에 나오나.
-    /// 기록 파일에서는 지나간 함수 안 · 함수 밖, 기록에 없는 파일에서는 어디든 나오면 닿는다고 본다.
-    fn name_used(&mut self, rec: &Record, t: &str, decl: &str, span: (u32, u32), name: &str) -> bool {
+    /// 기록 파일에서는 지나간 함수 안 · 함수 밖, 기록에 없는 파일(이 대상에 들 수 있는 것)에서는 어디든 나오면 닿는다고 본다.
+    fn name_used(&mut self, rec: &Record, (m, t): (&str, &str), decl: &str, span: (u32, u32), name: &str) -> bool {
         let [now, start] = self.trees.clone();
         let o = git::run(&self.root, &["grep", "-l", "-w", "-F", "-e", name, &now, &start, "--", "crates"]);
         if !(o.ok() || o.code == 1 && o.stderr.trim().is_empty()) {
             return true; // 찾지 못함 = 모름
         }
         let found: BTreeSet<String> = o.stdout.lines().filter_map(|l| Some(l.split_once(':')?.1.to_string())).collect();
-        if found.iter().any(|p| !rec.files.contains_key(p) && !other_target_root(p, t)) {
+        if found.iter().any(|p| !rec.files.contains_key(p) && !other_target_root(p, t) && self.linkable(p, m)) {
             return true;
         }
         for (f, fr) in &rec.files {
@@ -265,7 +280,7 @@ impl Store {
                 continue;
             }
             let Some(hs) = self.diff(&b, &fr.blob, Side::New) else { return false };
-            if hs.iter().any(|h| self.hits(&rec, t, f, h)) {
+            if hs.iter().any(|h| self.hits(&rec, (m, t), f, h)) {
                 return false;
             }
         }
@@ -276,7 +291,7 @@ impl Store {
                 continue;
             }
             let Some(hs) = self.diff(&fr.blob, &now, Side::Old) else { return false }; // 옛 blob을 못 읽음
-            if hs.iter().any(|h| self.hits(&rec, t, f, h)) {
+            if hs.iter().any(|h| self.hits(&rec, (m, t), f, h)) {
                 return false;
             }
         }
@@ -443,6 +458,16 @@ mod tests {
         // 기록에 없는 파일이 A를 쓰면 모른다.
         let (t3, b3) = commit(root, &[(caps, &src("z")), ("crates/x/src/other.rs", "const C: usize = A.len();\n")]);
         assert!(!store(&t3, &b3).untouched("x", "t", &changed), "기록에 없는 파일이 쓰는 상수");
+        // 기대지 않는 크레이트 · 남의 시험 폴더에 같은 이름이 있어도 이 대상에는 들지 않는다.
+        let far = [("crates/y/src/lib.rs", "const C: usize = A.len();
+"), ("crates/w/tests/t.rs", "fn q() { A; }
+")];
+        let (t5, b5) = commit(root, &[(caps, &src("z")), ("crates/x/src/other.rs", "fn z() {}
+"), far[0], far[1]]);
+        let mut s5 = store(&t5, &b5);
+        assert!(!s5.untouched("x", "t", &changed), "기댐을 모르면 모든 크레이트를 본다");
+        s5.set_deps(BTreeSet::from(["x".to_string(), "w".to_string()]));
+        assert!(s5.untouched("x", "t", &changed), "기대지 않는 y · 남의 시험 폴더 w/tests");
         // 값이 아닌 함수 밖 변경(새 항목)은 예전처럼 닿는다.
         let (t4, b4) = commit(root, &[(caps, &format!("{}struct S;\n", src("a"))), ("crates/x/src/other.rs", "fn z() {}\n")]);
         assert!(!store(&t4, &b4).untouched("x", "t", &changed), "함수 밖 새 항목");

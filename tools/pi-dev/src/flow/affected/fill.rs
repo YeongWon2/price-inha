@@ -29,6 +29,7 @@ impl Sel<'_> {
         let deps = graph::closure(&[m], self.fwd);
         let mine: Vec<String> =
             self.changed.iter().filter(|f| f.split('/').nth(1).is_some_and(|c| deps.contains(c))).cloned().collect();
+        s.set_deps(deps);
         let out = s.untouched(m, t, &mine);
         if !out && s.stale(m, t) {
             self.stale.entry(m.to_string()).or_default().push(t.to_string());

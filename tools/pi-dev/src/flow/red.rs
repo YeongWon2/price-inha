@@ -146,11 +146,20 @@ pub struct Tree {
     temporary: bool,
 }
 
+/// 다시 쓰는 작업 트리의 빌드 폴더 상한 — 넘으면 증명 뒤에 지운다(다음 증명은 다시 빌드한다).
+const TARGET_CAP: u64 = 4 << 30;
+
 impl Drop for Tree {
     fn drop(&mut self) {
         if self.temporary {
             let d = self.dir.to_string_lossy().into_owned();
             let _ = git::run(&self.root, &["worktree", "remove", "--force", &d]);
+            return;
+        }
+        let target = self.dir.join("target");
+        let n = util::dir_bytes(&target);
+        if n > TARGET_CAP && std::fs::remove_dir_all(&target).is_ok() {
+            println!("- red 작업 트리 빌드 폴더가 {}라 지웠다(상한 {})", util::bytes(n), util::bytes(TARGET_CAP));
         }
     }
 }

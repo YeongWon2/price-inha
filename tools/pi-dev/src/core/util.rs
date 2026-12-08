@@ -20,6 +20,31 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
+/// 폴더 아래 파일 크기의 합(바이트). 읽지 못한 곳은 0으로 센다. 링크는 따라가지 않는다.
+#[must_use]
+pub fn dir_bytes(dir: &Path) -> u64 {
+    let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
+    rd.flatten()
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => dir_bytes(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// 바이트를 사람이 읽는 글로(`1.2GB` · `340MB`).
+#[must_use]
+pub fn bytes(n: u64) -> String {
+    const MB: u64 = 1 << 20;
+    if n >= 1 << 30 {
+        let tenths = n * 10 / (1 << 30);
+        format!("{}.{}GB", tenths / 10, tenths % 10)
+    } else {
+        format!("{}MB", n / MB)
+    }
+}
+
 /// 걸린 시간을 사람이 읽는 글로(`0.4초` · `12초` · `3분 05초`).
 #[must_use]
 pub fn took(d: std::time::Duration) -> String {
@@ -214,7 +239,18 @@ pub fn write(p: &Path, s: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{digest, iso_from_unix, took, unix_from_iso};
+    use super::{TempDir, bytes, digest, dir_bytes, iso_from_unix, took, unix_from_iso, write};
+
+    #[test]
+    fn folder_bytes_add_up_files() {
+        let d = TempDir::new("pi-bytes").unwrap();
+        write(&d.path().join("a.txt"), "12345").unwrap();
+        write(&d.path().join("x").join("b.txt"), "123").unwrap();
+        assert_eq!(dir_bytes(d.path()), 8);
+        assert_eq!(dir_bytes(&d.path().join("없음")), 0);
+        assert_eq!(bytes(340 << 20), "340MB");
+        assert_eq!(bytes(3 << 29), "1.5GB");
+    }
     use std::time::Duration;
 
     #[test]

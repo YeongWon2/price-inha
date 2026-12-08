@@ -5,7 +5,7 @@
 //!
 //! 기록이 없거나 낡은(기록한 파일 중 하나라도 지금 글과 다른) 대상만 잰다 — 모두 그대로면 빌드도 하지 않는다.
 //! `--all`은 전부 다시 잰다. 무거운 검사와 같은 차례(`heavy`)를 쓴다. 빌드는 `target/measure`에 따로 —
-//! 보통 빌드 캐시를 흔들지 않고, 지우지 않으면 다음 측정이 이어 쓴다.
+//! 보통 빌드 캐시를 흔들지 않는다. 계측 빌드는 수십 GB라 끝나면 지운다(`--keep`이면 남겨 다음 측정이 이어 쓴다).
 //! 실패한 시험 대상은 한 번 더 돌린다(부하로 흔들림). 또 실패하면 기록하지 않는다(그 대상은 이름 도달대로 돈다).
 //! 이 컴퓨터에서 도는 시험이 없는 대상(`#![cfg(unix)]` 등)은 `none` 기록을 남긴다(결정 25).
 
@@ -22,14 +22,16 @@ use crate::flow::heavy;
 use crate::model;
 
 const USAGE: &str =
-    "쓰는 법: cargo pi measure [--all] <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
+    "쓰는 법: cargo pi measure [--all] [--keep] <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
 
 /// `cargo pi measure`.
 pub fn run(repo: &Repo, mut a: Args) -> i32 {
-    let (mut mods, mut all) = (Vec::new(), false);
+    let (mut mods, mut all, mut keep) = (Vec::new(), false, false);
     while let Some(m) = a.next() {
         if m == "--all" {
             all = true;
+        } else if m == "--keep" {
+            keep = true;
         } else {
             mods.push(m);
         }
@@ -57,6 +59,13 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
     let mut fail = false;
     for m in &mods {
         fail |= !one(repo, m, &tools, all);
+    }
+    let build = repo.root.join("target").join("measure");
+    let n = util::dir_bytes(&build);
+    if keep {
+        println!("- 계측 빌드를 남겼다: target/measure ({})", util::bytes(n));
+    } else if n > 0 && std::fs::remove_dir_all(&build).is_ok() {
+        println!("- 계측 빌드를 지웠다: target/measure ({}) — 남기려면 --keep", util::bytes(n));
     }
     turn.finish();
     i32::from(fail)
