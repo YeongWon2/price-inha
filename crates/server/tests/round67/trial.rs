@@ -1,10 +1,10 @@
-//! (결정 36 · E56) 체험 폴더(`price-inha demo`가 만든 폴더)의 키 등록은 바깥에 닿지 않는다: 빈 값이 아니면 받아 두고
-//! 답에 "체험판 — 실제로 확인하지 않음"을 싣는다. 설정 상태에는 `"trial": true`가 붙어 화면이 안내 줄을 그린다.
+//! (결정 36 · E56) 체험 폴더(`price-inha demo`가 만든 폴더)의 키 등록은 바깥에 닿지 않는다: (81차) 가짜 키가 이미
+//! 등록돼 있어 키를 바꾸려 하면 409로 거절한다. 설정 상태에는 `"trial": true`가 붙어 화면이 안내 줄을 그린다.
 //! (47차) `run --demo`로 띄워도 시연이면 같다(E56) — 그 자리는 `round71`이 본다.
 
 use std::net::SocketAddr;
 
-use price_inha::{App, DEMO_KEYS_NOTICE, DemoRequest, SETUP_KEYS_PATH, SETUP_PATH, start_demo};
+use price_inha::{App, DemoRequest, SETUP_KEYS_PATH, SETUP_PATH, start_demo};
 use serde_json::{Value, json};
 
 use crate::common::{Outside, QUIET, Recorder, STEP, assembly, demo_run_settings};
@@ -83,17 +83,13 @@ fn broker_body() -> Value {
 
 // 검증: E56, C3, V54
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn 체험_폴더의_키_등록은_바깥에_닿지_않고_받아_둔다() {
+async fn 체험_폴더의_키_등록은_바깥에_닿지_않고_가짜_키를_지킨다() {
     let dir = tempfile::tempdir().unwrap();
     let outside = Outside::start().await;
     let app = start_trial(dir.path(), &outside).await;
     let before = outside.total().await;
     let (status, body) = call(app.local_addr(), SETUP_KEYS_PATH, Some(&broker_body())).await;
-    assert_eq!(status, 200, "{body}");
-    assert_eq!(body["registered"], json!(true));
-    assert_eq!(body["trial"], json!(true), "{body}");
-    assert_eq!(body["notice"], json!(DEMO_KEYS_NOTICE));
-    assert!(DEMO_KEYS_NOTICE.contains("체험판"));
+    assert_eq!(status, 409, "체험판은 키를 바꿀 수 없다: {body}");
     tokio::time::sleep(QUIET).await;
     assert_eq!(
         outside.total().await,
@@ -108,7 +104,7 @@ async fn 체험_폴더의_키_등록은_바깥에_닿지_않고_받아_둔다() 
         .find(|item| item["name"] == json!("broker"))
         .cloned()
         .unwrap();
-    assert_eq!(broker["registered"], json!(true), "받아 두었다: {setup}");
+    assert_eq!(broker["registered"], json!(true), "가짜 키로 등록돼 있다: {setup}");
     app.shutdown().await.unwrap();
 }
 
