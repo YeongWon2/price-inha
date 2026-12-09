@@ -333,4 +333,4 @@ if [ "$no_setup" -eq 0 ] && [ -e "$tty_dev" ] && (exec 3<"$tty_dev") 2>/dev/null
   exec 3<&- 4>&-
 fi
 say "다음: \`price-inha setup\`을 실행하세요 (키 · 종목 · 메신저를 묻습니다)."
-say "      화면은 \`price-inha open\`, 키 없이 먼저 보려면 \`price-inha run --demo\`."
+say "      화면은 \`price-inha open\`, 키 없이 먼저 보려면 \`price-inha demo\`."

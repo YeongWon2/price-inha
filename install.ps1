@@ -291,7 +291,7 @@ function Invoke-Setup([string]$Dest) {
   $interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
   if ($NoSetup -or -not $interactive) {
     Say '다음: `price-inha setup` 을 실행하세요 (AI 연결 · 키 · 종목 · 메신저를 묻습니다).'
-    Say '      화면은 `price-inha open`, 키 없이 먼저 보려면 `price-inha run --demo`.'
+    Say '      화면은 `price-inha open`, 키 없이 먼저 보려면 `price-inha demo`.'
     return
   }
   $answer = Read-Host '`price-inha setup`을 지금 실행할까요? [Y/n]'

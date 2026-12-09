@@ -230,6 +230,13 @@ fn retry_hint(tag: &str) -> String {
 /// 5. 이 태그의 릴리스 워크플로를 찾아 끝날 때까지 보여 준다. 실패면 멈춘다.
 fn wait_workflow(c: &Ctx<'_>) -> Step {
     say("5. 릴리스 워크플로(짓기 · 올리기)");
+    // 같은 판을 다시 낼 때 지운 태그의 옛 실행도 headBranch가 같다 — 태그가 가리키는 커밋의 실행만 본다(결정 38).
+    let sha = if c.dry {
+        "<태그 커밋>".to_string()
+    } else {
+        let o = Cmd::new("git").cwd(&c.repo.root).args(["rev-parse", &format!("{}^{{commit}}", c.tag)]).run();
+        o.stdout.trim().to_string()
+    };
     let list = Cmd::new("gh").cwd(&c.repo.root).args([
         "run",
         "list",
@@ -242,9 +249,9 @@ fn wait_workflow(c: &Ctx<'_>) -> Step {
         "--limit",
         "20",
         "--json",
-        "databaseId,headBranch",
+        "databaseId,headBranch,headSha",
         "--jq",
-        &format!(".[] | select(.headBranch == \"{}\") | .databaseId", c.tag),
+        &format!(".[] | select(.headBranch == \"{}\" and .headSha == \"{sha}\") | .databaseId", c.tag),
     ]);
     if c.dry {
         println!("[dry-run] {} → gh run watch <번호> --exit-status", list.display());
