@@ -50,6 +50,16 @@ pub struct Peer(pub IpAddr);
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Outside;
 
+/// (12차) Tailscale serve 가 넘긴 원격 이름 요청의 Tailscale 로그인 이름. 관문이 확장에 넣는다.
+/// [`Outside`]도 함께 있어 그 컴퓨터 전용 경로는 계속 닫힌다.
+#[derive(Debug, Clone)]
+pub(crate) struct Tailnet(pub(crate) String);
+
+/// Tailscale serve 가 tailnet 사용자 요청에 붙이는 사용자 표시(Funnel 요청에는 붙지 않는다).
+const TAILSCALE_USER_LOGIN: &str = "tailscale-user-login";
+/// 사용자 표시 값의 길이 상한.
+const MAX_LOGIN_LEN: usize = 256;
+
 /// [`local_only`]가 그 컴퓨터 밖의 요청을 거부할 때의 HTTP 상태.
 pub const LOCAL_ONLY_STATUS: u16 = 403;
 
@@ -174,6 +184,11 @@ pub(crate) async fn host_and_peer(
     }
     // 그 컴퓨터 밖: 접속 키로 세션을 만드는 경로만 열고, 나머지는 원격 세션이 있어야 한다.
     request.extensions_mut().insert(Outside);
+    // (12차) Tailscale serve 가 넘긴 tailnet 사용자 요청은 키 없이 들인다.
+    if let Some(login) = tailnet_login(&shared, request.headers(), ip) {
+        request.extensions_mut().insert(Tailnet(login));
+        return next.run(request).await;
+    }
     let entering = request.method() == Method::POST && request.uri().path() == SESSION_PATH;
     if entering {
         return next.run(request).await;
@@ -188,6 +203,22 @@ pub(crate) async fn host_and_peer(
     } else {
         reject(StatusCode::UNAUTHORIZED, "접속 키로 들어와야 합니다")
     }
+}
+
+/// (12차) Tailscale 기기로 믿는 요청의 로그인 이름. 셋 다 맞아야 한다: 상대가 그 컴퓨터(Tailscale
+/// serve 가 넘겨줌), Host 가 원격 이름, 사용자 표시가 꼭 하나이고 비지 않음.
+fn tailnet_login(shared: &Shared, headers: &HeaderMap, ip: IpAddr) -> Option<String> {
+    if !ip.is_loopback() {
+        return None;
+    }
+    let host = single(headers, &HOST)?;
+    if !remote_host(host, &shared.remote_hosts, shared.port) {
+        return None;
+    }
+    let login = single(headers, &HeaderName::from_static(TAILSCALE_USER_LOGIN))?.trim();
+    let usable =
+        !login.is_empty() && login.len() <= MAX_LOGIN_LEN && !login.chars().any(char::is_control);
+    usable.then(|| login.to_owned())
 }
 
 /// 전달 헤더([`FORWARDING_HEADERS`])가 하나라도 있는가(값은 보지 않는다).
@@ -273,7 +304,10 @@ pub(crate) async fn session(
     next: Next,
 ) -> Response {
     let outside = request.extensions().get::<Outside>().is_some();
-    match find_session(&shared, request.headers(), outside) {
+    let tailnet = request.extensions().get::<Tailnet>().is_some();
+    let found = find_session(&shared, request.headers(), outside)
+        .or_else(|| tailnet.then_some(SessionKind::Tailnet));
+    match found {
         Some(kind) => {
             request.extensions_mut().insert(kind);
             next.run(request).await

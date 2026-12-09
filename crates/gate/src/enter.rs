@@ -11,7 +11,7 @@ use axum::http::header::SET_COOKIE;
 use axum::response::{IntoResponse, Response};
 use pi_store::UnixMillis;
 
-use crate::guard::{Outside, Peer, Shared};
+use crate::guard::{Outside, Peer, Shared, Tailnet};
 use crate::session::SessionKind;
 use crate::{
     ACCESS_ENTER, ACCESS_KEY_FIELD, ACCESS_KEY_WRONG, LOCKED_STATUS, REMOTE_SESSION_MAX_AGE,
@@ -29,6 +29,10 @@ pub(crate) async fn enter(State(shared): State<Arc<Shared>>, request: Request) -
         return reject(StatusCode::UNAUTHORIZED, DENIED);
     };
     let outside = request.extensions().get::<Outside>().is_some();
+    // (12차) Tailscale 기기는 키 없이 들어온다. 세션 값은 주지 않는다(요청마다 관문이 알아본다).
+    if let Some(Tailnet(login)) = request.extensions().get::<Tailnet>().cloned() {
+        return enter_tailnet(&shared, &login).await;
+    }
     let body = axum::body::to_bytes(request.into_body(), MAX_BODY_BYTES).await;
     let key = body.ok().as_deref().and_then(key_in);
     if outside {
@@ -104,11 +108,24 @@ async fn enter_remote(shared: &Shared, ip: IpAddr, key: Option<String>) -> Respo
     }
 }
 
+/// (12차) Tailscale 기기: 들어옴을 그 로그인 이름으로 남긴다. 남기지 못하면 들이지 않는다.
+async fn enter_tailnet(shared: &Shared, login: &str) -> Response {
+    let access = &shared.access;
+    if !access.record(login, ACCESS_ENTER, access.now()).await {
+        tracing::error!("접속 기록을 남기지 못해 Tailscale 기기를 들이지 않습니다");
+        return reject(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "접속 기록을 남기지 못했습니다",
+        );
+    }
+    StatusCode::NO_CONTENT.into_response()
+}
+
 /// 접속 기록을 남기고 세션을 준다(C15 · M6). 기록을 남기지 못하면 세션도 주지 않는다.
 async fn grant(shared: &Shared, ip: IpAddr, kind: SessionKind) -> Response {
     let access = &shared.access;
     let at: UnixMillis = match kind {
-        SessionKind::Local => access.now(),
+        SessionKind::Local | SessionKind::Tailnet => access.now(),
         SessionKind::Remote { made_at, .. } => made_at,
     };
     if !access.record(&ip.to_string(), ACCESS_ENTER, at).await {

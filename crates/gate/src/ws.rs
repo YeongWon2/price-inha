@@ -149,7 +149,8 @@ async fn revoked(shared: &Shared, kind: SessionKind) {
                 () = expired(shared, made_at) => {}
             }
         }
-        SessionKind::Local => std::future::pending().await,
+        // Tailscale 기기는 키와 상관없이 들어왔으니 키를 바꿔도 끊지 않는다.
+        SessionKind::Local | SessionKind::Tailnet => std::future::pending().await,
     }
 }
 

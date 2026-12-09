@@ -43,6 +43,8 @@ pub(crate) enum SessionKind {
         /// 만든 시각(관문의 시계).
         made_at: UnixMillis,
     },
+    /// (12차) Tailscale serve 가 사용자 표시를 붙여 넘긴 원격 이름 요청. 세션 값 없이 요청마다 정한다.
+    Tailnet,
 }
 
 /// 세션을 볼 때의 "지금".
@@ -69,6 +71,8 @@ impl Entry {
                 generation,
                 made_at,
             } => generation >= now.generation && remote_alive(made_at, now.clock),
+            // 저장하지 않는 종류다. 혹시 있으면 죽은 것으로 본다.
+            SessionKind::Tailnet => false,
         }
     }
 }
@@ -132,7 +136,7 @@ impl Sessions {
     /// `generation`보다 낮은 세대의 원격 세션을 모두 버린다(키를 바꿨다).
     pub(crate) fn drop_remote_before(&self, generation: u64) {
         self.lock().retain(|_, entry| match entry.kind {
-            SessionKind::Local => true,
+            SessionKind::Local | SessionKind::Tailnet => true,
             SessionKind::Remote { generation: g, .. } => g >= generation,
         });
     }
