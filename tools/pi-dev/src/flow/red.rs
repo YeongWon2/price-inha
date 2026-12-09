@@ -1,8 +1,8 @@
 //! push 때 red 증명(2026-12-08 결정 23, QMIT 07 "증명은 게이트가 한다").
 //!
 //! push하는 범위가 더하거나 고친 시험만 기준 커밋의 작업 트리에 옮겨 돌린다. "구현이 없으면 실패하는 시험인가"를 본다.
-//! 증명 방식은 모듈마다 그 모듈을 고친 커밋 종류로 정한다:
-//! - `feat` · `fix`: 기준 커밋에서 실패해야 한다(`red-not-failing`). 소스를 바꿨는데 바뀐 시험이 없으면 `red-no-test`.
+//! 증명 방식은 시험 파일마다 그 파일을 고친 커밋 종류로 정한다(2026-12-09 — 동작 잠금 시험은 `test` 커밋으로 따로 낸다):
+//! - `feat` · `fix`: 기준 커밋에서 실패해야 한다(`red-not-failing`). 모듈 소스를 그런 커밋으로 바꿨는데 바뀐 시험이 없으면 `red-no-test`(모듈 단위).
 //! - `refactor` · `perf`: 기준 커밋에서 통과해야 한다(`lock-not-passing`).
 //! - 그 밖(`test` · `docs` · `chore` · `style` …): 보지 않는다.
 //!
@@ -97,12 +97,17 @@ fn source_changed(repo: &Repo, base: &str, head: &str, f: &str) -> bool {
 pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
     let graph = Graph::load(repo)?;
     let mut modes: BTreeMap<String, Mode> = BTreeMap::new();
+    let mut file_modes: BTreeMap<String, Mode> = BTreeMap::new();
     let commits = git::out(&repo.root, &["rev-list", "--no-merges", &format!("{base}..{head}")])?;
     for c in commits.lines().filter(|c| !c.is_empty()) {
         let subject = git::out(&repo.root, &["log", "-1", "--format=%s", c]).unwrap_or_default();
         let Some(mode) = mode_of(commit_type(&subject)) else { continue };
         let files = git::out(&repo.root, &["diff-tree", "--no-commit-id", "-r", "--name-only", "--root", c])
             .unwrap_or_default();
+        for f in files.lines().filter(|f| !f.is_empty()) {
+            let e = file_modes.entry(f.to_string()).or_insert(mode);
+            *e = (*e).max(mode);
+        }
         for m in &graph.order {
             let dir = model::module_dir(m);
             if files.lines().any(|f| f.starts_with(&format!("{dir}/"))) {
@@ -121,8 +126,14 @@ pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
             continue;
         }
         let mine: Vec<&str> = changed.lines().filter(|f| f.starts_with(&format!("{dir}/"))).collect();
-        let tests: BTreeSet<String> =
-            mine.iter().filter(|f| at_head(f)).filter_map(|f| target_file(&dir, f, at_head)).collect();
+        // 시험 대상마다 그 대상으로 이어지는 바뀐 파일을 고친 커밋 가운데 가장 센 종류로 증명한다.
+        let mut tests: BTreeMap<String, Option<Mode>> = BTreeMap::new();
+        for f in mine.iter().filter(|f| at_head(f)) {
+            if let Some(target) = target_file(&dir, f, at_head) {
+                let e = tests.entry(target).or_insert(None);
+                *e = (*e).max(file_modes.get(*f).copied());
+            }
+        }
         p.copy.extend(
             mine.iter().filter(|f| f.starts_with(&format!("{dir}/tests/")) && at_head(f)).map(|f| (*f).to_string()),
         );
@@ -133,7 +144,14 @@ pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
         if mode == Mode::Red && src && tests.is_empty() {
             p.no_test.push(m.clone());
         }
-        p.targets.extend(tests.into_iter().map(|file| Target { module: m.clone(), file, mode }));
+        for (file, fmode) in tests {
+            match fmode {
+                Some(mode) => p.targets.push(Target { module: m.clone(), file, mode }),
+                None => p.notes.push(format!(
+                    "{file}: 증명하는 종류(feat · fix · refactor · perf)의 커밋이 고치지 않아 보지 않는다"
+                )),
+            }
+        }
     }
     Ok(p)
 }
@@ -406,5 +424,52 @@ mod tests {
         commit(&repo, &[("crates/ai/src/lib.rs", "// 설명\npub fn b() {}\n")], "fix(ai): 주석만");
         let p = plan(&repo, &base, "HEAD").unwrap();
         assert!(p.no_test.is_empty() && p.targets.is_empty(), "{p:?}");
+    }
+
+    /// 동작 잠금 시험을 `test` 커밋으로 따로 내면, 같은 push의 `feat` 커밋과 섞여도 red 증명을 요구하지 않는다.
+    #[test]
+    fn proof_follows_the_commit_that_touched_the_test() {
+        let d = TempDir::new("pi-red").unwrap();
+        let repo = Repo::at(d.path());
+        assert!(git::run(&repo.root, &["init", "-q"]).ok());
+        let graph = "max_agents = 1
+
+[modules.ai]
+needs = []
+";
+        let base = commit(
+            &repo,
+            &[
+                (GRAPH_TOML, graph),
+                ("crates/ai/Cargo.toml", "[package]"),
+                (
+                    "crates/ai/src/lib.rs",
+                    "pub fn b() {}
+",
+                ),
+            ],
+            "chore: 처음",
+        );
+        commit(
+            &repo,
+            &[
+                (
+                    "crates/ai/src/lib.rs",
+                    "pub fn b() { let _ = 1; }
+",
+                ),
+                ("crates/ai/tests/new.rs", "#[test] fn n() {}"),
+            ],
+            "feat(ai): 새 동작",
+        );
+        commit(&repo, &[("crates/ai/tests/keep.rs", "#[test] fn k() {}")], "test(ai): 지금 동작 잠금");
+        let p = plan(&repo, &base, "HEAD").unwrap();
+        assert_eq!(p.targets, [Target { module: "ai".into(), file: "crates/ai/tests/new.rs".into(), mode: Mode::Red }]);
+        assert!(p.no_test.is_empty(), "{p:?}");
+        assert!(p.notes.iter().any(|n| n.starts_with("crates/ai/tests/keep.rs")), "{:?}", p.notes);
+        // 같은 시험을 feat 커밋이 다시 고치면 다시 red 를 요구한다.
+        commit(&repo, &[("crates/ai/tests/keep.rs", "#[test] fn k2() {}")], "fix(ai): 고침");
+        let p = plan(&repo, &base, "HEAD").unwrap();
+        assert!(p.targets.iter().any(|t| t.file.ends_with("keep.rs") && t.mode == Mode::Red), "{p:?}");
     }
 }
