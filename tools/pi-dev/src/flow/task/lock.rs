@@ -47,12 +47,13 @@ pub(super) fn shape_test(repo: &Repo, file: &str) {
     }
 }
 
-/// 잠그기 전에 그 패키지의 시험을 clippy로 본다: 잠근 뒤에는 시험을 고칠 수 없으니(AGENTS 3), 검사 2b(clippy 테스트)에
+/// 잠그기 전에 그 패키지의 시험을 검사 2b와 같은 clippy로 본다: 잠근 뒤에는 시험을 고칠 수 없으니(AGENTS 3), 검사 2b(clippy 테스트)에
 /// 걸릴 시험(예: 함수 이름의 대문자)은 잠그지 않고 먼저 고치게 한다.
 pub(super) fn lint_test(repo: &Repo, package: &str) -> Result<(), String> {
     let o = Cmd::new("cargo")
         .cwd(&repo.root)
-        .args(["clippy", "-q", "-p", package, "--tests", "--", "-D", "warnings"])
+        .args(["clippy", "-q", "-p", package, "--tests"])
+        .args(crate::flow::verify::rust::TEST_LINTS)
         .run();
     if o.ok() {
         Ok(())

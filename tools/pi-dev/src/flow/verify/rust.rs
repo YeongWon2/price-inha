@@ -7,7 +7,8 @@ use crate::flow::affected::Plan;
 use crate::model::package;
 
 /// 시험 코드 clippy 인자(시험에서는 unwrap · expect · panic · 문서 없음을 허락한다).
-const TEST_LINTS: [&str; 11] = [
+/// 검사 2b(clippy 테스트)의 lint 인자. `task test`가 잠그기 전에도 같은 것을 쓴다.
+pub const TEST_LINTS: [&str; 11] = [
     "--",
     "-D",
     "warnings",
