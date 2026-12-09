@@ -1,6 +1,8 @@
 # 릴리스 짓기 · 올리기(2026-12-07 작업 release-pipeline, 결정 10의 예외).
 # 내 컴퓨터의 `cargo pi release-all <판>`이 검사를 마치고 태그를 push하면 돈다.
 # 여기서는 시험 · 검사를 돌리지 않는다 — 다섯 대상을 빌더 다섯 대에서 한꺼번에 짓고, 다섯 묶음이 모두 맞을 때만 올린다.
+# 예외 하나: 설치 스크립트 시험(`cargo pi test-install`)은 맥 · 리눅스 빌더에서 한 번씩 돈다 — 윈도 개발 컴퓨터에는 sh · pwsh가 없어
+# 그 시험이 건너뛰어지기 때문이다(결정 34). 네트워크를 쓰지 않고, 떨어지면 fail-fast로 릴리스가 만들어지지 않는다.
 # 바깥 액션은 커밋 지문으로 고정하고, 쓰기 권한은 올리는 단계에만 준다.
 name: release
 
@@ -61,6 +63,10 @@ jobs:
       - name: 짓기 · 묶기
         shell: bash
         run: cargo pi release-ci build ${{ matrix.target }}
+      - name: 설치 스크립트 시험(install.sh · install.ps1)
+        if: matrix.target == 'aarch64-apple-darwin' || matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: cargo pi test-install
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.target }}
