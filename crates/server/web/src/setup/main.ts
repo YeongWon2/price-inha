@@ -247,7 +247,8 @@ function byId(id: string): HTMLInputElement {
       if (item.required === true && item.registered !== true) { missing.push(item.name); }
     });
     setText($missing, missingText(missing));
-    showAiStatus(status.ai);
+    // 체험판 서버는 AI 연결 칸을 걷어 냈다(가짜 연결 고정): 그 칸을 채우지 않는다(없는 칸을 만지면 아래 고정이 멈춘다).
+    if (status.fixed_keys !== true) { showAiStatus(status.ai); }
     setText(byId("ai-limit-now"), formatAiLimit(readAiLimit(status)));
     var symbols = Array.isArray(status.symbols) ? status.symbols : [];
     var fixed = status.symbols_source === "argument";

@@ -1470,7 +1470,7 @@ function showSetupStatus(status) {
 		if (item.required === true && item.registered !== true) missing.push(item.name);
 	});
 	setText($missing, missingText(missing));
-	showAiStatus(status.ai);
+	if (status.fixed_keys !== true) showAiStatus(status.ai);
 	setText(byId("ai-limit-now"), formatAiLimit(readAiLimit(status)));
 	var symbols = Array.isArray(status.symbols) ? status.symbols : [];
 	var fixed = status.symbols_source === "argument";
