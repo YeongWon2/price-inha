@@ -336,6 +336,7 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
                 tail(&build.combined(), 30)
             ));
         }
+        super::lock::lint_test(repo, &model::package(&module)).map_err(|e| format!("{id}: {e}"))?;
     }
     let o = cmd.run();
     match (lock, o.ok()) {

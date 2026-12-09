@@ -1,6 +1,6 @@
 //! 잠긴 시험의 지문: 모양(공백 · 줄바꿈)을 빼고 잰다 — 모양 맞추기는 시험을 바꾼 것이 아니다(AGENTS 3).
 
-use crate::core::proc::Cmd;
+use crate::core::proc::{Cmd, tail};
 use crate::core::{Repo, util};
 
 /// 모양(공백 · 줄바꿈 · 들여쓰기)을 빼고 잰 지문, 앞에 `ws:`. 모양 맞추기(`cargo fmt` 등)는 잠긴 시험을
@@ -44,6 +44,20 @@ pub(super) fn shape_test(repo: &Repo, file: &str) {
     if file.ends_with(".rs") {
         let path = repo.path(file).to_string_lossy().to_string();
         let _ = Cmd::new("rustfmt").cwd(&repo.root).args(["--edition", "2024", path.as_str()]).run();
+    }
+}
+
+/// 잠그기 전에 그 패키지의 시험을 clippy로 본다: 잠근 뒤에는 시험을 고칠 수 없으니(AGENTS 3), 검사 2b(clippy 테스트)에
+/// 걸릴 시험(예: 함수 이름의 대문자)은 잠그지 않고 먼저 고치게 한다.
+pub(super) fn lint_test(repo: &Repo, package: &str) -> Result<(), String> {
+    let o = Cmd::new("cargo")
+        .cwd(&repo.root)
+        .args(["clippy", "-q", "-p", package, "--tests", "--", "-D", "warnings"])
+        .run();
+    if o.ok() {
+        Ok(())
+    } else {
+        Err(format!("시험이 clippy에 걸려요 — 잠그기 전에 고쳐요\n{}", tail(&o.combined(), 30)))
     }
 }
 
