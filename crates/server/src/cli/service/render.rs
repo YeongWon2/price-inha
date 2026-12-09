@@ -148,14 +148,15 @@ WantedBy=default.target
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>{exe}</Command>
-      <Arguments>{arguments}</Arguments>
+      <Command>{conhost}</Command>
+      <Arguments>--headless {exe} {arguments}</Arguments>
       <WorkingDirectory>{home}</WorkingDirectory>
     </Exec>
   </Actions>
 </Task>
 "#,
-            exe = xml_escape(&self.setup.exe.to_string_lossy()),
+            conhost = xml_escape(&windows_conhost()),
+            exe = xml_escape(&windows_quote(&self.setup.exe.to_string_lossy())),
             arguments = xml_escape(&arguments.join(" ")),
             home = xml_escape(&self.home_text()),
         )
@@ -292,6 +293,13 @@ pub(super) fn systemd_unspecifiers(text: &str) -> String {
 
 /// Windows 명령줄 인자 하나. 빈칸 · 따옴표가 있으면 큰따옴표로 감싼다(`CommandLineToArgvW` 규칙). (65차)
 /// 따옴표 앞의 `\`와 끝의 `\`는 겹쳐 적어 닫는 따옴표가 글자로 읽히지 않게 한다.
+/// (80차) 콘솔 창 없이 띄우는 Windows 기본 conhost(`<SystemRoot>\System32\conhost.exe`).
+/// 예약 작업이 콘솔 프로그램을 바로 띄우면 창이 뜨고, 그 창을 닫으면 서버도 꺼진다.
+fn windows_conhost() -> String {
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    format!(r"{}\System32\conhost.exe", root.trim_end_matches('\\'))
+}
+
 pub(super) fn windows_quote(arg: &str) -> String {
     if !(arg.is_empty() || arg.chars().any(|c| c.is_whitespace() || c == '"')) {
         return arg.to_string();

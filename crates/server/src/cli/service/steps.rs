@@ -54,6 +54,31 @@ impl Service<'_> {
         }
     }
 
+    /// (80차) 윈도: 예약 작업을 끝내도 conhost 아래 남는 이 보관 폴더의 서버(`run --home`)를 끝내는 명령.
+    /// 다른 OS는 서비스 관리자가 서버까지 끝내므로 없다.
+    pub(super) fn kill_server_command(&self) -> Option<CommandLine> {
+        if self.setup.os != Os::Windows {
+            return None;
+        }
+        let home = self.home_text().replace('\'', "''");
+        let script = format!(
+            "$h = '{home}'; Get-CimInstance Win32_Process | Where-Object {{ $_.Name -eq 'price-inha.exe' -and $_.CommandLine -like '* run --home *' -and $_.CommandLine.Contains($h) }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}"
+        );
+        Some(line(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", &script],
+        ))
+    }
+
+    /// 멈추는 단계: 서비스 관리자로 멈춘 뒤 (윈도) 남은 서버를 끝낸다.
+    pub(super) fn stop_steps(&self, on_failure: OnFailure) -> Vec<Step> {
+        let mut steps = vec![Step::run(self.stop_command(), on_failure)];
+        if let Some(kill) = self.kill_server_command() {
+            steps.push(Step::run(kill, OnFailure::Ignore));
+        }
+        steps
+    }
+
     /// 등록에서 부르는 명령들(정의를 쓴 뒤).
     pub(super) fn install_steps(&self, start_now: bool) -> Vec<Step> {
         let mut steps = Vec::new();

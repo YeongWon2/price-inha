@@ -190,7 +190,12 @@ fn windows_정의의_칸과_dry_run의_명령() {
         retry.contains("<Interval>PT1M</Interval>"),
         "1분 간격: {retry}"
     );
-    assert!(xml.contains(&format!("<Command>{EXE}</Command>")), "{xml}");
+    // (80차) 창 없이: 예약 작업은 conhost --headless 로 price-inha 를 감싸 띄운다.
+    assert!(xml.contains(r"\System32\conhost.exe</Command>"), "{xml}");
+    assert!(
+        xml.contains(&format!("<Arguments>--headless {EXE}")),
+        "{xml}"
+    );
     let arguments = &xml[xml.find("<Arguments>").expect("인자")..];
     let arguments = arguments[..arguments.find("</Arguments>").unwrap()].replace('"', "");
     assert!(
@@ -419,8 +424,17 @@ fn 멈춤은_서비스_관리자를_통한다() {
         let runner = FakeRunner::ok();
         let service = Service::new(setup(os, home.path(), defs.path()), &runner);
         let report = service.stop().unwrap();
-        assert_eq!(runner.commands(), vec![stop.clone()], "{os:?}");
-        assert_eq!(report.commands, vec![stop], "{os:?}");
+        if os == Os::Windows {
+            // (80차) 윈도는 예약 작업을 끝낸 뒤 conhost 아래 남은 서버도 끝낸다.
+            let called = runner.commands();
+            assert_eq!(called.len(), 2, "{called:?}");
+            assert_eq!(called[0], stop, "{called:?}");
+            assert_eq!(called[1].program, "powershell", "{called:?}");
+            assert_eq!(report.commands, called, "{os:?}");
+        } else {
+            assert_eq!(runner.commands(), vec![stop.clone()], "{os:?}");
+            assert_eq!(report.commands, vec![stop], "{os:?}");
+        }
     }
 }
 

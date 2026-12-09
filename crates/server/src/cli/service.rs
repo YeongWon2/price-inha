@@ -300,7 +300,7 @@ impl<'a> Service<'a> {
                 dry_run,
             });
         }
-        let mut steps = vec![Step::run(self.stop_command(), OnFailure::Ignore)];
+        let mut steps = self.stop_steps(OnFailure::Ignore);
         match self.setup.os {
             Os::MacOs => steps.push(Step::RemoveDefinition),
             Os::Linux => {
@@ -359,7 +359,7 @@ impl<'a> Service<'a> {
 
     /// 서비스 관리자를 통해 멈춘다(macOS는 `launchctl bootout`으로 정의를 내린다).
     pub fn stop(&self) -> Result<ServiceReport, ServiceError> {
-        self.carry_out(&[Step::run(self.stop_command(), OnFailure::Fail)])
+        self.carry_out(&self.stop_steps(OnFailure::Fail))
     }
 
     /// 서비스 관리자를 통해 다시 띄운다.
@@ -376,16 +376,14 @@ impl<'a> Service<'a> {
                 self.systemctl(&["restart", SYSTEMD_UNIT]),
                 OnFailure::Fail,
             )],
-            Os::Windows => vec![
-                Step::run(
-                    line("schtasks", &["/End", "/TN", WINDOWS_TASK]),
-                    OnFailure::Ignore,
-                ),
-                Step::run(
+            Os::Windows => {
+                let mut steps = self.stop_steps(OnFailure::Ignore);
+                steps.push(Step::run(
                     line("schtasks", &["/Run", "/TN", WINDOWS_TASK]),
                     OnFailure::Fail,
-                ),
-            ],
+                ));
+                steps
+            }
         };
         self.carry_out(&steps)
     }
@@ -452,7 +450,7 @@ impl<'a> Service<'a> {
         args
     }
 
-    fn home_text(&self) -> String {
+    pub(super) fn home_text(&self) -> String {
         self.setup.home.to_string_lossy().into_owned()
     }
 
