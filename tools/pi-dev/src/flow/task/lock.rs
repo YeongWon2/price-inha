@@ -12,7 +12,8 @@ pub fn shape_hash(text: &str) -> String {
 }
 
 /// 잠근 시험이 잠근 때 그대로인가(모양 차이는 같게 본다). 파일이 없으면 `None`.
-/// 예전 지문(글자 그대로)은 같으면 그대로, 다르면 커밋된 판(`HEAD`)이 그 지문이고 지금과 모양만 다를 때 그대로로 본다.
+/// 예전 지문(글자 그대로)은 같으면 그대로, 다르면 그 파일의 커밋된 판 가운데 그 지문인 판을 찾아 지금과 모양만
+/// 다를 때 그대로로 본다(잠근 판을 커밋한 뒤 모양만 맞춰 다시 커밋한 경우).
 #[must_use]
 pub fn lock_holds(repo: &Repo, file: &str, locked: &str) -> Option<bool> {
     let bytes = std::fs::read(repo.path(file)).ok()?;
@@ -23,12 +24,19 @@ pub fn lock_holds(repo: &Repo, file: &str, locked: &str) -> Option<bool> {
     if util::sha256_hex(text.as_bytes()) == locked {
         return Some(true);
     }
-    let committed = crate::core::git::run(&repo.root, &["show", &format!("HEAD:{file}")]);
-    if !committed.ok() {
-        return Some(false);
+    let now = shape_hash(&text);
+    let log = crate::core::git::run(&repo.root, &["log", "--format=%H", "-n", "50", "--", file]);
+    for commit in log.stdout.lines() {
+        let shown = crate::core::git::run(&repo.root, &["show", &format!("{commit}:{file}")]);
+        if !shown.ok() {
+            continue;
+        }
+        let old = shown.stdout.replace("\r\n", "\n");
+        if util::sha256_hex(old.as_bytes()) == locked {
+            return Some(shape_hash(&old) == now);
+        }
     }
-    let old = committed.stdout.replace("\r\n", "\n");
-    Some(util::sha256_hex(old.as_bytes()) == locked && shape_hash(&old) == shape_hash(&text))
+    Some(false)
 }
 
 /// 잠그기 전에 Rust 시험 파일의 모양을 맞춘다(잠근 뒤 `cargo fmt`가 바꿀 것이 없게). 실패해도 잠그기는 막지 않는다.
