@@ -317,16 +317,20 @@ esac
 
 # --- 다음 단계: 터미널이 있으면 묻는다(파이프로 받았어도 /dev/tty 로)
 say ""
-if [ "$no_setup" -eq 0 ] && [ -e "$tty_dev" ] && (true <"$tty_dev" >>"$tty_dev") 2>/dev/null; then
-  printf '`price-inha setup`을 지금 실행할까요? [Y/n] ' >>"$tty_dev"
+# 읽기(3)와 쓰기(4)를 따로 연다 — 읽기는 처음부터, 쓰기는 끝에 덧붙인다. 열 수 없으면(터미널 없음) 묻지 않는다.
+if [ "$no_setup" -eq 0 ] && [ -e "$tty_dev" ] && (exec 3<"$tty_dev") 2>/dev/null && (exec 4>>"$tty_dev") 2>/dev/null; then
+  exec 3<"$tty_dev"
+  exec 4>>"$tty_dev"
+  printf '%s' "\`price-inha setup\`을 지금 실행할까요? [Y/n] " >&4
   answer=""
-  read -r answer <"$tty_dev" || answer="n"
+  read -r answer <&3 || answer="n"
   case "$answer" in
     "" | y | Y | yes | YES | 예 | 네 | ㅇ)
-      "$dest" setup <"$tty_dev" >>"$tty_dev" 2>&1 || say "\`price-inha setup\`이 끝나지 않았다 — 나중에 다시 실행한다"
+      "$dest" setup <&3 >&4 2>&1 || say "\`price-inha setup\`이 끝나지 않았다 — 나중에 다시 실행한다"
       exit 0
       ;;
   esac
+  exec 3<&- 4>&-
 fi
 say "다음: \`price-inha setup\`을 실행하세요 (키 · 종목 · 메신저를 묻습니다)."
 say "      화면은 \`price-inha open\`, 키 없이 먼저 보려면 \`price-inha run --demo\`."

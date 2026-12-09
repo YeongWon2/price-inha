@@ -80,8 +80,12 @@ function Get-NormVersion([string]$Text) {
 
 function Get-Target {
   $arch = if ($env:PRICE_INHA_ARCH) { $env:PRICE_INHA_ARCH } else { $env:PROCESSOR_ARCHITECTURE }
+  if (-not $arch) {
+    # 환경 변수가 비었으면(깨끗한 환경 · pwsh) .NET 이 아는 운영체제 CPU 로 본다(X64 · Arm64).
+    try { $arch = [string][System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture } catch { $arch = '' }
+  }
   switch -Regex ($arch) {
-    '^(AMD64|x86_64)$' { return 'windows-x86_64' }
+    '^(AMD64|x86_64|X64)$' { return 'windows-x86_64' }
     '^ARM64$' {
       Say '참고: ARM64 윈도에서는 x86_64 묶음을 에뮬레이션으로 돌린다'
       return 'windows-x86_64'
