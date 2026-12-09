@@ -9,6 +9,11 @@ use pi_market::{Market, Symbol};
 
 use crate::SettingsError;
 
+mod values;
+
+pub(crate) use values::symbol;
+use values::{log_file, market, parsed, remote_name, symbols};
+
 /// 보관 폴더 환경 변수. `pi-secrets`의 `HOME_ENV`와 같은 이름이다.
 pub const ENV_HOME: &str = "PRICE_INHA_HOME";
 /// 여는 주소 환경 변수.
@@ -51,6 +56,8 @@ pub const ENV_SYMBOLS_ATTEMPTS: &str = "PRICE_INHA_SYMBOLS_ATTEMPTS";
 pub const ENV_SYMBOLS_WINDOW_MS: &str = "PRICE_INHA_SYMBOLS_WINDOW_MS";
 /// (17차 4번) 하루 AI 호출 상한 환경 변수(정수, 인자는 `--ai-daily-limit <수>`). 상한 없음은 이 값을 "주지 않으면"이다(빈 값은 상한 없음이 아니라 거부한다).
 pub const ENV_AI_DAILY_LIMIT: &str = "PRICE_INHA_AI_DAILY_LIMIT";
+/// 원격 이름 환경 변수(https 프록시 뒤 이름, 포트 없이. 인자는 `--remote-name <이름>`).
+pub const ENV_REMOTE_NAME: &str = "PRICE_INHA_REMOTE_NAME";
 /// 종목 등록 시도 횟수의 기본값([`DEFAULT_SYMBOLS_WINDOW`] 동안). (4차)
 pub const DEFAULT_SYMBOLS_ATTEMPTS: u32 = 10;
 /// 종목 등록 시도를 세는 시간의 기본값. (4차)
@@ -74,6 +81,7 @@ pub const DEFAULT_SYMBOLS_WINDOW: Duration = Duration::from_secs(60);
 /// | 종목 등록 시도 횟수 (4차) | `--symbols-attempts <수>` | [`ENV_SYMBOLS_ATTEMPTS`] | [`DEFAULT_SYMBOLS_ATTEMPTS`] |
 /// | 종목 등록 시도를 세는 시간 (4차) | `--symbols-window-ms <수>` | [`ENV_SYMBOLS_WINDOW_MS`] | [`DEFAULT_SYMBOLS_WINDOW`] |
 /// | 하루 AI 호출 상한 (17차) | `--ai-daily-limit <수>` | [`ENV_AI_DAILY_LIMIT`] | 주지 않으면 상한 없음(빈 값은 거부) |
+/// | 원격 이름 | `--remote-name <이름>` | [`ENV_REMOTE_NAME`] | 없음 |
 /// | 시연 | `--demo` | 없음 | 끔 |
 ///
 /// 인자가 환경 변수를 이긴다. 비밀 값(키 · 토큰)을 받는 인자와 환경 변수는 없다.
@@ -129,6 +137,9 @@ pub struct Settings {
     pub ai_daily_limit: Option<u32>,
     /// (61차, 결정 31) 오래된 기록의 보관 기간(일, `--archive-keep-days <수>`). 기본 90. 0은 받지 않는다.
     pub archive_keep_days: u32,
+    /// 원격 이름: https 프록시(Tailscale Serve 등) 뒤에서 들어오는 이름(포트 · 경로 없이).
+    /// 관문의 `GateConfig::remote_hosts`와 `access-key` 안내로 이어진다. 없으면 바깥 이름을 받지 않는다.
+    pub remote_name: Option<String>,
 }
 
 impl Settings {
@@ -189,14 +200,7 @@ impl Settings {
             DEFAULT_CALENDAR_RETRY,
         )?;
         let limits = attempt_limits(&given, &pick)?;
-        let ai_daily_limit = match pick(
-            &given.ai_daily_limit,
-            ARG_AI_DAILY_LIMIT,
-            ENV_AI_DAILY_LIMIT,
-        ) {
-            Some((value, name)) => Some(attempts(Some((value, name)), 1)?),
-            None => None,
-        };
+        let (ai_daily_limit, remote_name) = optionals(&given, &pick)?;
         Ok(Settings {
             home,
             bind,
@@ -217,6 +221,7 @@ impl Settings {
             log_file: log_file(given.log_file.as_deref())?,
             ai_daily_limit,
             archive_keep_days: keep_days(&given)?,
+            remote_name,
         })
     }
 
@@ -305,6 +310,26 @@ fn keep_days(given: &Given) -> Result<u32, SettingsError> {
     attempts(picked, crate::ARCHIVE_KEEP_DAYS_DEFAULT)
 }
 
+/// 주지 않으면 없는 값들: 하루 AI 호출 상한 · 원격 이름.
+fn optionals(
+    given: &Given,
+    pick: &Pick<'_>,
+) -> Result<(Option<u32>, Option<String>), SettingsError> {
+    let ai_daily_limit = match pick(
+        &given.ai_daily_limit,
+        ARG_AI_DAILY_LIMIT,
+        ENV_AI_DAILY_LIMIT,
+    ) {
+        Some(picked) => Some(attempts(Some(picked), 1)?),
+        None => None,
+    };
+    let remote_name = match pick(&given.remote_name, ARG_REMOTE_NAME, ENV_REMOTE_NAME) {
+        Some((value, name)) => Some(remote_name(&value, name)?),
+        None => None,
+    };
+    Ok((ai_daily_limit, remote_name))
+}
+
 /// 등록 시도 제한들(키 등록과 종목 등록은 따로 센다).
 struct Limits {
     register_attempts: u32,
@@ -370,9 +395,10 @@ const ARG_DEMO: &str = "--demo";
 const ARG_LOG_FILE: &str = "--log-file";
 const ARG_AI_DAILY_LIMIT: &str = "--ai-daily-limit";
 const ARG_ARCHIVE_KEEP_DAYS: &str = "--archive-keep-days";
+const ARG_REMOTE_NAME: &str = "--remote-name";
 
 /// 읽는 환경 변수 전부.
-const ENV_NAMES: [&str; 14] = [
+const ENV_NAMES: [&str; 15] = [
     ENV_HOME,
     ENV_BIND,
     ENV_PORT,
@@ -387,6 +413,7 @@ const ENV_NAMES: [&str; 14] = [
     ENV_SYMBOLS_ATTEMPTS,
     ENV_SYMBOLS_WINDOW_MS,
     ENV_AI_DAILY_LIMIT,
+    ENV_REMOTE_NAME,
 ];
 
 /// 인자로 준 것들(값은 아직 글자 그대로). 같은 인자를 두 번 주면 뒤의 것을 쓴다.
@@ -409,6 +436,7 @@ struct Given {
     log_file: Option<String>,
     ai_daily_limit: Option<String>,
     archive_keep_days: Option<String>,
+    remote_name: Option<String>,
 }
 
 impl Given {
@@ -437,6 +465,7 @@ impl Given {
                 ARG_LOG_FILE => (&mut given.log_file, ARG_LOG_FILE),
                 ARG_AI_DAILY_LIMIT => (&mut given.ai_daily_limit, ARG_AI_DAILY_LIMIT),
                 ARG_ARCHIVE_KEEP_DAYS => (&mut given.archive_keep_days, ARG_ARCHIVE_KEEP_DAYS),
+                ARG_REMOTE_NAME => (&mut given.remote_name, ARG_REMOTE_NAME),
                 // 모르는 인자의 이름도 값도 오류에 싣지 않는다.
                 _ => return Err(SettingsError::UnknownArgument),
             };
@@ -447,53 +476,6 @@ impl Given {
             }
         }
         Ok(given)
-    }
-}
-
-fn parsed<T: std::str::FromStr>(value: &str, name: &'static str) -> Result<T, SettingsError> {
-    value
-        .trim()
-        .parse()
-        .map_err(|_| SettingsError::InvalidValue { name })
-}
-
-/// 쉼표로 나눈 종목들. 빈 칸은 빼고, 종목 코드로 볼 수 없는 글자가 있으면 거부한다.
-fn symbols(value: &str, name: &'static str) -> Result<Vec<Symbol>, SettingsError> {
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|code| !code.is_empty())
-        .map(|code| symbol(code).ok_or(SettingsError::InvalidValue { name }))
-        .collect()
-}
-
-/// 종목 코드 하나. 글자 규칙은 `pi_market::Symbol::parse`(market 2차)에 맡긴다(7차 4번):
-/// 비었거나, 너무 길거나, 영문 · 숫자 · `.` · `-` 밖의 글자가 있으면 `None`.
-/// 더해서 점이 둘 이어지면(`..`, 경로처럼 읽힐 수 있다) `None`. 점 하나(`BRK.B`)는 받는다.
-/// 인자(`--symbols`) · 화면의 종목 등록 · 저장된 종목 파일이 모두 이 검사를 쓴다.
-pub(crate) fn symbol(code: &str) -> Option<Symbol> {
-    if code.contains("..") {
-        return None;
-    }
-    Symbol::parse(code).ok()
-}
-
-/// `--log-file`의 값(인자로만 받는다). 빈 글자는 거부한다. 여기서는 파일도 폴더도 만들지 않는다.
-fn log_file(value: Option<&str>) -> Result<Option<PathBuf>, SettingsError> {
-    match value {
-        Some(path) if path.trim().is_empty() => {
-            Err(SettingsError::InvalidValue { name: ARG_LOG_FILE })
-        }
-        Some(path) => Ok(Some(PathBuf::from(path))),
-        None => Ok(None),
-    }
-}
-
-fn market(value: &str, name: &'static str) -> Result<Market, SettingsError> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "kr" => Ok(Market::Kr),
-        "us" => Ok(Market::Us),
-        _ => Err(SettingsError::InvalidValue { name }),
     }
 }
 

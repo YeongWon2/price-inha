@@ -248,6 +248,7 @@ price-inha open office  # 도는 서버의 사무실 화면을 연다
 | 키 등록 시도를 세는 시간 | `--register-window-ms <수>` | `PRICE_INHA_REGISTER_WINDOW_MS` | `60000` |
 | 종목 등록 시도 횟수 | `--symbols-attempts <수>` | `PRICE_INHA_SYMBOLS_ATTEMPTS` | `10` |
 | 종목 등록 시도를 세는 시간 | `--symbols-window-ms <수>` | `PRICE_INHA_SYMBOLS_WINDOW_MS` | `60000` |
+| 원격 이름 | `--remote-name <이름>` | `PRICE_INHA_REMOTE_NAME` | 없음(바깥 이름은 받지 않음) |
 | 기록 파일 | `--log-file <경로>` | 없음 | 표준 오류 |
 | 시연 | `--demo` | 없음 | 끔 (`price-inha demo`는 늘 켬) |
 
@@ -279,7 +280,12 @@ price-inha open office  # 도는 서버의 사무실 화면을 연다
 - **원칙은 규칙 엔진이 지킵니다.** 1회 위험 · 하루 손실 · 최대 낙폭 · 종목 비중 · 업종 비중에 절대 상한이 있고, 템플릿 값도 개선안도 이 상한을 넘을 수 없습니다.
 - **돈이 움직이는 승인은 웹에서만 합니다.** 텔레그램으로는 알림을 받고 팀과 이야기하지만 승인하지 않습니다. 승인 요청에 답이 없으면 팀이 위험을 키우지 않는 쪽으로 판단합니다. 거절과 멈춤은 바로 됩니다.
 - **비밀은 이 컴퓨터에만 있습니다.** 키는 보관 폴더의 본인만 읽는 파일(권한 0600)에 두고, 다시 볼 수 없으며 화면 · 기록 · 알림 · AI 대화 어디에도 나오지 않습니다. 매매 기록 · 복기 · 지식은 내 컴퓨터 밖으로 나가지 않습니다.
-- **기본은 이 컴퓨터에서만 열립니다**(`127.0.0.1`). 다른 기기에서 보려면 `price-inha access-key`로 접속 키를 만듭니다. `--bind`로 다른 주소를 여는 것은 스스로 책임질 수 있을 때만 하세요.
+- **기본은 이 컴퓨터에서만 열립니다**(`127.0.0.1`). 다른 기기에서 보려면 Tailscale 같은 VPN을 거칩니다(공유기 포트는 열지 않습니다).
+  1. `tailscale serve --bg http://127.0.0.1:7878` — 내 tailnet 안에서만 `https://<기기 이름>.<tailnet>.ts.net/`으로 열립니다(Funnel은 쓰지 않습니다).
+  2. `price-inha service install --remote-name <기기 이름>.<tailnet>.ts.net --start-now` — 그 이름으로 온 요청을 받습니다. 루프백인지는 이름과 상관없이 정하므로, 프록시를 거친 요청은 늘 다른 기기로 칩니다.
+  3. `price-inha access-key --remote-name <같은 이름>` — 다른 기기에서 넣을 접속 키를 한 번 보여 줍니다.
+
+  `--bind`로 다른 주소를 여는 것은 스스로 책임질 수 있을 때만 하세요.
 
 ## 문제 해결
 

@@ -58,6 +58,12 @@ impl Progress {
         self.find(id).map(|(g, _)| self.groups[g].1.clone())
     }
 
+    /// 끝낸 일까지 넣어 할 일의 모듈을 찾는다 — 사람만 쓰는 `--relock`이 끝낸 일의 시험을 다시 잠글 때.
+    #[must_use]
+    pub fn module_of_any(&self, id: &str) -> Option<String> {
+        self.module_of(id).or_else(|| self.done.iter().find(|d| d.id == id).map(|d| d.module.clone()))
+    }
+
     #[must_use]
     pub fn render(&self) -> String {
         let mut s = format!("# {} 진행\n\n", self.title);
@@ -202,6 +208,17 @@ mod tests {
         assert!(text.contains("> 전체 3개 중 1개 완료. 지금은 1. paper를 하고 있어요."));
         assert_eq!(next_id(&p, 1), "1-3");
         assert_eq!(p.find("1-2"), Some((0, 1)));
+    }
+
+    /// 끝낸 일은 남은 일 찾기에 없지만, 다시 잠그기용 모듈 찾기에는 있다.
+    #[test]
+    fn module_of_any_sees_done() {
+        let p = sample();
+        assert_eq!(p.find("1-0"), None);
+        assert_eq!(p.module_of("1-0"), None);
+        assert_eq!(p.module_of_any("1-0").as_deref(), Some("paper"));
+        assert_eq!(p.module_of_any("1-1").as_deref(), Some("paper"));
+        assert_eq!(p.module_of_any("9-9"), None);
     }
 
     #[test]

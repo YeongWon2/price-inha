@@ -231,8 +231,11 @@ impl<'a> Service<'a> {
     /// 이미 있는 정의가 가리키는 보관 폴더. 정의가 없으면 없음.
     pub fn installed_home(&self) -> Result<Option<PathBuf>, ServiceError> {
         let path = self.definition_path();
-        let contents = match std::fs::read_to_string(&path) {
-            Ok(contents) => contents,
+        let contents = match std::fs::read(&path) {
+            // 윈도 정의는 UTF-16, 나머지는 UTF-8이다. 글로 읽을 수 없으면 덮어쓰지 않게 오류로 둔다.
+            Ok(bytes) => render::definition_text(&bytes).ok_or(ServiceError::Io {
+                kind: std::io::ErrorKind::InvalidData,
+            })?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(io_error(error)),
         };
@@ -276,7 +279,12 @@ impl<'a> Service<'a> {
             // launchd · 예약 작업은 기록 폴더를 만들지 않는다. 보관 폴더 안에 미리 둔다.
             std::fs::create_dir_all(self.setup.home.join(SERVER_LOGS_DIR)).map_err(io_error)?;
         }
-        std::fs::write(&definition.path, &definition.contents).map_err(io_error)?;
+        // schtasks는 UTF-8 정의를 "인코딩을 전환할 수 없습니다"로 거부한다. 윈도는 UTF-16으로 쓴다.
+        let bytes = match self.setup.os {
+            Os::Windows => render::utf16_file(&definition.contents),
+            Os::MacOs | Os::Linux => definition.contents.clone().into_bytes(),
+        };
+        std::fs::write(&definition.path, bytes).map_err(io_error)?;
         let mut report = self.carry_out(&steps)?;
         report.definition = Some(definition);
         Ok(report)

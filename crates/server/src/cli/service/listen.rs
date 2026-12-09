@@ -54,7 +54,8 @@ impl Service<'_> {
         if !same_path(&installed, home) {
             return None;
         }
-        let contents = std::fs::read_to_string(self.definition_path()).ok()?;
+        let bytes = std::fs::read(self.definition_path()).ok()?;
+        let contents = super::render::definition_text(&bytes)?;
         Some(listen_of(&contents))
     }
 }

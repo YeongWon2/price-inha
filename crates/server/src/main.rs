@@ -36,12 +36,12 @@ use service_cli::service_command;
 const USAGE: &str = "쓰는 법: price-inha [run] [--home <폴더>] [--bind <IP>] [--port <수>] \
 [--symbols <a,b,c>] [--market <kr|us>] [--interval-ms <수>] \
 [--retry-initial-ms <수>] [--retry-max-ms <수>] [--calendar-retry-ms <수>] \
-[--register-attempts <수>] [--register-window-ms <수>] [--log-file <경로>] [--demo]
+[--register-attempts <수>] [--register-window-ms <수>] [--remote-name <이름>] [--log-file <경로>] [--demo]
   price-inha service install [--start-now] [--dry-run] [설정 인자들]
   price-inha service uninstall [--dry-run] [--home <폴더>]
   price-inha service start|stop|restart|status [--home <폴더>]
   price-inha doctor [--json] [설정 인자들]
-  price-inha access-key [--rotate] [--home <폴더>]
+  price-inha access-key [--rotate] [--home <폴더>] [--remote-name <이름>]
   price-inha restore <백업 파일> --identity <age 비밀키 파일> --into <빈 폴더>
   price-inha setup [ai|broker|symbols|messenger|service|open] [--dry-run] [설정 인자들]
   price-inha open [home|office|account|templates|rules|history] [--print] [설정 인자들]
@@ -312,10 +312,9 @@ fn doctor_command(json: bool, settings: &Settings) -> ExitCode {
 }
 
 async fn access_key_command(rotate: bool, settings: &Settings) -> ExitCode {
-    // 원격 이름(https 프록시 뒤 이름)은 아직 서버 설정에 칸이 없다. 생기면 여기서 넘긴다.
     let request = AccessKeyRequest {
         rotate,
-        remote_name: None,
+        remote_name: settings.remote_name.clone(),
     };
     // 서비스 정의가 이 홈을 가리키면 그 정의의 주소에서도 도는 서버를 찾는다(10차 10a 0번).
     let runner = SystemRunner;

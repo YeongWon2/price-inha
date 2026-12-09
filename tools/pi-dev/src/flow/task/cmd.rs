@@ -106,13 +106,13 @@ fn save_progress(t: &TaskPaths, p: &Progress) -> Result<(), String> {
     util::write(&t.progress, &p.render())
 }
 
-/// 할 일 번호로 작업을 찾는다(채운 작업 가운데 하나뿐이어야 한다).
-fn task_of_item(repo: &Repo, id: &str) -> Result<(TaskPaths, Progress), String> {
+/// 할 일 번호로 작업을 찾는다(채운 작업 가운데 하나뿐이어야 한다). `with_done`이면 끝낸 일도 찾는다(`--relock`).
+fn task_of_item(repo: &Repo, id: &str, with_done: bool) -> Result<(TaskPaths, Progress), String> {
     let mut found = Vec::new();
     for tid in active(repo) {
         let t = TaskPaths::new(repo, &tid);
         let p = load_progress(&t)?;
-        if p.find(id).is_some() {
+        if p.find(id).is_some() || (with_done && p.module_of_any(id).is_some()) {
             found.push((t, p));
         }
     }
@@ -324,13 +324,13 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
     let given = util::slash(&a.next().ok_or("시험 파일 경로를 줘요")?);
     let file = crate::flow::hook::rel_path(&repo.root, &given)
         .ok_or_else(|| format!("시험 파일이 저장소 밖이에요: {given}"))?;
-    let (t, p) = task_of_item(repo, &id)?;
+    let (t, p) = task_of_item(repo, &id, relock)?;
     if !relock && load_state(&t).tests.contains_key(&id) {
         return Err(format!(
             "{id}: 이미 잠근 시험이에요 — 지문을 덮어쓰지 않아요. 시험이 틀렸으면 멈추고 사람에게 알려요(사람만: --relock)"
         ));
     }
-    let module = p.module_of(&id).unwrap_or_default();
+    let module = p.module_of_any(&id).unwrap_or_default();
     if !repo.path(&file).is_file() {
         return Err(format!("시험 파일이 없어요: {file}"));
     }
@@ -368,7 +368,7 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
 
 pub fn done(repo: &Repo, mut a: Args) -> R {
     let id = a.next().ok_or("할 일 번호를 줘요")?;
-    let (t, mut p) = task_of_item(repo, &id)?;
+    let (t, mut p) = task_of_item(repo, &id, false)?;
     let st = load_state(&t);
     let l = st
         .tests

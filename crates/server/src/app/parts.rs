@@ -147,6 +147,8 @@ pub(super) async fn open_gate(
     let bound_port: crate::run_proof::BoundPort = Arc::default();
     let config = GateConfig {
         bind: SocketAddr::new(settings.bind, settings.port),
+        // https 프록시(Tailscale Serve 등) 뒤 이름. 루프백인지는 이 이름과 상관없이 정한다.
+        remote_hosts: settings.remote_name.iter().cloned().collect(),
         ..GateConfig::default()
     };
     let access: AccessSlot = Arc::default();

@@ -108,20 +108,30 @@ WantedBy=default.target
             .iter()
             .map(|arg| windows_quote(arg))
             .collect();
+        // 사용자를 밝혀야 관리자 권한 없이 만든다(없으면 "모든 사용자 로그온" 작업이 되어 거부된다).
+        let user = windows_user(&|name| std::env::var(name).ok())
+            .map(|user| {
+                format!(
+                    "
+      <UserId>{}</UserId>",
+                    xml_escape(&user)
+                )
+            })
+            .unwrap_or_default();
         format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
+            r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Description>price-inha server</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
-      <Enabled>true</Enabled>
+      <Enabled>true</Enabled>{user}
       <Delay>PT30S</Delay>
     </LogonTrigger>
   </Triggers>
   <Principals>
-    <Principal id="Author">
+    <Principal id="Author">{user}
       <LogonType>InteractiveToken</LogonType>
       <RunLevel>LeastPrivilege</RunLevel>
     </Principal>
@@ -191,6 +201,37 @@ fn windows_join(base: &str, parts: &[&str]) -> String {
         path.push_str(part);
     }
     path
+}
+
+/// 예약 작업을 만드는 지금 사용자(`<도메인>\<이름>`, 도메인이 없으면 이름만). 이름이 없으면 없음.
+pub(super) fn windows_user(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let name = env("USERNAME").filter(|name| !name.trim().is_empty())?;
+    match env("USERDOMAIN").filter(|domain| !domain.trim().is_empty()) {
+        Some(domain) => Some(format!("{domain}\\{name}")),
+        None => Some(name),
+    }
+}
+
+/// 예약 작업 정의 파일의 바이트: schtasks가 읽는 UTF-16LE(BOM 포함).
+pub(super) fn utf16_file(text: &str) -> Vec<u8> {
+    let mut bytes = vec![0xFF, 0xFE];
+    bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    bytes
+}
+
+/// 정의 파일을 글로 읽는다: UTF-16LE BOM이 있으면 UTF-16, 아니면 UTF-8.
+pub(super) fn definition_text(bytes: &[u8]) -> Option<String> {
+    match bytes.strip_prefix(&[0xFF, 0xFE]) {
+        Some(rest) => {
+            let (pairs, left) = rest.as_chunks::<2>();
+            if !left.is_empty() {
+                return None;
+            }
+            let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+            String::from_utf16(&units).ok()
+        }
+        None => String::from_utf8(bytes.to_vec()).ok(),
+    }
 }
 
 pub(super) fn xml_escape(text: &str) -> String {
