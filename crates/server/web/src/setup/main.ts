@@ -7,7 +7,7 @@ import { API } from "../paths";
 import { applyKeyFieldRules, submitKeyFields } from "../keys/field";
 import { aiLimitRequest, formatAiLimit, parseAiLimit, readAiLimit } from "./ai-limit";
 import { mountSetupExtras } from "./extras";
-import { placeTrialNotes } from "./trial";
+import { fixTrialKeys, placeTrialNotes } from "./trial";
 import { fillVolume } from "./volume";
 
 // 공통 메뉴(server 26차 3번): 화면 맨 위 자리에 단다.
@@ -224,9 +224,18 @@ function byId(id: string): HTMLInputElement {
     return "아직 등록되지 않은 필수 항목: " + words.join(", ");
   }
 
+  // 체험판 서버(price-inha demo)일 때만 키를 가짜 키로 고정해 그린다(run --demo는 키를 받는다).
+  function fixedKeys(status: Data): Data {
+    return status && status.fixed_keys === true ? status : {};
+  }
+
+  // 마지막으로 읽은 설정 상태(체험판이면 늦게 그려지는 키 칸도 가짜 키로 고정한다).
+  var lastStatus: Data = {};
+
   // 설정 상태(등록 여부만 온다)를 그린다.
   function showSetupStatus(status: Data) {
     if (!status || !Array.isArray(status.items)) { return; }
+    lastStatus = status;
     var missing: string[] = [];
     status.items.forEach(function (item: Data) {
       if (!item || typeof item.name !== "string") { return; }
@@ -248,6 +257,8 @@ function byId(id: string): HTMLInputElement {
     showView(status.started === true, status.demo === true);
     // (결정 36) 체험 폴더면 가짜로 도는 자리마다 체험판 안내 줄.
     placeTrialNotes(document, status);
+    // (작업 2026-12-09-demo-fixed-keys) 체험판은 가짜 키가 이미 등록돼 있다: 키 칸 · 등록 버튼을 걷는다.
+    fixTrialKeys(document, fixedKeys(status));
   }
 
   function loadSetup() {
@@ -270,6 +281,7 @@ function byId(id: string): HTMLInputElement {
           setText(badge, slot.registered === true ? "등록됨" : "등록 안 됨");
           badge.className = "badge " + (slot.registered === true ? "ok" : "warn");
         });
+        fixTrialKeys(document, fixedKeys(lastStatus));
       })
       .catch(function () { /* 다음 설정 읽기에서 다시 읽는다 */ });
     loadProviders();
@@ -328,6 +340,7 @@ function byId(id: string): HTMLInputElement {
           setText(badge, provider.registered === true ? "등록됨" : "등록 안 됨");
           badge.className = "badge " + (provider.registered === true ? "ok" : "warn");
         });
+        fixTrialKeys(document, fixedKeys(lastStatus));
       })
       .catch(function () { /* 다음 설정 읽기에서 다시 읽는다 */ });
   }

@@ -63,6 +63,12 @@ impl Desk {
                 || self.trial_keys.load(std::sync::atomic::Ordering::SeqCst))
     }
 
+    /// (81차) 체험판 서버(`price-inha demo`가 만든 체험 폴더)인가: 가짜 키가 이미 등록된 채로 돌고 키를 바꿀 수 없다.
+    /// 개발용 시연 띄우기(`run --demo`)는 들지 않는다(키를 받아 두는 앞 차수 동작 그대로).
+    pub(crate) fn fixed_keys(&self) -> bool {
+        self.demo && crate::is_demo_home(&self.home)
+    }
+
     /// (47차) 실행 파일의 시연 띄우기가 부른다: 이 시연에서는 키를 실제로 확인하지 않는다.
     pub(crate) fn use_trial_keys(&self) {
         self.trial_keys
@@ -132,6 +138,10 @@ impl Desk {
     /// (10b 10번) 공급자 선언마다 등록 여부(선언 순서). 키 파일을 읽지 못하면 등록되지 않은 것으로 본다.
     pub(crate) fn provider_status(&self) -> Vec<(pi_secrets::ProviderKeys, bool)> {
         let declared = provider_declarations();
+        // (81차) 체험판은 가짜 키가 이미 등록돼 있다.
+        if self.fixed_keys() {
+            return declared.into_iter().map(|keys| (keys, true)).collect();
+        }
         let status = self.secrets.provider_status(&declared).unwrap_or_else(|error| {
             tracing::warn!(%error, "키 파일을 읽지 못해 공급자 칸을 등록되지 않은 것으로 봅니다");
             Vec::new()
@@ -181,6 +191,16 @@ impl Desk {
 
     /// (8차) 칸별 등록 여부. 키 파일을 읽지 못하면 모두 등록되지 않은 것으로 본다(값은 싣지 않는다).
     pub(crate) fn slot_status(&self) -> Vec<SlotStatus> {
+        // (81차) 체험판은 가짜 키가 이미 등록돼 있다.
+        if self.fixed_keys() {
+            return KeySlot::ALL
+                .into_iter()
+                .map(|slot| SlotStatus {
+                    slot,
+                    registered: true,
+                })
+                .collect();
+        }
         self.secrets.slot_status().unwrap_or_else(|error| {
             tracing::warn!(%error, "키 파일을 읽지 못해 칸을 등록되지 않은 것으로 봅니다");
             KeySlot::ALL

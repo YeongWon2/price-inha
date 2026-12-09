@@ -52,3 +52,40 @@ export function placeTrialNotes(doc: Document, status: Readonly<Record<string, u
   }
   return drawn;
 }
+
+/** (작업 2026-12-09-demo-fixed-keys) 체험판의 키 자리 배지 글: 가짜 키가 이미 등록돼 있다. */
+export const TRIAL_KEY_BADGE = "체험판 가짜 키로 등록됨";
+
+/** 키 자리 배지(`reg-…`) 가운데 키가 아닌 것(종목 · 백업 설정). */
+const NOT_KEYS = new Set(["reg-symbols", "reg-backup"]);
+
+/** 배지가 가리키는 키 자리에서 키를 넣는 칸 · 등록 버튼이 든 곳들. */
+function keyAreas(badge: HTMLElement): Element[] {
+  const box = badge.closest(".slot, .item");
+  if (!box) return [];
+  // AI 연결 묶음에는 하루 호출 상한(키가 아니다)도 있어 고르는 칸과 연결 상자만 본다.
+  if (badge.id === "reg-ai") {
+    return Array.from(box.querySelectorAll("label.pick, #ai-api-box, #ai-cli-box"));
+  }
+  return [box];
+}
+
+/**
+ * 설정 상태가 체험판이면 키 자리마다 "체험판 가짜 키로 등록됨"을 보이고 키를 넣는 칸과 등록 버튼을 걷어 낸다
+ * (서버도 체험판의 키 바꾸기를 거절한다). 실제판이면 아무것도 바꾸지 않는다. 여러 번 불러도 같다.
+ */
+export function fixTrialKeys(doc: Document, status: Readonly<Record<string, unknown>>): void {
+  if (status.trial !== true) return;
+  for (const badge of Array.from(doc.querySelectorAll<HTMLElement>("[id^='reg-']"))) {
+    if (NOT_KEYS.has(badge.id)) continue;
+    badge.textContent = TRIAL_KEY_BADGE;
+    badge.className = "badge ok";
+    for (const area of keyAreas(badge)) {
+      if (area.matches("label.pick")) {
+        area.remove();
+        continue;
+      }
+      area.querySelectorAll("input, button, label").forEach((control) => control.remove());
+    }
+  }
+}

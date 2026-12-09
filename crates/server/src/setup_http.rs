@@ -68,6 +68,10 @@ pub(crate) fn registered(outcome: Result<(), SetupRefusal>) -> Response {
         Err(why) => {
             let status =
                 StatusCode::from_u16(why.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            // (81차) 체험판 거절은 화면이 그대로 보일 글을 함께 싣는다.
+            if why == SetupRefusal::TrialKeysFixed {
+                return reply(status, json!({ "error": why.reason(), "message": why.to_string() }));
+            }
             reply(status, json!({ "error": why.reason() }))
         }
     }
@@ -136,6 +140,10 @@ async fn provider_status(State(desk): State<Arc<Desk>>) -> Response {
 }
 
 async fn register_key(State(desk): State<Arc<Desk>>, request: Request) -> Response {
+    // (81차) 체험판은 가짜 키가 이미 등록돼 있다: 본문을 읽지 않고 거절한다(키 파일을 쓰지 않는다).
+    if desk.fixed_keys() {
+        return registered(Err(SetupRefusal::TrialKeysFixed));
+    }
     let outcome = match body_of(request).await {
         Ok(mut body) => {
             // 읽은 뒤 0으로 덮인다.
@@ -145,7 +153,7 @@ async fn register_key(State(desk): State<Arc<Desk>>, request: Request) -> Respon
         }
         Err(why) => Err(why),
     };
-    // (결정 36) 체험 폴더면 실제로 확인하지 않고 받아 둔 것을 알린다.
+    // (결정 36) 개발용 시연(`run --demo`)이면 실제로 확인하지 않고 받아 둔 것을 알린다.
     if desk.trial() && outcome.is_ok() {
         let body = json!({ "registered": true, "trial": true, "notice": crate::DEMO_KEYS_NOTICE });
         return reply(StatusCode::OK, body);
@@ -178,6 +186,10 @@ async fn choose_ai(State(desk): State<Arc<Desk>>, request: Request) -> Response 
             Ok(limit) => reply(StatusCode::OK, json!({ SETUP_AI_DAILY_LIMIT: limit })),
             Err(why) => registered(Err(why)),
         };
+    }
+    // (81차) 체험판은 가짜 AI 연결이 이미 갖춰져 있어 바꿀 수 없다(하루 상한은 키가 아니라 위에서 받는다).
+    if desk.fixed_keys() {
+        return registered(Err(SetupRefusal::TrialKeysFixed));
     }
     let outcome = desk.choose_ai(&body).await;
     match outcome {

@@ -128,6 +128,10 @@ impl SetupView {
         if self.desk.trial() {
             body["trial"] = json!(true);
         }
+        // (81차) 체험판 서버는 가짜 키가 이미 등록돼 있어 화면이 키 칸을 걷는다(`run --demo`에는 없다).
+        if self.desk.fixed_keys() {
+            body["fixed_keys"] = json!(true);
+        }
         // (48차) 시연에서 받아 둔 키의 확인 상태.
         crate::unverified::add_to_status(self.desk.home(), body);
         body["market"] = json!(market_id(self.market));

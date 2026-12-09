@@ -262,6 +262,10 @@ impl Desk {
 
     /// 그 항목이 등록됐는가. 모르는 이름은 등록되지 않은 것이다.
     fn registered(&self, name: &str) -> bool {
+        // (81차) 체험판은 가짜 키 · 시연 종목이 이미 등록된 채로 돈다(가짜 키 값은 어디에도 쓰지 않는다).
+        if self.fixed_keys() && matches!(name, ITEM_BROKER | ITEM_AI | ITEM_SYMBOLS | ITEM_DATA) {
+            return true;
+        }
         match name {
             ITEM_BROKER => self.presence.has(KeyKind::Broker),
             ITEM_AI => self.has_ai(),

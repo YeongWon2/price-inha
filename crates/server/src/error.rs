@@ -136,6 +136,9 @@ pub enum SetupRefusal {
         "옛 자료 키 항목은 더 받지 않습니다. 자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣습니다"
     )]
     RetiredItem,
+    /// (81차) 체험판은 가짜 키가 이미 등록돼 있어 키 · AI 연결을 바꿀 수 없다. 아무것도 저장하지 않는다.
+    #[error("체험판은 키를 바꿀 수 없습니다 (가짜 키가 이미 등록돼 있습니다)")]
+    TrialKeysFixed,
 }
 
 impl SetupRefusal {
@@ -157,6 +160,7 @@ impl SetupRefusal {
             SetupRefusal::CliWorkDirNotEmpty => "cli_work_dir_not_empty",
             SetupRefusal::ShuttingDown => "shutting_down",
             SetupRefusal::RetiredItem => "retired_item",
+            SetupRefusal::TrialKeysFixed => "trial_keys_fixed",
         }
     }
 
@@ -178,6 +182,7 @@ impl SetupRefusal {
             SetupRefusal::CliWorkDirNotEmpty => 409,
             SetupRefusal::ShuttingDown => 503,
             SetupRefusal::RetiredItem => 400,
+            SetupRefusal::TrialKeysFixed => 409,
         }
     }
 }
