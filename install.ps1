@@ -1,4 +1,4 @@
-﻿# 가격인하(price-inha) 한 줄 설치 — 윈도(PowerShell 5.1 이상).
+# 가격인하(price-inha) 한 줄 설치 — 윈도(PowerShell 5.1 이상).
 #
 #   irm https://raw.githubusercontent.com/YeongWon2/price-inha/main/install.ps1 | iex
 #
@@ -11,6 +11,9 @@
 # 하지 않는 일: 관리자 권한 · 소스로 짓기(Rust 가 없다고 본다) · 남의 설치 스크립트 실행 · 비밀값 묻기.
 # 근거: docs/domain/decisions.md 결정 24 · 27, docs/domain/origins.md(원본 Hermes · OpenClaw 의 install.ps1).
 # iex 로 돌 때 `exit` 는 창을 닫으므로, 파일로 돌 때만 종료 코드로 끝낸다.
+# 이 파일은 BOM 없는 UTF-8 이다 — 윈도 PowerShell 5.1 의 irm 은 BOM 을 글 앞에 남겨 param 을 못 읽게 한다(결정 35).
+# 내려받은 파일을 5.1 에서 돌릴 때는 -File 대신(5.1 은 BOM 없는 파일을 시스템 인코딩으로 읽는다):
+#   & ([scriptblock]::Create((Get-Content .\install.ps1 -Raw -Encoding UTF8))) -DryRun
 param(
   [string]$Version = "",
   [string]$From = "",

@@ -170,6 +170,7 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         t.bad(&format!("가짜 묶음을 만들지 못했다: {e}"));
     }
     ps1::static_checks(&mut t);
+    ps1::ps51_parses(&mut t);
     ps1::pwsh_runs(&mut t);
     release_dry(&mut t);
     if util::read(&t.p("net.log")).is_ok_and(|s| !s.is_empty()) {

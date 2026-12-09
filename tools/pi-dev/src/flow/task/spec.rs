@@ -68,20 +68,66 @@ impl Spec {
         self.section(name).map_or_default(bullets_of)
     }
 
-    /// 작업내용을 `### <모듈>` 묶음으로.
+    /// 작업내용을 `### <모듈>` 묶음으로. 묶음마다 확인 글머리(`~요.`로 끝나고 "N가지" 묶음이 아닌 것)의 길 —
+    /// 화면(`#### …`)부터 윗 글머리들을 ` › `로 이은 글. 들여쓰지 않은 글머리만 쓴 옛 명세는 글머리 그대로다.
     #[must_use]
     pub fn work(&self) -> Work {
-        let mut out: Work = Vec::new();
-        for line in self.section("작업내용").unwrap_or(&[]) {
-            if let Some(m) = line.strip_prefix("### ") {
-                out.push((m.trim().to_string(), Vec::new()));
-            } else if let Some(b) = line.strip_prefix("- ")
-                && let Some((_, items)) = out.last_mut()
-            {
-                items.push(b.trim().to_string());
+        let (groups, nodes) = self.outline();
+        let mut out: Work = groups.into_iter().map(|g| (g, Vec::new())).collect();
+        for n in nodes.iter().filter(|n| n.is_check()) {
+            if let Some((_, items)) = out.get_mut(n.group) {
+                items.push(n.path.clone());
             }
         }
         out
+    }
+
+    /// 작업내용의 모듈 이름들과 글머리 나무(파일 순서).
+    #[must_use]
+    pub fn outline(&self) -> (Vec<String>, Vec<Node>) {
+        let mut groups: Vec<String> = Vec::new();
+        let mut nodes: Vec<Node> = Vec::new();
+        let mut screen: Option<String> = None;
+        // 윗 글머리들: (들여쓰기 칸 수, nodes 번호).
+        let mut stack: Vec<(usize, usize)> = Vec::new();
+        for line in self.section("작업내용").unwrap_or(&[]) {
+            if let Some(m) = line.strip_prefix("### ") {
+                groups.push(m.trim().to_string());
+                (screen, stack) = (None, Vec::new());
+                continue;
+            }
+            if let Some(s) = line.strip_prefix("#### ") {
+                (screen, stack) = (Some(s.trim().to_string()), Vec::new());
+                continue;
+            }
+            let body = line.trim_start_matches([' ', '\t']);
+            let (Some(text), Some(group)) = (body.strip_prefix("- "), groups.len().checked_sub(1)) else {
+                continue;
+            };
+            let lead = &line[..line.len() - body.len()];
+            let indent = lead.chars().count();
+            while stack.last().is_some_and(|(i, _)| *i >= indent) {
+                stack.pop();
+            }
+            let want = stack.last().map_or(0, |(i, _)| i + 2);
+            if let Some((_, p)) = stack.last()
+                && let Some(parent) = nodes.get_mut(*p)
+            {
+                parent.children += 1;
+            }
+            let mut path: Vec<String> = screen.iter().cloned().collect();
+            path.extend(stack.iter().filter_map(|(_, i)| nodes.get(*i)).map(|n| n.text.clone()));
+            path.push(text.trim().to_string());
+            stack.push((indent, nodes.len()));
+            nodes.push(Node {
+                group,
+                text: text.trim().to_string(),
+                path: path.join(" › "),
+                children: 0,
+                indent_ok: !lead.contains('\t') && indent == want,
+            });
+        }
+        (groups, nodes)
     }
 
     /// 대조 표의 줄: [경로, 판정, 근거].
@@ -97,6 +143,48 @@ impl Spec {
             .filter(|cells| !cells.iter().filter(|c| !c.is_empty()).all(|c| is_rule(c)))
             .collect();
         rows.into_iter().skip(1).collect()
+    }
+}
+
+/// 명세 쓰는 규칙 문서(좋은 예 · 나쁜 예). 판정 글 끝에 붙인다.
+pub const RULES_DOC: &str = "tools/pi-dev/templates/spec-rules.md";
+
+static COUNT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*가지").ok());
+
+/// 작업내용 글머리 하나.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Node {
+    /// 모듈 묶음 번호(`outline`의 모듈 이름 차례).
+    pub group: usize,
+    pub text: String,
+    /// 화면(`#### …`)부터 이 글머리까지 ` › `로 이은 글 — 할 일 이름이 된다.
+    pub path: String,
+    /// 바로 아래 글머리 수.
+    pub children: usize,
+    /// 윗 글머리보다 두 칸 더(맨 위는 0칸) 탭 없이 들여썼는가.
+    pub indent_ok: bool,
+}
+
+impl Node {
+    /// "N가지"라고 밝힌 가지 수.
+    #[must_use]
+    pub fn claimed(&self) -> Option<usize> {
+        let w = COUNT.as_ref()?.captures(&self.text)?.get(1)?.as_str();
+        let words = ["한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];
+        w.parse().ok().or_else(|| words.iter().position(|x| *x == w).map(|i| i + 1))
+    }
+
+    /// 가지를 나열하는 묶음 글머리(아래 글머리가 있고 "N가지"를 밝힌 것).
+    #[must_use]
+    pub fn is_grouping(&self) -> bool {
+        self.children > 0 && self.claimed().is_some()
+    }
+
+    /// 확인 하나 = 시험 하나인 글머리: 결과(`~요.`)로 끝나고 묶음 글머리가 아니다.
+    #[must_use]
+    pub fn is_check(&self) -> bool {
+        self.text.ends_with("요.") && !self.is_grouping()
     }
 }
 
@@ -196,14 +284,36 @@ fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
     if work.iter().all(|(_, items)| items.is_empty()) {
         out.push("[spec-work] 작업내용에 '### <모듈>' 아래 글머리가 하나도 없어요".into());
     }
-    for (m, items) in &work {
+    for (m, _) in &work {
         if !modules.contains(m) {
             out.push(format!("[spec-module] 작업내용의 '### {m}'는 모르는 모듈이에요(graph.toml)"));
         }
-        for i in items {
-            if let Err(e) = check_item(i) {
-                out.push(format!("[{}", e.replacen(": ", "] ", 1)));
-            }
+    }
+    for n in &spec.outline().1 {
+        if let Err(e) = check_item(&n.text) {
+            out.push(format!("[{}", e.replacen(": ", "] ", 1)));
+            continue;
+        }
+        if !n.indent_ok {
+            out.push(format!(
+                "[spec-indent] 글머리는 윗 글머리보다 두 칸씩 들여써요(탭 없이) — {} · 보기: {RULES_DOC}",
+                n.text
+            ));
+        }
+        if n.children == 0 && !n.text.ends_with("요.") {
+            out.push(format!(
+                "[spec-leaf] 맨 끝 글머리는 결과를 \"~요.\"로 써요(상황만 있고 결과가 없어요) — {} · 보기: {RULES_DOC}",
+                n.text
+            ));
+        }
+        if let Some(k) = n.claimed()
+            && (n.children > 0 || n.text.trim_end_matches('.').ends_with("가지예요"))
+            && k != n.children
+        {
+            out.push(format!(
+                "[spec-count] \"{k}가지\"라 했는데 바로 아래 글머리는 {}개예요 — {} · 보기: {RULES_DOC}",
+                n.children, n.text
+            ));
         }
     }
     let tech = spec.bullets("기술 참고");
@@ -324,6 +434,51 @@ mod tests {
         );
         let errs = check(&Spec::parse(&t), &mods());
         assert_eq!(errs.iter().filter(|e| e.starts_with("[spec-reconcile]")).count(), 2, "{errs:?}");
+    }
+
+    /// 규칙 문서의 좋은 예는 통과하고, 나쁜 예는 밝힌 규칙으로 걸린다 — 문서와 검사기가 어긋나지 않게.
+    #[test]
+    fn rules_doc_examples_hold() {
+        let doc = include_str!("../../../templates/spec-rules.md");
+        let mods: Vec<String> = vec!["server".into(), "paper".into()];
+        let (mut good, mut bad) = (0, 0);
+        let mut lines = doc.lines();
+        while let Some(l) = lines.next() {
+            let Some(info) = l.strip_prefix("```spec-") else { continue };
+            let block: Vec<&str> = lines.by_ref().take_while(|x| !x.starts_with("```")).collect();
+            let spec = GOOD.replace("### paper\n\n- 수량이 0이면 주문을 받지 않고 이유를 돌려줘요.", &block.join("\n"));
+            let errs = check(&Spec::parse(&spec), &mods);
+            if info == "good" {
+                assert!(errs.is_empty(), "좋은 예가 걸린다: {errs:?}\n{spec}");
+                good += 1;
+            } else if let Some(rule) = info.strip_prefix("bad ") {
+                assert!(
+                    errs.iter().any(|e| e.starts_with(&format!("[{rule}]"))),
+                    "나쁜 예({rule})를 못 잡는다: {errs:?}"
+                );
+                bad += 1;
+            }
+        }
+        assert!(good >= 2 && bad >= 4, "규칙 문서의 예를 못 읽었다 ({good} · {bad})");
+    }
+
+    /// 들여쓴 명세의 할 일: `~요.` 글머리마다 하나, 이름은 화면부터 이어진 길, "N가지" 묶음은 빠진다.
+    #[test]
+    fn nested_work_items_are_paths() {
+        let doc = include_str!("../../../templates/spec-rules.md");
+        let block: Vec<&str> =
+            doc.lines().skip_while(|l| *l != "```spec-good").skip(1).take_while(|l| !l.starts_with("```")).collect();
+        let spec = GOOD.replace("### paper\n\n- 수량이 0이면 주문을 받지 않고 이유를 돌려줘요.", &block.join("\n"));
+        let w = Spec::parse(&spec).work();
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].0, "server");
+        assert_eq!(w[0].1.len(), 9, "{:?}", w[0].1);
+        assert_eq!(w[0].1[0], "홈 (/) › 로그인하지 않았으면 › A 단추를 누르면 로그인 창이 열려요.");
+        assert_eq!(
+            w[0].1[7],
+            "홈 (/) › 명단 상태는 네 가지예요. › 불러오지 못하면 다시 시도 단추가 보여요. › 3번 넘게 실패하면 고객센터 안내가 보여요."
+        );
+        assert!(!w[0].1.iter().any(|i| i.ends_with("네 가지예요.")));
     }
 
     #[test]

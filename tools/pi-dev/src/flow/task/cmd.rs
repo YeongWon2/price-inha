@@ -153,15 +153,17 @@ fn new_modules(picked: Option<&str>, known: &[String]) -> Result<Vec<String>, St
 }
 
 /// 명세 틀의 `### <모듈>` 칸을 고른 모듈마다 하나씩으로 바꾼다.
+/// 틀의 `### <모듈>` 묶음(제목 아래부터 다음 `## ` 앞까지)을 모듈마다 하나씩 되풀이한다.
 fn template_for(tpl: &str, mods: &[String]) -> String {
-    let slot = "### <모듈>\n\n- <어떤 상황에서 무엇을 하면 어떻게 되는지. 글머리 하나 = 확인 하나 = 시험 하나>\n";
-    let body: Vec<String> = mods
-        .iter()
-        .map(|m| {
-            format!("### {m}\n\n- <어떤 상황에서 무엇을 하면 어떻게 되는지. 글머리 하나 = 확인 하나 = 시험 하나>\n")
-        })
-        .collect();
-    tpl.replace("\r\n", "\n").replacen(slot, &body.join("\n"), 1)
+    let tpl = tpl.replace("\r\n", "\n");
+    let head = "### <모듈>\n";
+    let Some(start) = tpl.find(head) else { return tpl };
+    let rest = &tpl[start + head.len()..];
+    let end = rest.find("\n## ").map_or(tpl.len(), |i| start + head.len() + i + 1);
+    let slot = &tpl[start + head.len()..end];
+    let body: Vec<String> = mods.iter().map(|m| format!("### {m}\n{slot}")).collect();
+    let body = body.concat();
+    format!("{}{body}{}", &tpl[..start], &tpl[end..])
 }
 
 /// 작업 문서는 모듈 코드(`crates/<모듈>/`)를 고칠 때만 연다(결정 29): 고칠 모듈을 `--module a,b`로 밝혀야 틀을 만든다.

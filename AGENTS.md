@@ -14,6 +14,7 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 | 아키텍처 · 컨벤션 규칙 (기계가 검사) | `tools/pi-dev/architecture.toml` |
 | 모듈 순서 · 에이전트 한도 | `tools/pi-dev/graph.toml` |
 | 명세 · 도메인 문서 틀 | `tools/pi-dev/templates/` |
+| 명세 작업내용 쓰는 법(좋은 예 · 나쁜 예) | `tools/pi-dev/templates/spec-rules.md` |
 
 ## 작업 흐름
 

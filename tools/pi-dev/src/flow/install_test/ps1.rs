@@ -49,6 +49,29 @@ pub fn static_checks(t: &mut T) {
     } else {
         t.bad("install.ps1 의 사용자 PATH · 릴리스 없음 안내");
     }
+    // 윈도 PowerShell 5.1의 irm은 BOM을 글 앞에 남겨, BOM이 첫 문장이 되고 param 블록을 못 읽는다(결정 35).
+    if std::fs::read(t.root.join("install.ps1")).is_ok_and(|b| b.starts_with(&[0xEF, 0xBB, 0xBF])) {
+        t.bad("install.ps1 이 BOM 으로 시작한다 — irm 로 받으면 윈도 PowerShell 5.1 이 param 을 못 읽는다");
+    } else {
+        t.ok("install.ps1 은 BOM 없이 시작한다 (irm · iex 로 받아도 param 을 읽는다)");
+    }
+}
+
+/// 윈도에서는 늘 있는 PowerShell 5.1로, irm이 넘기는 글 그대로(BOM째 UTF-8로 읽어) 파싱되는지 본다(결정 35).
+pub fn ps51_parses(t: &mut T) {
+    if !(cfg!(windows) && have("powershell")) {
+        return;
+    }
+    let path = t.root.join("install.ps1").to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "$s = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes('{path}')); $e = $null; \
+         $null = [System.Management.Automation.Language.Parser]::ParseInput($s, [ref]$null, [ref]$e); \
+         $e | ForEach-Object {{ $_.Message }}; exit $e.Count"
+    );
+    let o = Cmd::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", &script]).run_merged();
+    t.take(&o);
+    let pass = t.code == 0;
+    t.check(pass, "powershell 5.1: irm 로 받은 install.ps1 이 파싱된다", "powershell 5.1: install.ps1 파싱");
 }
 
 /// 16 pwsh가 있으면 install.ps1을 가짜 묶음으로 실제로 돌려 본다(-DryRun · 해시 틀림 · 해시 파일 없음 · http).
