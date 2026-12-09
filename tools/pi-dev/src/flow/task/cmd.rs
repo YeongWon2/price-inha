@@ -44,14 +44,6 @@ pub struct LockedTest {
     pub hash: String,
 }
 
-/// 시험 파일의 지문. 줄 끝(CRLF · LF)은 같게 본다 — 윈도에서 꺼내도 같은 지문.
-#[must_use]
-pub fn file_hash(repo: &Repo, file: &str) -> Option<String> {
-    let bytes = std::fs::read(repo.path(file)).ok()?;
-    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
-    Some(util::sha256_hex(text.as_bytes()))
-}
-
 /// 있는 모든 작업의 잠근 시험.
 #[must_use]
 pub fn locked_tests(repo: &Repo) -> Vec<LockedTest> {
@@ -359,7 +351,9 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
         _ => {}
     }
     let mut st = load_state(&t);
-    let hash = file_hash(repo, &file).ok_or_else(|| format!("시험 파일을 읽지 못했어요: {file}"))?;
+    super::lock::shape_test(repo, &file);
+    let bytes = std::fs::read(repo.path(&file)).map_err(|_| format!("시험 파일을 읽지 못했어요: {file}"))?;
+    let hash = super::lock::shape_hash(&String::from_utf8_lossy(&bytes).replace("\r\n", "\n"));
     st.tests.insert(id.clone(), Locked { file: file.clone(), module, lock, at: util::now_iso(), hash });
     save_state(&t, &st)?;
     let how = if lock { "지금 통과(동작 잠금)" } else { "실패(red)" };

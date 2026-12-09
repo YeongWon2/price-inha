@@ -85,8 +85,8 @@ pub fn locked(r: &mut Run<'_>, mods: &[String]) {
     for l in task::locked_tests(r.repo).iter().filter(|l| mods.contains(&l.module)) {
         any = true;
         let at = format!("{} ({} {})", l.file, l.task, l.item);
-        match task::file_hash(r.repo, &l.file) {
-            Some(h) if !l.hash.is_empty() && h == l.hash => r.ok(&format!("4 잠긴 시험 그대로: {at}")),
+        match task::lock_holds(r.repo, &l.file, &l.hash) {
+            Some(true) if !l.hash.is_empty() => r.ok(&format!("4 잠긴 시험 그대로: {at}")),
             Some(_) if l.hash.is_empty() => r.bad(&format!(
                 "4 잠근 지문이 없음: {at} — 고치기: cargo pi task test {} {} 로 다시 잠근다",
                 l.item, l.file

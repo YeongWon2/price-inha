@@ -1,8 +1,10 @@
 //! 작업 문서 명령 `cargo pi task …`(PD40 ~ PD49). 장부(`progress.md`)는 이 명령만 쓴다.
 
 mod cmd;
+mod lock;
 mod promote;
-pub use cmd::{file_hash, load_progress, locked_ids, locked_tests};
+pub use cmd::{load_progress, locked_ids, locked_tests};
+pub use lock::lock_holds;
 pub mod progress;
 pub mod spec;
 

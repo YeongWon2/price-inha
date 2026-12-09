@@ -1,0 +1,55 @@
+//! 잠긴 시험의 지문: 모양(공백 · 줄바꿈)을 빼고 잰다 — 모양 맞추기는 시험을 바꾼 것이 아니다(AGENTS 3).
+
+use crate::core::proc::Cmd;
+use crate::core::{Repo, util};
+
+/// 모양(공백 · 줄바꿈 · 들여쓰기)을 빼고 잰 지문, 앞에 `ws:`. 모양 맞추기(`cargo fmt` 등)는 잠긴 시험을
+/// 바꾼 것으로 보지 않는다(사용자 "앞으로 이런 잠그는건 안했으면" — 모양 때문에 다시 잠그기를 사람에게 묻지 않는다).
+#[must_use]
+pub fn shape_hash(text: &str) -> String {
+    let bare: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    format!("ws:{}", util::sha256_hex(bare.as_bytes()))
+}
+
+/// 잠근 시험이 잠근 때 그대로인가(모양 차이는 같게 본다). 파일이 없으면 `None`.
+/// 예전 지문(글자 그대로)은 같으면 그대로, 다르면 커밋된 판(`HEAD`)이 그 지문이고 지금과 모양만 다를 때 그대로로 본다.
+#[must_use]
+pub fn lock_holds(repo: &Repo, file: &str, locked: &str) -> Option<bool> {
+    let bytes = std::fs::read(repo.path(file)).ok()?;
+    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+    if locked.starts_with("ws:") {
+        return Some(shape_hash(&text) == locked);
+    }
+    if util::sha256_hex(text.as_bytes()) == locked {
+        return Some(true);
+    }
+    let committed = crate::core::git::run(&repo.root, &["show", &format!("HEAD:{file}")]);
+    if !committed.ok() {
+        return Some(false);
+    }
+    let old = committed.stdout.replace("\r\n", "\n");
+    Some(util::sha256_hex(old.as_bytes()) == locked && shape_hash(&old) == shape_hash(&text))
+}
+
+/// 잠그기 전에 Rust 시험 파일의 모양을 맞춘다(잠근 뒤 `cargo fmt`가 바꿀 것이 없게). 실패해도 잠그기는 막지 않는다.
+pub(super) fn shape_test(repo: &Repo, file: &str) {
+    if file.ends_with(".rs") {
+        let path = repo.path(file).to_string_lossy().to_string();
+        let _ = Cmd::new("rustfmt").cwd(&repo.root).args(["--edition", "2024", path.as_str()]).run();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shape_hash;
+
+    /// 잠긴 시험의 지문은 모양(줄바꿈 · 들여쓰기)만 다르면 같고, 글자가 다르면 다르다.
+    #[test]
+    fn shape_hash_ignores_only_layout() {
+        let one = "assert!(text.contains(\"a\"), \"msg\");\n";
+        let wrapped = "assert!(\n    text.contains(\"a\"),\n    \"msg\"\n);\r\n";
+        assert_eq!(shape_hash(one), shape_hash(wrapped));
+        assert!(shape_hash(one).starts_with("ws:"));
+        assert_ne!(shape_hash(one), shape_hash("assert!(text.contains(\"b\"), \"msg\");\n"));
+    }
+}
