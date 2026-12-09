@@ -1192,6 +1192,36 @@ function placeTrialNotes(doc, status) {
 	}
 	return drawn;
 }
+/** (작업 2026-12-09-demo-fixed-keys) 체험판의 키 자리 배지 글: 가짜 키가 이미 등록돼 있다. */
+var TRIAL_KEY_BADGE = "체험판 가짜 키로 등록됨";
+/** 키 자리 배지(`reg-…`) 가운데 키가 아닌 것(종목 · 백업 설정). */
+var NOT_KEYS = /* @__PURE__ */ new Set(["reg-symbols", "reg-backup"]);
+/** 배지가 가리키는 키 자리에서 키를 넣는 칸 · 등록 버튼이 든 곳들. */
+function keyAreas(badge) {
+	const box = badge.closest(".slot, .item");
+	if (!box) return [];
+	if (badge.id === "reg-ai") return Array.from(box.querySelectorAll("label.pick, #ai-api-box, #ai-cli-box"));
+	return [box];
+}
+/**
+* 설정 상태가 체험판이면 키 자리마다 "체험판 가짜 키로 등록됨"을 보이고 키를 넣는 칸과 등록 버튼을 걷어 낸다
+* (서버도 체험판의 키 바꾸기를 거절한다). 실제판이면 아무것도 바꾸지 않는다. 여러 번 불러도 같다.
+*/
+function fixTrialKeys(doc, status) {
+	if (status.trial !== true) return;
+	for (const badge of Array.from(doc.querySelectorAll("[id^='reg-']"))) {
+		if (NOT_KEYS.has(badge.id)) continue;
+		badge.textContent = TRIAL_KEY_BADGE;
+		badge.className = "badge ok";
+		for (const area of keyAreas(badge)) {
+			if (area.matches("label.pick")) {
+				area.remove();
+				continue;
+			}
+			area.querySelectorAll("input, button, label").forEach((control) => control.remove());
+		}
+	}
+}
 // src/setup/volume.ts
 var MAN = 1e4;
 var EOK = 1e8;
@@ -1422,8 +1452,13 @@ function missingText(names) {
 		return ITEM_LABELS[name] || String(name);
 	}).join(", ");
 }
+function fixedKeys(status) {
+	return status && status.fixed_keys === true ? status : {};
+}
+var lastStatus = {};
 function showSetupStatus(status) {
 	if (!status || !Array.isArray(status.items)) return;
+	lastStatus = status;
 	var missing = [];
 	status.items.forEach(function(item) {
 		if (!item || typeof item.name !== "string") return;
@@ -1442,6 +1477,7 @@ function showSetupStatus(status) {
 	setText($symbolsNow, symbols.length === 0 ? "" : "지금 종목: " + symbols.join(", ") + (fixed ? " (실행 인자로 줘서 여기서는 바꿀 수 없습니다)" : status.symbols_source === "demo" ? " (시연용 기본 종목 — 종목을 등록하면 그것으로 바뀝니다)" : ""));
 	showView(status.started === true, status.demo === true);
 	placeTrialNotes(document, status);
+	fixTrialKeys(document, fixedKeys(status));
 }
 function loadSetup() {
 	fetch(SETUP_PATH, {
@@ -1466,6 +1502,7 @@ function loadSlots() {
 			setText(badge, slot.registered === true ? "등록됨" : "등록 안 됨");
 			badge.className = "badge " + (slot.registered === true ? "ok" : "warn");
 		});
+		fixTrialKeys(document, fixedKeys(lastStatus));
 	}).catch(function() {});
 	loadProviders();
 }
@@ -1522,6 +1559,7 @@ function loadProviders() {
 			setText(badge, provider.registered === true ? "등록됨" : "등록 안 됨");
 			badge.className = "badge " + (provider.registered === true ? "ok" : "warn");
 		});
+		fixTrialKeys(document, fixedKeys(lastStatus));
 	}).catch(function() {});
 }
 function showSetup(payload) {

@@ -104,7 +104,11 @@ async fn 체험_폴더의_키_등록은_바깥에_닿지_않고_가짜_키를_�
         .find(|item| item["name"] == json!("broker"))
         .cloned()
         .unwrap();
-    assert_eq!(broker["registered"], json!(true), "가짜 키로 등록돼 있다: {setup}");
+    assert_eq!(
+        broker["registered"],
+        json!(true),
+        "가짜 키로 등록돼 있다: {setup}"
+    );
     app.shutdown().await.unwrap();
 }
 

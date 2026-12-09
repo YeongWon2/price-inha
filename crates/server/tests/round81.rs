@@ -99,7 +99,10 @@ fn assert_fixed(status: u16, body: &Value) {
     assert_eq!(status, 409, "{body}");
     let text = body.to_string();
     assert!(text.contains("체험판"), "체험판 글이 있어야 한다: {body}");
-    assert!(text.contains("바꿀 수 없"), "바꿀 수 없다는 글이 있어야 한다: {body}");
+    assert!(
+        text.contains("바꿀 수 없"),
+        "바꿀 수 없다는 글이 있어야 한다: {body}"
+    );
 }
 
 fn broker_body() -> Value {
@@ -138,7 +141,11 @@ async fn 체험판은_증권사_키_AI_연결_바깥_키가_모두_등록됨이�
     let app = start_trial(dir.path(), &outside).await;
     let (_, setup) = call(app.local_addr(), SETUP_PATH, None).await;
     for name in ["broker", "ai", "data"] {
-        assert_eq!(item(&setup, name)["registered"], json!(true), "{name}: {setup}");
+        assert_eq!(
+            item(&setup, name)["registered"],
+            json!(true),
+            "{name}: {setup}"
+        );
     }
     let (status, slots) = call(app.local_addr(), SETUP_SLOTS_PATH, None).await;
     assert_eq!(status, 200, "{slots}");
@@ -165,7 +172,11 @@ async fn 체험판은_지켜볼_종목이_등록됨이다() {
     let outside = Outside::start().await;
     let app = start_trial(dir.path(), &outside).await;
     let (_, setup) = call(app.local_addr(), SETUP_PATH, None).await;
-    assert_eq!(item(&setup, "symbols")["registered"], json!(true), "{setup}");
+    assert_eq!(
+        item(&setup, "symbols")["registered"],
+        json!(true),
+        "{setup}"
+    );
     assert!(
         !setup["symbols"].as_array().unwrap().is_empty(),
         "지켜볼 종목이 있어야 한다: {setup}"

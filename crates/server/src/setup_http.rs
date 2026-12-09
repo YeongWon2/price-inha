@@ -70,7 +70,10 @@ pub(crate) fn registered(outcome: Result<(), SetupRefusal>) -> Response {
                 StatusCode::from_u16(why.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             // (81차) 체험판 거절은 화면이 그대로 보일 글을 함께 싣는다.
             if why == SetupRefusal::TrialKeysFixed {
-                return reply(status, json!({ "error": why.reason(), "message": why.to_string() }));
+                return reply(
+                    status,
+                    json!({ "error": why.reason(), "message": why.to_string() }),
+                );
             }
             reply(status, json!({ "error": why.reason() }))
         }

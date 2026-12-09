@@ -61,7 +61,10 @@ async fn 실제판에서_키가_없으면_증권사_키가_빠진_필수_항목�
     let (status, setup) = get(app.local_addr(), SETUP_PATH).await;
     assert_eq!(status, 200, "{setup}");
     assert_eq!(setup["ready"], json!(false), "{setup}");
-    assert!(setup.get("trial").is_none(), "실제판에는 trial이 없다: {setup}");
+    assert!(
+        setup.get("trial").is_none(),
+        "실제판에는 trial이 없다: {setup}"
+    );
     let broker = setup["items"]
         .as_array()
         .unwrap()
