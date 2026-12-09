@@ -135,7 +135,7 @@ async fn 체험판_설정_상태는_시작됨이고_빠진_필수_항목이_없�
 // 1-2
 // 검증: E56, V54
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn 체험판은_증권사_키_AI_연결_바깥_키가_모두_등록됨이다() {
+async fn 체험판은_증권사_키_ai_연결_바깥_키가_모두_등록됨이다() {
     let dir = tempfile::tempdir().unwrap();
     let outside = Outside::start().await;
     let app = start_trial(dir.path(), &outside).await;
@@ -222,7 +222,7 @@ async fn 체험판에서_증권사_키_바깥_키_등록은_거절된다() {
 // 1-6
 // 검증: E56, V54
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn 체험판에서_AI_연결_바꾸기는_거절된다() {
+async fn 체험판에서_ai_연결_바꾸기는_거절된다() {
     let dir = tempfile::tempdir().unwrap();
     let outside = Outside::start().await;
     let app = start_trial(dir.path(), &outside).await;
