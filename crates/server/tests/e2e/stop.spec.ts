@@ -14,16 +14,15 @@ test("계좌 화면에서 전체 정지를 누르고 확인하면 전체 정지�
   await expect(stop).toBeVisible();
   await expect(page.locator('button[data-action="restart"]')).toHaveCount(0);
 
-  const asked: string[] = [];
-  page.once("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void dialog.accept();
-  });
-  const sent = page.waitForResponse((r) => r.url().endsWith("/api/team/stop") && r.request().method() === "POST");
+  // (작업 2026-12-10-ui-principles) 브라우저 기본 창 대신 화면 안 확인 창 [닫기][전체 정지]로 묻는다.
   await stop.click();
+  const dialog = page.locator('[role="dialog"][data-role="confirm"]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("새 주문이 모두 막혀요");
+  const sent = page.waitForResponse((r) => r.url().endsWith("/api/team/stop") && r.request().method() === "POST");
+  await dialog.locator('button[data-answer="confirm"]').click();
   expect((await sent).status()).toBe(200);
-  expect(asked.length).toBe(1);
-  expect(asked[0]).toContain("새 주문이 모두 막힙니다");
+  await expect(dialog).toHaveCount(0);
 
   await expect(page.locator('[data-role="team-state"]')).toContainText("전체 정지");
   await expect(page.locator('[data-role="stop-result"]')).toContainText("전체 정지했어요");

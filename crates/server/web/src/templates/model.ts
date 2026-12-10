@@ -64,10 +64,7 @@ export const STYLES: ReadonlyArray<readonly [StyleName, string]> = [
   ["long_term", "중장기"],
 ];
 
-/**
- * 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 단추 옆에 늘 보인다. 실전 운용을 시작해도
- * 실제 증권사로 주문은 나가지 않는다는 뜻이다.
- */
+/** 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 옆에 늘 보인다. */
 export const LIVE_NOTICE = "실전 운용을 시작해도 실제 증권사로 주문은 나가지 않아요. 이 시스템의 주문은 언제나 직접 만든 모의계좌로만 가요.";
 
 /** 화면 칸 표의 줄 하나. */
@@ -134,10 +131,7 @@ export type SaveMessage =
   | { kind: "locked"; text: string }
   | { kind: "failed"; text: string };
 
-/**
- * 값 맞추기 경로(`POST /api/templates/adjust`)가 받는 칸(서버 `change_of`와 같은 일곱 칸). 그 밖의 칸은 이 화면에서
- * 보기만 한다(입력 칸은 있으나 읽기 전용).
- */
+/** 값 맞추기가 받는 일곱 칸(서버 `change_of`). 나머지는 읽기 전용. */
 export const ADJUSTABLE_KEYS: readonly string[] = [
   "risk_per_trade_pct",
   "daily_loss_limit_pct",

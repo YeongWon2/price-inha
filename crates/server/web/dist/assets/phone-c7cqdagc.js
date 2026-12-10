@@ -1,5 +1,6 @@
-import { a as approvalPath, i as SCREEN_ROOTS, n as API, o as decidePath, t as mountMenu } from "./menu-0digdtea.js";
+import { a as approvalPath, i as SCREEN_ROOTS, n as API, o as decidePath, t as mountMenu } from "./menu-dso78g6e.js";
 /* empty css               */
+/* empty css                */
 import { t as renderApprovalExtras } from "./approval-extras-nqc3sg5q.js";
 // src/phone/main.ts
 mountMenu(document.getElementById("menu"), "phone");

@@ -12,7 +12,8 @@
 //   답 결과 `[data-role="answer-result"]`(`data-tone`=문구 종류). 승인 · 거절 단추
 //   `button[data-action="approve"]` · `button[data-action="reject"]`는 답할 수 있는 줄(`canAnswer`)에만 있다.
 import { el } from "../ui/call";
-import { badge, button, choiceRow, table, type BadgeTone } from "../ui/parts";
+import { choiceRow } from "../ui/choice";
+import { badge, button, table, type BadgeTone } from "../ui/parts";
 import type { AnswerMessage, ProposalRow, ProposalState, RuleRow } from "./model";
 
 /** 개선안 상태 배지 색. */

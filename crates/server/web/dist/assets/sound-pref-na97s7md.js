@@ -1,5 +1,5 @@
-import { n as API } from "./menu-0digdtea.js";
-import { f as call } from "./parts-m2b5ee31.js";
+import { n as API } from "./menu-dso78g6e.js";
+import { n as call } from "./call-brr407to.js";
 /** 서버 답에서 `enabled`(참 · 거짓)를 꺼낸다. 모양이 다르면 `null`. */
 function enabledOf(body) {
 	if (body === null || typeof body !== "object" || Array.isArray(body)) return null;

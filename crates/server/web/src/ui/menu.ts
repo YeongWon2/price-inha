@@ -38,10 +38,7 @@ const MENU_LABEL = "주 메뉴";
 /** 메뉴 줄 클래스(모양은 menu.css). */
 const MENU_CLASS = "app-menu";
 
-/**
- * 메뉴 줄 `nav`(접근 이름 `aria-label`이 있다)를 만든다. 항목은 링크(`a[href]`)이고,
- * 지금 화면(`current`)의 항목에만 `aria-current="page"`가 붙는다. 키 · 폰처럼 메뉴에 없는 화면이면 붙는 항목이 없다.
- */
+/** 메뉴 줄 `nav`: 링크 항목, 지금 화면에만 `aria-current="page"`(메뉴에 없는 화면이면 없음). */
 export function menu(current: ScreenName): HTMLElement {
   const nav = document.createElement("nav");
   nav.className = MENU_CLASS;

@@ -1,7 +1,8 @@
-import { a as approvalPath, c as templateStopPath, n as API, o as decidePath, t as mountMenu } from "./menu-0digdtea.js";
+import { a as approvalPath, c as templateStopPath, n as API, o as decidePath, t as mountMenu } from "./menu-dso78g6e.js";
 /* empty css               */
-import { a as emptyState, c as loadFailed, f as call, l as loading, n as button, p as el, r as card, t as badge, u as table } from "./parts-m2b5ee31.js";
-import { t as confirmAction } from "./dialog-i4cn9g7w.js";
+import { n as call, r as el } from "./call-brr407to.js";
+import { t as confirmAction } from "./dialog-fxz9kz31.js";
+import { c as loading, i as emptyState, l as table, n as button, r as card, s as loadFailed, t as badge } from "./parts-o7o0itbx.js";
 import { a as isObject, i as formatValue, n as changeRow, o as numberLabel, r as fieldLabel, t as capText } from "./fields-j3bgfwvj.js";
 // src/templates/model.ts
 /** 스타일 고르기 단추 차례와 보이는 이름: 단타 · 스윙 · 중장기. */
@@ -10,15 +11,9 @@ var STYLES = [
 	["swing", "스윙"],
 	["long_term", "중장기"]
 ];
-/**
-* 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 단추 옆에 늘 보인다. 실전 운용을 시작해도
-* 실제 증권사로 주문은 나가지 않는다는 뜻이다.
-*/
+/** 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 옆에 늘 보인다. */
 var LIVE_NOTICE = "실전 운용을 시작해도 실제 증권사로 주문은 나가지 않아요. 이 시스템의 주문은 언제나 직접 만든 모의계좌로만 가요.";
-/**
-* 값 맞추기 경로(`POST /api/templates/adjust`)가 받는 칸(서버 `change_of`와 같은 일곱 칸). 그 밖의 칸은 이 화면에서
-* 보기만 한다(입력 칸은 있으나 읽기 전용).
-*/
+/** 값 맞추기가 받는 일곱 칸(서버 `change_of`). 나머지는 읽기 전용. */
 var ADJUSTABLE_KEYS = [
 	"risk_per_trade_pct",
 	"daily_loss_limit_pct",
@@ -637,10 +632,7 @@ var TemplatesScreen = class {
 		await this.load();
 	}
 };
-/**
-* 본문 자리(`main`)에 템플릿 화면을 그린다: 세션을 얻고(`POST /api/session`) 목록을 읽어 그린다.
-* 첫 그림이 끝나면 풀린다. 자리가 없으면 아무것도 하지 않는다.
-*/
+/** 본문 자리에 템플릿 화면을 그린다(자리가 없으면 그냥 끝). */
 async function mountTemplates(main) {
 	if (!main) return;
 	const screen = new TemplatesScreen(main);

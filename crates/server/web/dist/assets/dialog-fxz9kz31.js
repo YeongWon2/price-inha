@@ -1,4 +1,4 @@
-import { n as button } from "./parts-m2b5ee31.js";
+import { n as button } from "./parts-o7o0itbx.js";
 // src/ui/dialog.ts
 var opened = 0;
 /** 확인 창을 띄우고 답(예 `true` · 아니오 `false`)을 돌려준다. */

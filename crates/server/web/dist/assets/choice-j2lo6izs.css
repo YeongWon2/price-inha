@@ -1,0 +1,7 @@
+/* 둘 중 하나를 고르는 단추 줄(작업 2026-12-10-ui-principles): [닫는 쪽][정하는 쪽], 폰에서 같은 폭. */
+.ui-choice { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.ui-choice > .ui-button { flex: 1 1 0; }
+@media (min-width: 768px) {
+  .ui-choice { justify-content: flex-end; }
+  .ui-choice > .ui-button { flex: 0 0 auto; min-width: 96px; }
+}
