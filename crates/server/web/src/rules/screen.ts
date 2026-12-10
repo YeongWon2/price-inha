@@ -17,8 +17,8 @@
 import "../ui/admin.css";
 import "./rules.css";
 import { API } from "../paths";
-import { LOAD_FAILED, call, el } from "../ui/call";
-import { button, card, emptyState, errorLine, loading } from "../ui/parts";
+import { call, el } from "../ui/call";
+import { card, emptyState, loadFailed, loading } from "../ui/parts";
 import {
   answerMessage,
   capRows,
@@ -98,7 +98,7 @@ class RulesScreen {
         const { GuidePanel } = await import("./guide-panel");
         this.guide ??= new GuidePanel();
       } catch {
-        this.guideSlot.replaceChildren(el("p", "rul-hint", "팀 지침을 불러오지 못했습니다. 화면을 다시 열어 주세요."));
+        this.guideSlot.replaceChildren(el("p", "rul-hint", "팀 지침을 불러오지 못했어요. 화면을 다시 열어 주세요."));
         return;
       }
     }
@@ -115,10 +115,7 @@ class RulesScreen {
         const { ConfigPanel } = await import("./config-panel");
         this.config ??= new ConfigPanel();
       } catch {
-        const retry = button("다시 시도", "accent");
-        retry.dataset.action = "retry";
-        retry.addEventListener("click", () => void this.loadConfig());
-        this.configSlot.replaceChildren(errorLine(LOAD_FAILED), retry);
+        this.configSlot.replaceChildren(loadFailed(() => void this.loadConfig()));
         return;
       }
     }
@@ -131,26 +128,26 @@ class RulesScreen {
     const ruleList = ruleRows(rules);
     const current =
       rules.template === null || ruleList.length === 0
-        ? empty("no-template", "아직 고른 템플릿이 없어 적용 중인 규칙이 없습니다. 템플릿 화면에서 스타일을 고르세요.")
+        ? empty("no-template", "아직 고른 템플릿이 없어 적용 중인 규칙이 없어요. 템플릿 화면에서 스타일을 골라 주세요.")
         : el("div", "rul-table-wrap");
     if (ruleList.length > 0) current.append(renderRules(ruleList));
     const rulesCard = card("지금 규칙", hint(this.rulesHint(rules)), current);
 
     const capsCard = card(
       "절대 상한",
-      hint("원칙이 정한 한도입니다. 개선안도 템플릿 값도 이 상한을 넘을 수 없습니다."),
+      hint("원칙이 정한 한도예요. 개선안도 템플릿 값도 이 상한을 넘을 수 없어요."),
       renderCaps(capRows(rules)),
     );
 
     this.rows = (proposals.proposals ?? []).length > 0 ? proposalRows(proposals) : [];
     const list =
       this.rows.length === 0
-        ? empty("no-proposals", "아직 개선안이 없습니다. 복기에서 같은 실수가 반복되면 개선안이 올라옵니다.")
+        ? empty("no-proposals", "아직 개선안이 없어요. 복기에서 같은 실수가 반복되면 개선안이 올라와요.")
         : renderProposals(this.rows, this.notes);
     list.addEventListener("click", (event) => this.onClick(event));
     const proposalsCard = card(
       "개선안",
-      hint("위험을 키우는 개선안은 승인 뒤 냉각중이 되고 다음 거래일부터 반영됩니다."),
+      hint("위험을 키우는 개선안은 승인 뒤 냉각중이 되고 다음 거래일부터 반영돼요."),
       list,
     );
     const guides = this.guide?.element() ?? this.guideSlot;
@@ -158,20 +155,17 @@ class RulesScreen {
   }
 
   private rulesHint(rules: RulesReply): string {
-    if (rules.template === null) return "지금 쓰는 템플릿의 위험 규칙을 보여 줍니다.";
-    return `지금 쓰는 템플릿 ${rules.template}번의 규칙입니다. 값은 템플릿 화면이나 승인한 개선안으로만 바뀝니다.`;
+    if (rules.template === null) return "지금 쓰는 템플릿의 위험 규칙을 보여 줘요.";
+    return `지금 쓰는 템플릿 ${rules.template}번의 규칙이에요. 값은 템플릿 화면이나 승인한 개선안으로만 바뀌어요.`;
   }
 
   private renderFailed(): void {
-    const retry = button("다시 시도", "accent");
-    retry.dataset.action = "retry";
-    retry.addEventListener("click", () => {
-      this.renderLoading();
-      void this.load();
-    });
-    const box = el("div", "rul-failed");
-    box.append(errorLine(LOAD_FAILED), retry);
-    this.body.replaceChildren(box);
+    this.body.replaceChildren(
+      loadFailed(() => {
+        this.renderLoading();
+        void this.load();
+      }),
+    );
   }
 
   private onClick(event: Event): void {
@@ -198,7 +192,7 @@ class RulesScreen {
       });
       this.notes.set(row.id, answerMessage({ status: reply.status, body: reply.body }));
     } catch {
-      this.notes.set(row.id, { kind: "failed", text: "서버와 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." });
+      this.notes.set(row.id, { kind: "failed", text: "서버와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요." });
     }
     this.busy = false;
     await this.load(false);

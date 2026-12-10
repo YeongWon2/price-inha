@@ -2,6 +2,10 @@
 // 고르기 → 목록 다시 읽기, 값 저장(성공 · 상한 넘음 · 승인 대기), 잠김, 승격 기준 표 · 판 이력, 실전 안내가 늘 보임,
 // 멈추기 · 실전 운용 시작은 확인 뒤에만, 부르는 경로는 표에 있고, 3D에 닿지 않는다.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { confirmAction } from "../../web/src/ui/dialog";
+
+// 되돌리기 어려운 일은 화면 안 확인 창(`ui/dialog.ts`)으로 묻는다(작업 2026-12-10-ui-principles): 그 창의 답을 시험이 정한다.
+vi.mock("../../web/src/ui/dialog", () => ({ confirmAction: vi.fn(async () => true) }));
 import { SCREEN_PATHS, templateStopPath } from "../../web/src/paths";
 import { LIVE_NOTICE, type TemplateEntry, type TemplatesReply } from "../../web/src/templates/model";
 import { mountTemplates } from "../../web/src/templates/screen";
@@ -73,7 +77,7 @@ class FakeServer {
 
 let server: FakeServer;
 let confirmAnswer = true;
-const confirmSpy = vi.fn(() => confirmAnswer);
+const confirmSpy = vi.mocked(confirmAction);
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -84,8 +88,7 @@ async function open(view: TemplatesReply): Promise<HTMLElement> {
   server = new FakeServer(view);
   vi.stubGlobal("fetch", server.fetch);
   confirmAnswer = true;
-  confirmSpy.mockClear();
-  vi.stubGlobal("confirm", confirmSpy);
+  confirmSpy.mockClear().mockImplementation(async () => confirmAnswer);
   document.body.innerHTML = '<div id="menu"></div><main id="screen"><h1>템플릿</h1></main>';
   const main = document.getElementById("screen") as HTMLElement;
   await mountTemplates(main);
@@ -344,7 +347,7 @@ describe("템플릿 화면 · 못 읽음 · 경로 · 가벼움", () => {
     const main = document.getElementById("screen") as HTMLElement;
     await mountTemplates(main);
     await settle();
-    expect(pick(main, '[role="alert"]').textContent).toContain("불러오지 못함");
+    expect(pick(main, '[role="alert"]').textContent).toContain("불러오지 못했어요");
     expect(pick<HTMLElement>(main, '[data-role="live-notice"]').hidden).toBe(false);
 
     server.failView = false;

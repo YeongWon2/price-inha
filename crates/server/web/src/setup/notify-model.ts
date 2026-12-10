@@ -43,19 +43,19 @@ export const NO_PUSH_TEXT = "폰 없음";
 /** 잠긴 줄의 표시 글. */
 export const LOCKED_TEXT = "끌 수 없음";
 /** 잠긴 종류 안내(표 아래 한 줄). */
-export const LOCKED_NOTE = "승인 요청 · 멈춤 · 이상 알림은 적어도 한 곳으로는 갑니다";
+export const LOCKED_NOTE = "승인 요청 · 멈춤 · 이상 알림은 적어도 한 곳으로는 가요";
 /** 조용한 시간 안내. */
-export const QUIET_NOTE = "조용한 시간에는 급하지 않은 알림을 미룹니다. 승인 요청 · 멈춤 같은 급한 알림은 그대로 갑니다";
+export const QUIET_NOTE = "조용한 시간에는 급하지 않은 알림을 미뤄요. 승인 요청 · 멈춤 같은 급한 알림은 그대로 가요";
 /** 저장 성공. */
-export const SAVED_TEXT = "저장했습니다";
+export const SAVED_TEXT = "저장했어요";
 /** 다른 기기에서 볼 때(보기만). 403의 글이기도 하다. */
-export const REMOTE_NOTE = "이 컴퓨터에서만 바꿀 수 있습니다";
+export const REMOTE_NOTE = "이 컴퓨터에서만 바꿀 수 있어요";
 /** 잠긴 종류를 둘 다 끄려 함(400 `locked_kind_off`). 뒤에 " — <종류 글>"이 붙을 수 있다. */
-export const LOCKED_OFF_TEXT = "이 알림은 폰과 메신저를 모두 끌 수 없습니다";
+export const LOCKED_OFF_TEXT = "이 알림은 폰과 메신저를 모두 끌 수 없어요";
 /** 조용한 시간의 시각 글자가 틀림(400 `invalid_quiet_hours`). */
 export const INVALID_QUIET_TEXT = "조용한 시간의 시작과 끝을 HH:MM으로, 서로 다르게 적어 주세요";
 /** 그 밖의 거부. */
-export const SAVE_FAILED = "저장하지 못했습니다";
+export const SAVE_FAILED = "저장하지 못했어요";
 
 /** `GET` 몸통을 읽는다. 모양이 틀리면 `null`(종류 줄 하나라도 틀리면 `null`). */
 export function parseNotifySettings(body: unknown): NotifySettings | null {

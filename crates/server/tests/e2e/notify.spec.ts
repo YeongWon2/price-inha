@@ -28,7 +28,7 @@ test("한 종류의 폰 알림을 끄고 저장하면 새로 고쳐도 꺼져 �
   );
   await box.locator('button[data-action="notify-save"]').click();
   expect((await saved).ok()).toBe(true);
-  await expect(box.locator('[data-role="notify-message"]')).toContainText("저장했습니다");
+  await expect(box.locator('[data-role="notify-message"]')).toContainText("저장했어요");
 
   await openSettings(page);
   const again = page.locator('[data-role="notify"] tr[data-kind="daily_summary"]');

@@ -18,16 +18,18 @@ export const TEAM_STATE_TEXT: Readonly<Record<TeamState, string>> = {
 export type StateTone = "neutral" | "success" | "warning" | "danger";
 
 /** 모의계좌 안내(AGENTS 6번 · 결정 17): 화면의 어느 상태에서도 늘 보인다. */
-export const PAPER_NOTICE = "모의계좌입니다 — 실제 주문은 나가지 않습니다";
+export const PAPER_NOTICE = "모의계좌예요 — 실제 주문은 나가지 않아요";
 
 /** 전체 정지일 때 팀 카드의 까닭 글(R3-3 · R14-1: 사람만 다시 시작한다). */
-export const FULL_STOP_TEXT = "최대 손실 한도에 닿아 팀이 모두 멈췄습니다. 사람이 다시 시작해야 다시 돕니다.";
+export const FULL_STOP_TEXT = "최대 손실 한도에 닿아 팀이 모두 멈췄어요. 사람이 다시 시작해야 다시 돌아요.";
 
-/** "다시 시작" 단추의 확인 글(`window.confirm`에 그대로 준다). */
-export const RESTART_CONFIRM = "팀을 다시 시작할까요? 다시 시작하면 팀이 쉬는 중으로 돌아가 다음 판단부터 운용합니다.";
+/** "다시 시작" 확인 창의 설명 글(화면 안 확인 창 `ui/dialog.ts`). */
+/** "다시 시작" 확인 창 제목. */
+export const RESTART_TITLE = "팀을 다시 시작할까요?";
+export const RESTART_CONFIRM = "다시 시작하면 팀이 쉬는 중으로 돌아가 다음 판단부터 운용해요.";
 
 /** 보유가 없을 때의 빈 상태 글. */
-export const EMPTY_HOLDINGS = "보유 종목이 없습니다";
+export const EMPTY_HOLDINGS = "보유 종목이 없어요";
 
 /** 값이 없을 때 보이는 글. */
 export const NONE_TEXT = "없음";
@@ -103,13 +105,15 @@ export interface HoldingRow {
 /**
  * 전체 정지 확인 글(server 40차 2번, 결정 25): 누르면 `window.confirm`으로 한 번 묻는다.
  */
-export const STOP_CONFIRM = "새 주문이 모두 막힙니다. 보유의 손절은 계속 돕니다. 다시 시작은 이 화면에서만 됩니다.";
+/** 전체 정지 확인 창 제목. */
+export const STOP_TITLE = "전체 정지할까요?";
+export const STOP_CONFIRM = "새 주문이 모두 막혀요. 보유 종목의 손절은 계속 돌아요. 다시 시작은 이 화면에서만 할 수 있어요.";
 
 /**
  * (server 40차 · 41차 7번) 내가 내린 전체 정지(`stop_cause` `"owner_stop"`)일 때의 정지 안내. 41차부터 팀 카드는 까닭에
  * 맞는 글 **하나만** 보인다: 내가 정지면 이 글만, 그 밖(최대 손실 · 까닭 모름)이면 [`FULL_STOP_TEXT`]만.
  */
-export const OWNER_STOP_TEXT = "내가 전체 정지를 눌렀습니다. 새 주문이 모두 막혀 있습니다. 사람이 다시 시작해야 다시 돕니다.";
+export const OWNER_STOP_TEXT = "내가 전체 정지를 눌렀어요. 새 주문이 모두 막혀 있어요. 사람이 다시 시작해야 다시 돌아요.";
 
 /** 전체 정지 단추 글. */
 export const STOP_LABEL = "전체 정지";
@@ -186,9 +190,9 @@ export function teamTone(state: string): StateTone {
  * "오늘 할 일을 아직 정하지 않았습니다".
  */
 export function planText(team: TeamReply): string {
-  if (team.plan === "trade") return "오늘 매매합니다";
-  if (team.plan === "rest") return "오늘 쉽니다";
-  return "오늘 할 일을 아직 정하지 않았습니다";
+  if (team.plan === "trade") return "오늘 매매해요";
+  if (team.plan === "rest") return "오늘 쉬어요";
+  return "오늘 할 일을 아직 정하지 않았어요";
 }
 
 /** 쉬는 이유: 오늘 쉬기로 했고 이유가 있으면 그 글, 아니면 없음. */
@@ -292,8 +296,8 @@ export function restartResult(status: number, body: unknown): RestartResult {
   }
   const message = textField(body, "message");
   if (message !== null) return { kind: "refused", reason: message };
-  if (textField(body, "error") === "not_stopped") return { kind: "refused", reason: "팀이 멈춰 있지 않습니다" };
-  return { kind: "refused", reason: "서버가 받지 않았습니다" };
+  if (textField(body, "error") === "not_stopped") return { kind: "refused", reason: "팀이 멈춰 있지 않아요" };
+  return { kind: "refused", reason: "서버가 받지 않았어요" };
 }
 
 /**
@@ -303,13 +307,13 @@ export function restartResult(status: number, body: unknown): RestartResult {
 export function restartText(result: RestartResult): string {
   switch (result.kind) {
     case "restarted": {
-      const base = `다시 시작했습니다 — 지금 상태: ${teamStateText(result.state)}`;
+      const base = `다시 시작했어요 — 지금 상태: ${teamStateText(result.state)}`;
       return result.notice ? `${base} · ${result.notice}` : base;
     }
     case "needs_approval":
-      return `승인이 필요합니다 — 승인 번호 ${result.number}`;
+      return `승인이 필요해요 — 승인 번호 ${result.number}`;
     case "refused":
-      return `다시 시작하지 못했습니다 — ${result.reason}`;
+      return `다시 시작하지 못했어요 — ${result.reason}`;
   }
 }
 
@@ -331,11 +335,11 @@ export function stopResult(status: number, body: unknown): StopResult {
   const state = textField(body, "state");
   if (status === 200 && state !== null) return { kind: "stopped", state };
   if (status === 409 && textField(body, "error") === "already_stopped") {
-    return { kind: "refused", reason: "이미 전체 정지입니다" };
+    return { kind: "refused", reason: "이미 전체 정지예요" };
   }
   const message = textField(body, "message");
   if (message !== null) return { kind: "refused", reason: message };
-  return { kind: "refused", reason: "서버가 받지 않았습니다" };
+  return { kind: "refused", reason: "서버가 받지 않았어요" };
 }
 
 /**
@@ -343,6 +347,6 @@ export function stopResult(status: number, body: unknown): StopResult {
  */
 export function stopText(result: StopResult): string {
   return result.kind === "stopped"
-    ? `전체 정지했습니다 — 지금 상태: ${teamStateText(result.state)}`
-    : `전체 정지하지 못했습니다 — ${result.reason}`;
+    ? `전체 정지했어요 — 지금 상태: ${teamStateText(result.state)}`
+    : `전체 정지하지 못했어요 — ${result.reason}`;
 }

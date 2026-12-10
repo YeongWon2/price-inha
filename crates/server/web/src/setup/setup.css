@@ -2,7 +2,7 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font-family: var(--font-sans); font-size: var(--font-size-md); line-height: 1.5;
+    font-family: var(--font-sans); font-size: var(--font-size-md); line-height: var(--line-md);
   }
   main { max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-4) calc(var(--space-5) * 2); }
   h1 { font-size: var(--font-size-xl); margin: 0 0 var(--space-3); letter-spacing: -.01em; }
@@ -45,9 +45,9 @@
   .item input:focus-visible, .item select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
   .item button {
     margin: var(--space-3) var(--space-2) 0 0; min-height: 36px; padding: 0 var(--space-4); font: inherit; font-weight: 600;
-    color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer;
+    color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
   }
-  .item button:hover { background: var(--accent); filter: brightness(1.08); }
+  .item button:hover { background: var(--surface-sunk); }
   .item button:disabled { opacity: .55; cursor: not-allowed; }
   .item label.pick { display: inline-block; margin: var(--space-1) var(--space-4) var(--space-1) 0; color: inherit; font-size: var(--font-size-md); font-weight: 400; }
   .item input[type="radio"], .item input[type="checkbox"] { width: auto; min-height: 0; margin: 0 var(--space-1) 0 0; accent-color: var(--accent); }
@@ -87,7 +87,7 @@ td.setup-diag-text { white-space: normal; overflow-wrap: anywhere; min-width: 12
 
 /* 폰: 담당별 모델 표는 줄마다 쌓아 고르기 칸이 화면 폭 안에 들어가게, 시세 표는 통화 · 받은 시각을 숨겨
    종목 · 현재가 · 거래량만 옆으로 밀지 않고 보이게 한다(작업 2026-12-10-mobile-layout). */
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   [data-role="models"] .ui-table thead { display: none; }
   [data-role="models"] .ui-table, [data-role="models"] .ui-table tbody,
   [data-role="models"] .ui-table tr, [data-role="models"] .ui-table td { display: block; width: 100%; }

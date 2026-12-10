@@ -125,7 +125,7 @@ describe("외형 고르기의 나 줄", () => {
     await settle();
     expect(me.saved).toEqual([{ look: LOOK_B }]);
     expect(me.applied).toEqual([]);
-    expect(panel.querySelector(".looks-note")?.textContent).toContain("바꾸지 못했습니다");
+    expect(panel.querySelector(".looks-note")?.textContent).toContain("바꾸지 못했어요");
   });
 
   it("나를 주지 않으면 담당 탭만 있다(지금 그대로)", () => {

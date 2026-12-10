@@ -24,7 +24,7 @@ export interface PickerOptions {
 /** "나"를 고른 자리(담당 id와 겹치지 않는다). */
 const ME = "@me";
 /** 실패 안내. */
-const FAILED = "바꾸지 못했습니다(연결을 확인하세요).";
+const FAILED = "바꾸지 못했어요(연결을 확인해 주세요).";
 
 /** 외형 이름(모르면 id). */
 export function lookName(id: string): string {
@@ -154,7 +154,7 @@ export function createLookPicker(o: PickerOptions): { open(agent?: string): void
     return run(async () => {
       const looks = await o.choose(agent, look);
       o.applied(looks);
-      return `${o.nameOf(agent)}: ${lookName(look)}(으)로 바꿨습니다.`;
+      return `${o.nameOf(agent)}: ${lookName(look)}(으)로 바꿨어요.`;
     });
   }
 
@@ -164,7 +164,7 @@ export function createLookPicker(o: PickerOptions): { open(agent?: string): void
     return run(async () => {
       const next = await me.save(change);
       me.applied(next);
-      return change.look ? `${ME_TAB_LABEL}: ${lookName(next.look)}(으)로 바꿨습니다.` : `이름을 ${next.name}(으)로 바꿨습니다.`;
+      return change.look ? `${ME_TAB_LABEL}: ${lookName(next.look)}(으)로 바꿨어요.` : `이름을 ${next.name}(으)로 바꿨어요.`;
     });
   }
 

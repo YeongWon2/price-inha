@@ -21,8 +21,8 @@ import {
 
 /** 공지 보내기 실패 안내. */
 const NOTICE_FAILED: Record<string, string> = {
-  too_fast: "조금 뒤에 다시 보내세요",
-  text_too_long: "공지가 너무 깁니다",
+  too_fast: "조금 뒤에 다시 보내 주세요",
+  text_too_long: "공지가 너무 길어요",
 };
 
 /** 붙일 때 받는 것. */
@@ -110,7 +110,7 @@ export function mountTeamCompose(options: TeamComposeOptions): TeamCompose {
     onSubmit: () => submit(),
   });
   editor.input.setAttribute("aria-label", "팀 방에 쓰기 (@로 담당 부르기)");
-  editor.input.dataset.placeholder = "@로 담당을 부르세요 (Enter 보내기)";
+  editor.input.dataset.placeholder = "@로 담당을 불러 주세요 (Enter 보내기)";
   // 방향키 · 글자가 사무실 걷기로 새지 않게 한다(1:1 글 칸과 같다).
   editor.input.addEventListener("keydown", (e) => e.stopPropagation());
   editor.input.addEventListener("keyup", (e) => e.stopPropagation());
@@ -126,7 +126,7 @@ export function mountTeamCompose(options: TeamComposeOptions): TeamCompose {
     const reply = await postNotice(options.fetcher, text, id);
     sending = false;
     if (!reply.ok) {
-      say(`공지를 보내지 못했습니다 — ${NOTICE_FAILED[reply.error] ?? reply.error}`);
+      say(`공지를 보내지 못했어요 — ${NOTICE_FAILED[reply.error] ?? reply.error}`);
       return;
     }
     editor.clear();

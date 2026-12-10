@@ -68,7 +68,7 @@ export const STYLES: ReadonlyArray<readonly [StyleName, string]> = [
  * 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 단추 옆에 늘 보인다. 실전 운용을 시작해도
  * 실제 증권사로 주문은 나가지 않는다는 뜻이다.
  */
-export const LIVE_NOTICE = "실전 운용을 시작해도 실제 증권사로 주문은 나가지 않습니다. 이 시스템의 주문은 언제나 직접 만든 모의계좌로만 갑니다.";
+export const LIVE_NOTICE = "실전 운용을 시작해도 실제 증권사로 주문은 나가지 않아요. 이 시스템의 주문은 언제나 직접 만든 모의계좌로만 가요.";
 
 /** 화면 칸 표의 줄 하나. */
 export interface FieldRow {
@@ -237,26 +237,26 @@ export function saveMessage(reply: SaveReply, rows: readonly FieldRow[]): SaveMe
     return {
       kind: "needs_approval",
       number,
-      text: `위험을 키우는 변경이라 승인을 기다립니다(승인 번호 ${number}). 승인 뒤 다음 거래일부터 적용됩니다.`,
+      text: `위험을 키우는 변경이라 승인을 기다려요(승인 번호 ${number}). 승인 뒤 다음 거래일부터 적용돼요.`,
     };
   }
   if (reply.status === 200) {
     const revision = typeof body.revision === "number" ? body.revision : null;
-    return { kind: "saved", text: revision === null ? "저장했습니다." : `저장했습니다 — 판 ${revision}.` };
+    return { kind: "saved", text: revision === null ? "저장했어요." : `저장했어요 — 판 ${revision}.` };
   }
   if (reply.status === 400 && body.error === "over_cap") {
     const keys = Array.isArray(body.fields) ? body.fields.filter((key): key is string => typeof key === "string") : [];
     const fields: CapNote[] = keys.map((key) => {
       const cap = rows.find((row) => row.key === key)?.cap;
-      return { key, text: cap ?? "허용 범위를 벗어났습니다" };
+      return { key, text: cap ?? "허용 범위를 벗어났어요" };
     });
-    return { kind: "over_cap", fields, text: "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았습니다. 표시된 칸의 상한 안으로 맞춰 주세요." };
+    return { kind: "over_cap", fields, text: "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았어요. 표시된 칸의 상한 안으로 맞춰 주세요." };
   }
   if (reply.status === 409) {
-    return { kind: "locked", text: "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있습니다. 이 변경은 저장하지 않았습니다." };
+    return { kind: "locked", text: "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있어요. 이 변경은 저장하지 않았어요." };
   }
   if (reply.status === 400) {
-    return { kind: "failed", text: "값을 읽을 수 없어 저장하지 않았습니다. 수를 넣어 주세요." };
+    return { kind: "failed", text: "값을 읽을 수 없어 저장하지 않았어요. 수를 넣어 주세요." };
   }
-  return { kind: "failed", text: "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+  return { kind: "failed", text: "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
 }

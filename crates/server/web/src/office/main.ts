@@ -722,7 +722,7 @@ async function main(): Promise<void> {
   void memoCard.refresh();
 
   // 폰처럼 좁은 화면은 처음부터 가벼운 화면이다. 3D가 안 되면 가벼운 화면으로 떨어진다.
-  const narrow = window.matchMedia("(max-width: 760px)").matches;
+  const narrow = window.matchMedia("(max-width: 767px)").matches;
   const toggle = $("view-toggle");
   if (!state.map || narrow) {
     showLight(state.map ? "narrow" : "lost");

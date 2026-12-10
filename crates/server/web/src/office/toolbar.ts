@@ -23,7 +23,7 @@ export const TOOLS: readonly { id: ToolId; label: string }[] = [
 export const CONTROLS_HINT = "방향키 이동 · / 대화 · 끌기 화면 이동";
 
 /** (다듬기 E 10번) 따라가기 중 자동 카메라 도움말. */
-export const AUTO_CAMERA_REST_HINT = "내 캐릭터를 따라가는 중에는 자동 카메라가 쉽니다";
+export const AUTO_CAMERA_REST_HINT = "내 캐릭터를 따라가는 중에는 자동 카메라가 쉬어요";
 
 /**
  * (다듬기 E 10번) "따라가기"가 켜져 있으면 같은 문서의 "자동 카메라" 단추(`#auto-camera`)를 흐리게(`data-resting`) 하고

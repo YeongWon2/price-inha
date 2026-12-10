@@ -265,7 +265,7 @@ describe("팀 지침 묶음의 글(순수 계산)", () => {
     expect(whyText("blocking_trades")).toContain("막");
     expect(whyText("person")).toContain("끔");
     expect(whyText(null)).toBe("");
-    expect(retireMessage(200, { id: "g1", state: "retired" })).toEqual({ kind: "ok", text: "지침을 껐습니다." });
+    expect(retireMessage(200, { id: "g1", state: "retired" })).toEqual({ kind: "ok", text: "지침을 껐어요." });
     expect(retireMessage(403, {}).kind).toBe("failed");
     expect(retireMessage(403, {}).text).toContain("이 컴퓨터");
     expect(retireMessage(404, {}).text).toContain("없");

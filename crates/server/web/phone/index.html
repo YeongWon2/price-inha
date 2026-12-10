@@ -31,9 +31,9 @@
     <label class="row">6자리 확인 코드(서버 화면의 코드와 같은지 보세요)
       <input type="text" data-field="code" inputmode="numeric" maxlength="6" readonly tabindex="-1">
     </label>
-    <div class="row">
-      <button type="button" data-action="approve">승인</button>
-      <button type="button" data-action="reject">거절</button>
+    <div class="ui-choice">
+      <button type="button" class="ui-button" data-kind="default" data-action="reject">거절</button>
+      <button type="button" class="ui-button" data-kind="accent" data-action="approve">승인</button>
     </div>
     <p class="muted" data-part="result" role="status"></p>
   </section>

@@ -3,6 +3,10 @@
 // 확인 뒤에만 보내고 결과를 보임, 계좌 카드(평가액 · 현금 · 오늘 손익 · 낙폭 막대), 보유 표와 빈 상태, 늘 보이는
 // 모의계좌 안내, 읽기 실패와 다시 시도, `/ws` 이벤트와 일정 간격의 다시 읽기, 경로 표, 3D에 닿지 않음.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { confirmAction } from "../../web/src/ui/dialog";
+
+// 되돌리기 어려운 일은 화면 안 확인 창(`ui/dialog.ts`)으로 묻는다(작업 2026-12-10-ui-principles): 그 창의 답을 시험이 정한다.
+vi.mock("../../web/src/ui/dialog", () => ({ confirmAction: vi.fn(async () => true) }));
 import { SCREEN_PATHS } from "../../web/src/paths";
 import type { AccountReply, TeamReply } from "../../web/src/account/model";
 import {
@@ -143,7 +147,7 @@ describe("계좌 화면 · 팀 상태", () => {
     expect(server.count("GET", "/api/account")).toBeGreaterThan(0);
     const card = pick(main, '[data-role="team"]');
     expect(text(card, '[data-role="team-state"]')).toContain("운용 중");
-    expect(text(card, '[data-role="team-plan"]')).toContain("오늘 매매합니다");
+    expect(text(card, '[data-role="team-plan"]')).toContain("오늘 매매해요");
     expect(card.querySelector('[data-role="team-reason"]')).toBeNull();
   });
 
@@ -152,7 +156,7 @@ describe("계좌 화면 · 팀 상태", () => {
     const main = await open(team("resting", "rest", "변동성이 너무 큼"), account());
     const card = pick(main, '[data-role="team"]');
     expect(text(card, '[data-role="team-state"]')).toContain("쉼");
-    expect(text(card, '[data-role="team-plan"]')).toContain("오늘 쉽니다");
+    expect(text(card, '[data-role="team-plan"]')).toContain("오늘 쉬어요");
     expect(text(card, '[data-role="team-reason"]')).toContain("변동성이 너무 큼");
   });
 
@@ -182,11 +186,11 @@ describe("계좌 화면 · 다시 시작", () => {
   it("확인을 거절하면 아무것도 보내지 않는다", async () => {
     // 검증: V85 R3-3 R14-1
     const main = await open(team("full_stop"), account());
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.mocked(confirmAction).mockClear().mockResolvedValue(false);
     pick<HTMLButtonElement>(main, 'button[data-action="restart"]').click();
     await settle();
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(RESTART_CONFIRM);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ body: RESTART_CONFIRM }));
     expect(server.count("POST", "/api/team/restart")).toBe(0);
     expect(main.querySelector('[data-role="restart-result"]')?.textContent ?? "").toBe("");
   });
@@ -194,7 +198,7 @@ describe("계좌 화면 · 다시 시작", () => {
   it("확인 뒤에만 다시 시작을 보내고, 다시 시작됨을 보이고 팀 상태 · 계좌를 다시 읽는다", async () => {
     // 검증: V85 R3-3 R14-1 C31
     const main = await open(team("full_stop"), account());
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const confirm = vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     const teamReads = server.count("GET", "/api/team");
     const accountReads = server.count("GET", "/api/account");
     server.team = team("resting");
@@ -204,7 +208,7 @@ describe("계좌 화면 · 다시 시작", () => {
     expect(server.count("POST", "/api/team/restart")).toBe(1);
     const result = pick(main, '[data-role="restart-result"]');
     expect(result.getAttribute("role")).toBe("status");
-    expect(result.textContent).toContain("다시 시작했습니다");
+    expect(result.textContent).toContain("다시 시작했어요");
     expect(server.count("GET", "/api/team")).toBeGreaterThan(teamReads);
     expect(server.count("GET", "/api/account")).toBeGreaterThan(accountReads);
     expect(text(main, '[data-role="team-state"]')).toContain("쉼");
@@ -217,11 +221,11 @@ describe("계좌 화면 · 다시 시작", () => {
     const main = await open(team("full_stop"), account(), (fake) => {
       fake.restartReply = { status: 200, body: { state: "needs_approval", number: "A-0042" } };
     });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     pick<HTMLButtonElement>(main, 'button[data-action="restart"]').click();
     await settle();
     const result = text(main, '[data-role="restart-result"]');
-    expect(result).toContain("승인이 필요합니다");
+    expect(result).toContain("승인이 필요해요");
     expect(result).toContain("A-0042");
   });
 
@@ -233,11 +237,11 @@ describe("계좌 화면 · 다시 시작", () => {
         body: { error: "keys_required", message: "증권사 키와 AI 키를 먼저 다시 등록해야 다시 시작할 수 있습니다" },
       };
     });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     pick<HTMLButtonElement>(main, 'button[data-action="restart"]').click();
     await settle();
     const result = text(main, '[data-role="restart-result"]');
-    expect(result).toContain("다시 시작하지 못했습니다");
+    expect(result).toContain("다시 시작하지 못했어요");
     expect(result).toContain("증권사 키와 AI 키를 먼저 다시 등록해야");
     expect(main.querySelector('button[data-action="restart"]')).not.toBeNull();
   });
@@ -388,7 +392,7 @@ describe("계좌 화면 · 경로 · 가벼움", () => {
   it("화면이 부르는 경로는 모두 계좌 화면의 경로 표에 있고 바깥 주소가 없다", async () => {
     // 검증: D11 D2 C31
     const main = await open(team("full_stop"), account([holding("000660")]));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     pick<HTMLButtonElement>(main, 'button[data-action="restart"]').click();
     await settle();
     const seen = new Set(server.calls.map((call) => call.path));

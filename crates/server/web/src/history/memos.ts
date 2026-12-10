@@ -10,9 +10,9 @@
 //   (`button[data-action="retry"]`). `settled()`는 지금 읽는 것이 끝나면 풀린다(시험이 기다린다).
 // 서버가 정한 순서 · 판정을 그대로 그린다. 글은 글자로만 넣는다. 3D 라이브러리에 닿지 않는다(N21).
 import { API } from "../paths";
-import { LOAD_FAILED, el } from "../ui/call";
+import { el } from "../ui/call";
 import { memoRows, readMemoPage, type MemoRow } from "../ui/memo-model";
-import { button, card, emptyState, errorLine, loading } from "../ui/parts";
+import { button, card, emptyState, loadFailed, loading } from "../ui/parts";
 
 /** 같은 출처 요청 자리(시험이 바꿔 끼운다). */
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -20,7 +20,7 @@ export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 /** 한 쪽의 줄 수. */
 export const MEMO_PAGE_MAX = 20;
 
-const EMPTY_TEXT = "아직 결정 메모가 없습니다. 팀이 사거나 팔기로 정하면 여기에 쌓이고, 5거래일 뒤 정산됩니다.";
+const EMPTY_TEXT = "아직 결정 메모가 없어요. 팀이 사거나 팔기로 정하면 여기에 쌓이고, 5거래일 뒤 정산돼요.";
 
 /** 단 탭. */
 export interface MemoTab {
@@ -59,18 +59,11 @@ export function mountMemoTab(panel: HTMLElement, fetcher: Fetcher): MemoTab {
   list.dataset.role = "memos";
   const body = el("div", "his-list-body");
   const foot = el("div", "his-foot");
-  panel.append(card("결정 메모", el("p", "his-lead", "팀의 사기 · 팔기 결정이 5거래일 뒤 어떻게 됐는지와 교훈입니다."), body, foot));
+  panel.append(card("결정 메모", el("p", "his-lead", "팀의 사기 · 팔기 결정이 5거래일 뒤 어떻게 됐는지와 교훈이에요."), body, foot));
   let loaded = false;
   let pending: Promise<void> = Promise.resolve();
 
-  const failed = (again: () => void): HTMLElement => {
-    const retry = button("다시 시도", "accent");
-    retry.dataset.action = "retry";
-    retry.addEventListener("click", again);
-    const box = el("div", "his-failed");
-    box.append(errorLine(LOAD_FAILED), retry);
-    return box;
-  };
+  const failed = (again: () => void): HTMLElement => loadFailed(again);
 
   const renderMore = (next: number | null): void => {
     if (next === null) {

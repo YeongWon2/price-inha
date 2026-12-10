@@ -99,8 +99,8 @@ describe("@ 찾기", () => {
 describe("서버 안내", () => {
   it("멘션 없음 · 맞지 않음 안내 글", () => {
     // 검증: V58 E43 E44
-    expect(NO_MENTION_HINT).toBe("@로 담당을 부르거나 공지로 보내세요");
-    expect(NO_MATCH_HINT).toBe("지목한 상대가 이 방에 없어 아무도 답하지 않았습니다.");
+    expect(NO_MENTION_HINT).toBe("@로 담당을 부르거나 공지로 보내 주세요");
+    expect(NO_MATCH_HINT).toBe("지목한 상대가 이 방에 없어 아무도 답하지 않았어요.");
     expect(hintText("no_mention")).toBe(NO_MENTION_HINT);
     expect(hintText("no_match")).toBe(NO_MATCH_HINT);
     expect(hintText(undefined)).toBeNull();

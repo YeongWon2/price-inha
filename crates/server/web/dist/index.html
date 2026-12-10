@@ -4,15 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가격인하</title>
-  <script type="module" crossorigin src="/assets/setup-ixg4cwor.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/menu-kc5ybrux.js">
+  <script type="module" crossorigin src="/assets/setup-n4osrme9.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/menu-0digdtea.js">
   <link rel="modulepreload" crossorigin href="/assets/field-e6l8inco.js">
-  <link rel="modulepreload" crossorigin href="/assets/call-enmqzayl.js">
-  <link rel="modulepreload" crossorigin href="/assets/parts-ma3d1o7o.js">
-  <link rel="modulepreload" crossorigin href="/assets/sound-pref-ctkxfhgf.js">
-  <link rel="stylesheet" crossorigin href="/assets/menu-gyo1roft.css">
-  <link rel="stylesheet" crossorigin href="/assets/parts-d414mxxc.css">
-  <link rel="stylesheet" crossorigin href="/assets/setup-cw0abref.css">
+  <link rel="modulepreload" crossorigin href="/assets/parts-m2b5ee31.js">
+  <link rel="modulepreload" crossorigin href="/assets/sound-pref-nz5tjemh.js">
+  <link rel="stylesheet" crossorigin href="/assets/menu-o8z2fjhz.css">
+  <link rel="stylesheet" crossorigin href="/assets/parts-srxmvyei.css">
+  <link rel="stylesheet" crossorigin href="/assets/setup-c0jat090.css">
 </head>
 <body>
 <div id="menu" data-screen="setup"></div>
@@ -28,7 +27,7 @@
 
   <section id="setup-view" hidden>
     <h2>시작 전 필수 설정</h2>
-    <p class="hint">필수 항목이 모두 등록되면 바로 시작합니다. 키는 이 컴퓨터에만 저장되고 다시 보여 주지 않습니다.</p>
+    <p class="hint">필수 항목이 모두 등록되면 바로 시작해요. 키는 이 컴퓨터에만 저장되고 다시 보여 주지 않아요.</p>
     <p id="setup-missing" class="warn"></p>
     <button id="close-setup" type="button" hidden>본 화면으로 돌아가기</button>
 
@@ -54,18 +53,18 @@
         <span id="m-ai-key" class="msg" aria-live="polite"></span>
       </div>
       <div id="ai-cli-box" hidden>
-        <p class="hint warn">구독 약관은 자동화된 이용과 증권 매매 목적 이용을 제한할 수 있습니다. 판단은 사용자에게 있습니다.</p>
+        <p class="hint warn">구독 약관은 자동화된 이용과 증권 매매 목적 이용을 제한할 수 있어요. 판단은 사용자에게 있어요.</p>
         <label for="f-cli-command">실행 파일 경로 (절대 경로)</label>
         <input id="f-cli-command" type="text" autocomplete="off" spellcheck="false">
         <label for="f-cli-config-dir">전용 로그인 폴더 (절대 경로, 비우면 평소 로그인)</label>
         <input id="f-cli-config-dir" type="text" autocomplete="off" spellcheck="false">
-        <p class="hint">로그인은 터미널에서 공식 CLI로 합니다: <code>claude auth login</code></p>
-        <button id="b-ai-cli" type="button">확인</button>
+        <p class="hint">로그인은 터미널에서 공식 CLI로 해요: <code>claude auth login</code></p>
+        <button id="b-ai-cli" type="button">확인하고 저장</button>
         <p id="ai-cli-state" class="hint" aria-live="polite"></p>
       </div>
-      <p id="ai-legacy" class="hint" hidden>예전 구독 토큰 파일(auth.json)은 더 쓰지 않습니다. 필요 없으면 지워도 됩니다.</p>
+      <p id="ai-legacy" class="hint" hidden>예전 구독 토큰 파일(auth.json)은 더 쓰지 않아요. 필요 없으면 지워도 돼요.</p>
       <div id="ai-limit-box">
-        <p class="hint">하루 AI 호출 상한: <strong id="ai-limit-now">없음</strong> (담당이 AI를 부를 때마다 한 번으로 셉니다 — 논의 하나가 대략 5~8번을 씁니다. 남은 호출이 적으면 논의를 정리하고 팀장 판단 몫은 남겨 둡니다. 켤 때 준 값이 있으면 그 값을 씁니다)</p>
+        <p class="hint">하루 AI 호출 상한: <strong id="ai-limit-now">없음</strong> (담당이 AI를 부를 때마다 한 번으로 세어요 — 논의 하나가 대략 5~8번을 써요. 남은 호출이 적으면 논의를 정리하고 팀장 판단 몫은 남겨 둬요. 켤 때 준 값이 있으면 그 값을 써요)</p>
         <label for="f-ai-limit">바꿀 상한 (1 이상 정수, 비우면 없음)</label>
         <input id="f-ai-limit" type="text" inputmode="numeric" autocomplete="off" spellcheck="false">
         <button id="b-ai-limit" type="button">상한 저장</button>
@@ -84,7 +83,7 @@
 
     <div class="item">
       <h3>바깥 키 (선택)</h3>
-      <p class="hint">자료 출처 키와 백업 토큰입니다. 등록할 때 그곳에 한 번 확인하고, 맞아야 저장합니다. 등록 여부만 보이고 값은 다시 보여 주지 않습니다. 없어도 시작합니다.</p>
+      <p class="hint">자료 출처 키와 백업 토큰이에요. 등록할 때 그곳에 한 번 확인하고, 맞아야 저장해요. 등록 여부만 보이고 값은 다시 보여 주지 않아요. 없어도 시작해요.</p>
       <div class="slot">
         <h4>DART 키 (공시 · 재무) <span id="reg-slot-dart" class="badge"></span></h4>
         <label for="f-slot-dart">api_key</label>
@@ -115,7 +114,7 @@
       </div>
       <!-- 공급자 칸(네이버 뉴스 등)은 공급자 선언에서 만든 칸 목록을 읽어 그린다. -->
       <div id="provider-slots"></div>
-      <p class="hint">예전의 한 칸짜리 자료 키는 아직 등록할 수 없음: 자료 출처마다 위의 칸에 따로 등록합니다.</p>
+      <p class="hint">예전의 한 칸짜리 자료 키는 아직 등록할 수 없음: 자료 출처마다 위의 칸에 따로 등록해요.</p>
     </div>
     <div class="item">
       <h3>백업 (선택) <span id="reg-backup" class="badge"></span></h3>
@@ -125,15 +124,15 @@
       <input id="f-backup-recipient" data-backup="recipient" type="text" autocomplete="off" spellcheck="false">
       <button id="b-backup" type="button">백업 설정 저장</button>
       <span id="m-backup" class="msg" aria-live="polite"></span>
-      <p class="hint">GitHub 토큰은 키처럼 따로 등록합니다. 공개키만 넣고 비밀키는 넣지 않습니다.</p>
+      <p class="hint">GitHub 토큰은 키처럼 따로 등록해요. 공개키만 넣고 비밀키는 넣지 않아요.</p>
     </div>
     <div class="item">
       <h3>접속 키 (다른 기기에서 들어올 때)</h3>
       <button id="b-access-key" type="button">접속 키 만들기/바꾸기</button>
       <span id="m-access-key" class="msg" aria-live="polite"></span>
       <p id="access-key-once" class="hint" hidden>새 접속 키: <code id="access-key-value"></code>
-        (지금 한 번만 보입니다. 바꾸면 다른 기기는 새 키를 넣어야 다시 들어옵니다.)</p>
-      <p class="hint">키를 만들거나 바꾸는 일과 잠금 풀기는 팀이 도는 이 컴퓨터에서만 됩니다.</p>
+        (지금 한 번만 보여요. 바꾸면 다른 기기는 새 키를 넣어야 다시 들어와요.)</p>
+      <p class="hint">키를 만들거나 바꾸는 일과 잠금 풀기는 팀이 도는 이 컴퓨터에서만 돼요.</p>
       <h4>잠긴 기기</h4>
       <ul id="access-locked"></ul>
       <h4>접속 기록</h4>
@@ -155,13 +154,16 @@
       <tbody id="quotes"></tbody>
     </table>
   </div>
-  <p id="empty">아직 받은 시세가 없습니다.</p>
+  <div id="empty" class="empty-state">
+    <p>아직 받은 시세가 없어요.</p>
+    <button id="empty-symbols" type="button" data-action="open-symbols">지켜볼 종목 정하기</button>
+  </div>
 
   <h2>최근 이벤트</h2>
   <ul id="events"></ul>
-  <p id="no-events">아직 받은 이벤트가 없습니다.</p>
+  <p id="no-events">아직 받은 이벤트가 없어요.</p>
   </section>
-  <noscript>이 화면은 스크립트가 켜져 있어야 시세를 보여 줍니다.</noscript>
+  <noscript>이 화면은 스크립트가 켜져 있어야 시세를 보여 줘요.</noscript>
 </main>
 </body>
 </html>

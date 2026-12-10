@@ -11,19 +11,19 @@ export interface TrialSpot {
 export const TRIAL_SPOTS: TrialSpot[] = [
   {
     anchor: "reg-broker",
-    text: "체험판에서는 증권사 키를 실제로 확인하지 않고 가짜 시세로 돌립니다 · 실제 시세는 실제판(price-inha run)에서 쓸 수 있습니다",
+    text: "체험판에서는 증권사 키를 실제로 확인하지 않고 가짜 시세로 돌려요 · 실제 시세는 실제판(price-inha run)에서 쓸 수 있어요",
   },
   {
     anchor: "reg-ai",
-    text: "체험판에서는 AI를 가짜로 돌립니다(키를 실제로 확인하지 않습니다) · 실제 AI 판단은 실제판에서 쓸 수 있습니다",
+    text: "체험판에서는 AI를 가짜로 돌려요(키를 실제로 확인하지 않아요) · 실제 AI 판단은 실제판에서 쓸 수 있어요",
   },
   {
     anchor: "reg-slot-dart",
-    text: "체험판에서는 공시 · 뉴스를 가짜로 돌립니다 · 실제 공시 · 뉴스는 실제판에서 쓸 수 있습니다",
+    text: "체험판에서는 공시 · 뉴스를 가짜로 돌려요 · 실제 공시 · 뉴스는 실제판에서 쓸 수 있어요",
   },
   {
     anchor: "setup-extras",
-    text: "체험판에서는 텔레그램 메신저와 자동 실행(price-inha service)을 쓰지 않습니다 · 실제판에서 쓸 수 있습니다",
+    text: "체험판에서는 텔레그램 메신저와 자동 실행(price-inha service)을 쓰지 않아요 · 실제판에서 쓸 수 있어요",
   },
 ];
 

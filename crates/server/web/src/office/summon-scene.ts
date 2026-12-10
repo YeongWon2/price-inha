@@ -182,7 +182,7 @@ export function createSummonScene(options: SummonSceneOptions): SummonScene {
     async summon(agent: string): Promise<void> {
       const result = await requestSummon(options.fetcher, agent);
       if (result.kind === "meeting") { options.say(meetingNotice(options.nameOf(agent))); }
-      else if (result.kind !== "called") { options.say(`${options.nameOf(agent)}을(를) 부르지 못했습니다`); }
+      else if (result.kind !== "called") { options.say(`${options.nameOf(agent)}을(를) 부르지 못했어요`); }
     },
     conversation(prev: string, next: string): void {
       const room = viewChange(prev, next);

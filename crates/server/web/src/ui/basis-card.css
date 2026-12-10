@@ -7,8 +7,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--surface-sunk);
   border-radius: var(--radius-md);
   color: var(--text);
   font-size: var(--font-size-sm);
@@ -68,7 +67,7 @@
 
 .basis-chip {
   padding: 0 var(--space-2);
-  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
   border-radius: var(--radius-pill);
   font-weight: 600;
 }

@@ -2,6 +2,7 @@
 // 순수 DOM 함수(프레임워크 없음). 글은 모두 글자(`textContent`)로 넣는다 — HTML로 해석하지 않는다.
 // 모양은 parts.css(토큰만 쓴다). 클래스 이름은 `ui-`로 시작해 화면 CSS와 겹치지 않는다.
 import "./parts.css";
+import { LOAD_FAILED } from "./call";
 
 /** 단추 종류: 기본 · 강조 · 위험. 만든 단추의 `data-kind`에 그대로 적힌다. */
 export type ButtonKind = "default" | "accent" | "danger";
@@ -93,4 +94,35 @@ export function errorLine(text: string): HTMLElement {
   const node = make("p", "ui-error", text);
   node.setAttribute("role", "alert");
   return node;
+}
+
+/**
+ * 둘 중 하나를 고르는 단추 줄(`.ui-choice`, 작업 2026-12-10-ui-principles): 닫는 쪽(테두리 단추)이 왼쪽,
+ * 정하는 쪽(강조 단추)이 오른쪽. 두 단추는 폭을 나눠 같게 채운다. 넘긴 단추의 종류(`data-kind`)를 맞춰 준다.
+ */
+export function choiceRow(close: HTMLButtonElement, decide: HTMLButtonElement): HTMLElement {
+  for (const [node, kind] of [
+    [close, "default"],
+    [decide, "accent"],
+  ] as const) {
+    node.classList.add("ui-button");
+    node.dataset.kind = kind;
+  }
+  const row = make("div", "ui-choice");
+  row.append(close, decide);
+  return row;
+}
+
+/**
+ * 불러오기 실패 안내(`[data-role="load-failed"]`): 상황 · 이유 · 해결 문장(`role="alert"`)과
+ * `button[data-action="retry"]` "다시 시도". 누르면 `onRetry`를 부른다.
+ */
+export function loadFailed(onRetry: () => void, text: string = LOAD_FAILED): HTMLElement {
+  const box = make("div", "ui-load-failed");
+  box.dataset.role = "load-failed";
+  const retry = button("다시 시도");
+  retry.dataset.action = "retry";
+  retry.addEventListener("click", () => onRetry());
+  box.append(errorLine(text), retry);
+  return box;
 }

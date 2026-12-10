@@ -9,7 +9,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--font-size-md);
-  line-height: 1.55;
+  line-height: var(--line-md);
 }
 .admin {
   max-width: 880px;

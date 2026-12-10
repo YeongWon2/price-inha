@@ -7,17 +7,19 @@
 // - 지금 템플릿 상태 배지 `[data-role="state"]`, 값 저장 `button[data-action="save"]` → `POST /api/templates/adjust`
 //   `{id, changes}`, 결과 문구 `[data-role="save-result"]`(상한 넘음은 칸 옆 안내도).
 // - "실전 운용 시작" `button[data-action="promote"]`: 승격대기일 때만 누를 수 있다. 누르면 승인 카드
-//   `GET /api/approvals/{번호}`를 읽고 확인(`confirm`) 뒤에만 `POST /api/approvals/{번호}/approve {fingerprint}`.
+//   `GET /api/approvals/{번호}`를 읽고 화면 안 확인 창([닫기][실전 운용 시작]) 뒤에만 `POST /api/approvals/{번호}/approve {fingerprint}`.
 //   그 옆에 실전 안내 `[data-role="live-notice"]`가 상태와 상관없이 늘 보인다.
-// - "멈추기" `button[data-action="stop"]`: 실전중일 때만 있다. 확인(`confirm`) 뒤에만 `POST /api/templates/{id}/stop`,
+// - "실전 운용 멈추기" `button[data-action="stop"]`: 실전중일 때만 있다. 화면 안 확인 창 뒤에만 `POST /api/templates/{id}/stop`,
 //   그 뒤 목록을 다시 읽는다.
-// - 읽기에 실패하면 본문에 "불러오지 못함 · 다시 시도" 오류 줄과 `button[data-action="retry"]`(E57). 메뉴는 그대로다.
+// - 읽기에 실패하면 본문에 공통 실패 안내(`[data-role="load-failed"]`, 다시 시도 단추)(E57). 메뉴는 그대로다.
+// - 강조색 단추는 한 번에 하나: 값을 바꿀 수 있으면 "저장", 승격대기면 "실전 운용 시작"(작업 2026-12-10-ui-principles).
 
 import "../ui/admin.css";
 import "./templates.css";
 import { API, approvalPath, decidePath, templateStopPath } from "../paths";
-import { LOAD_FAILED, call, el } from "../ui/call";
-import { badge, button, card, emptyState, errorLine, loading, type BadgeTone } from "../ui/parts";
+import { call, el } from "../ui/call";
+import { confirmAction } from "../ui/dialog";
+import { badge, button, card, emptyState, loadFailed, loading, type BadgeTone } from "../ui/parts";
 import {
   LIVE_NOTICE,
   STYLES,
@@ -96,14 +98,7 @@ class TemplatesScreen {
   }
 
   private renderFailed(): void {
-    const retry = button("다시 시도", "accent");
-    retry.dataset.action = "retry";
-    retry.addEventListener("click", () => {
-      retry.disabled = true;
-      void this.load();
-    });
-    const failed = el("div", "tpl-failed");
-    failed.append(errorLine(LOAD_FAILED), retry);
+    const failed = loadFailed(() => void this.load());
     this.body.replaceChildren(failed, this.stylesCard(), this.liveCard());
   }
 
@@ -122,19 +117,20 @@ class TemplatesScreen {
     choices.setAttribute("role", "group");
     choices.setAttribute("aria-label", "스타일 고르기");
     for (const [style, label] of STYLES) {
-      const pick = button(label, this.entry?.style === style && this.entry.state !== "stopped" ? "accent" : "default");
+      const pick = button(label);
+      pick.setAttribute("aria-pressed", String(this.entry?.style === style && this.entry.state !== "stopped"));
       pick.dataset.style = style;
       pick.addEventListener("click", () => void this.choose(style, label));
       choices.append(pick);
     }
-    const hint = el("p", "tpl-hint", "고르면 그 스타일의 기본값으로 새 템플릿을 만들고 모의 운용부터 시작합니다.");
+    const hint = el("p", "tpl-hint", "고르면 그 스타일의 기본값으로 새 템플릿을 만들고 모의 운용부터 시작해요.");
     return card("스타일 고르기", hint, choices, this.currentLine());
   }
 
   /** 지금 쓰는 템플릿 줄(번호 · 스타일 · 판 · 상태 배지). */
   private currentLine(): HTMLElement {
     if (!this.entry) {
-      return this.view ? emptyState("아직 고른 템플릿이 없습니다. 위에서 스타일을 고르세요.") : el("span", "");
+      return this.view ? emptyState("아직 고른 템플릿이 없어요. 위에서 스타일을 골라 주세요.") : el("span", "");
     }
     const line = el("div", "tpl-current");
     line.append(el("span", "tpl-current-label", "지금 쓰는 템플릿"));
@@ -149,12 +145,12 @@ class TemplatesScreen {
   private valuesCard(entry: TemplateEntry): HTMLElement {
     const parts: HTMLElement[] = [];
     if (entry.state === "live") {
-      const notice = el("p", "tpl-notice", "실전중 템플릿입니다 — 값을 바꾸면 승인이 필요합니다. 위험을 키우는 변경은 승인 뒤 다음 거래일부터 적용됩니다.");
+      const notice = el("p", "tpl-notice", "실전중 템플릿이에요 — 값을 바꾸면 승인이 필요해요. 위험을 키우는 변경은 승인 뒤 다음 거래일부터 적용돼요.");
       notice.dataset.role = "approval-notice";
       notice.dataset.tone = "warning";
       parts.push(notice);
     } else if (entry.state === "promotion_pending" || entry.state === "stopped") {
-      const why = entry.state === "stopped" ? "멈춘 템플릿은 값이 잠겨 있습니다. 바꾸려면 스타일을 새로 고르세요." : "승격대기 중에는 기준을 통과한 값이 잠겨 있습니다.";
+      const why = entry.state === "stopped" ? "멈춘 템플릿은 값이 잠겨 있어요. 바꾸려면 스타일을 새로 골라 주세요." : "승격대기 중에는 기준을 통과한 값이 잠겨 있어요.";
       const notice = el("p", "tpl-notice", why);
       notice.dataset.role = "locked-notice";
       parts.push(notice);
@@ -163,9 +159,10 @@ class TemplatesScreen {
     const wrap = el("div", "tpl-table-wrap");
     wrap.append(fields);
     parts.push(wrap);
-    const save = button("저장", "accent");
+    const locked = this.rows.every((row) => row.locked);
+    const save = button("저장", locked ? "default" : "accent");
     save.dataset.action = "save";
-    save.disabled = this.rows.every((row) => row.locked);
+    save.disabled = locked;
     const result = resultLine("save-result", this.saveNote);
     save.addEventListener("click", () => void this.save(entry, fields, result, save));
     fields.addEventListener("keydown", (event) => {
@@ -181,7 +178,7 @@ class TemplatesScreen {
   private promotionCard(entry: TemplateEntry): HTMLElement {
     const rows = promotionRows(entry);
     const short = rows.filter((row) => row.short).length;
-    const lead = el("p", "tpl-hint", short === 0 ? "모든 기준을 채웠습니다." : `모자란 기준 ${short}개 — 모두 채우면 실전 승격 승인을 요청합니다.`);
+    const lead = el("p", "tpl-hint", short === 0 ? "모든 기준을 채웠어요." : `모자란 기준 ${short}개 — 모두 채우면 실전 승격 승인을 요청해요.`);
     const wrap = el("div", "tpl-table-wrap");
     wrap.append(renderPromotion(rows));
     return card("승격 기준", lead, wrap);
@@ -189,14 +186,14 @@ class TemplatesScreen {
 
   /** (마 · 바) 실전 운용 시작 · 멈추기와 늘 보이는 실전 안내. */
   private liveCard(): HTMLElement {
-    const promote = button("실전 운용 시작", "accent");
+    const promote = button("실전 운용 시작", canPromote(this.entry) ? "accent" : "default");
     promote.dataset.action = "promote";
     promote.disabled = !canPromote(this.entry);
     promote.addEventListener("click", () => void this.promote(promote));
     const actions = el("div", "tpl-actions");
     actions.append(promote);
     if (canStop(this.entry)) {
-      const stop = button("멈추기", "danger");
+      const stop = button("실전 운용 멈추기", "danger");
       stop.dataset.action = "stop";
       stop.addEventListener("click", () => void this.stop(stop));
       actions.append(stop);
@@ -207,16 +204,16 @@ class TemplatesScreen {
 
   private promoteHint(): string {
     const entry = this.entry;
-    if (!entry) return "템플릿을 고르고 승격 기준을 모두 채우면 실전 운용을 시작할 수 있습니다.";
+    if (!entry) return "템플릿을 고르고 승격 기준을 모두 채우면 실전 운용을 시작할 수 있어요.";
     switch (entry.state) {
       case "promotion_pending":
-        return entry.approval ? `승격 기준을 모두 채웠습니다. 승인 번호 ${entry.approval}로 실전 운용을 시작할 수 있습니다.` : "승격 승인 요청을 기다리는 중입니다.";
+        return entry.approval ? `승격 기준을 모두 채웠어요. 승인 번호 ${entry.approval}로 실전 운용을 시작할 수 있어요.` : "승격 승인 요청을 기다리는 중이에요.";
       case "live":
-        return "실전 운용 중입니다. 멈추면 다시 실전으로 돌아갈 수 없고 스타일을 새로 골라야 합니다.";
+        return "실전 운용 중이에요. 멈추면 다시 실전으로 돌아갈 수 없고 스타일을 새로 골라야 해요.";
       case "stopped":
-        return "멈춘 템플릿입니다. 다시 운용하려면 스타일을 새로 고르세요.";
+        return "멈춘 템플릿이에요. 다시 운용하려면 스타일을 새로 골라 주세요.";
       default:
-        return "모의 운용 중입니다. 승격 기준을 모두 채우면 실전 운용을 시작할 수 있습니다.";
+        return "모의 운용 중이에요. 승격 기준을 모두 채우면 실전 운용을 시작할 수 있어요.";
     }
   }
 
@@ -231,9 +228,9 @@ class TemplatesScreen {
     try {
       const reply = await call("POST", API.templates, { style });
       this.saveNote = null;
-      this.actionNote = reply.ok ? null : { kind: "failed", text: `${label} 템플릿을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.` };
+      this.actionNote = reply.ok ? null : { kind: "failed", text: `${label} 템플릿을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.` };
     } catch {
-      this.actionNote = { kind: "failed", text: `${label} 템플릿을 만들지 못했습니다. 서버와 연결을 확인해 주세요.` };
+      this.actionNote = { kind: "failed", text: `${label} 템플릿을 만들지 못했어요. 서버와 연결을 확인해 주세요.` };
     } finally {
       this.busy = false;
     }
@@ -245,7 +242,7 @@ class TemplatesScreen {
     const changes = changedValues(fields, this.rows);
     if (Object.keys(changes).length === 0) {
       showFieldNotes(fields, []);
-      this.show(result, { kind: "failed", text: "바꾼 값이 없습니다. 새 값 칸에 수를 넣은 뒤 저장하세요." });
+      this.show(result, { kind: "failed", text: "바꾼 값이 없어요. 새 값 칸에 수를 넣은 뒤 저장해 주세요." });
       return;
     }
     this.busy = true;
@@ -255,7 +252,7 @@ class TemplatesScreen {
       const reply = await call("POST", API.templatesAdjust, { id: entry.id, changes });
       message = saveMessage({ status: reply.status, body: reply.body }, this.rows);
     } catch {
-      message = { kind: "failed", text: "저장하지 못했습니다. 서버와 연결을 확인해 주세요." };
+      message = { kind: "failed", text: "저장하지 못했어요. 서버와 연결을 확인해 주세요." };
     }
     this.busy = false;
     save.disabled = false;
@@ -281,10 +278,15 @@ class TemplatesScreen {
       const read = await call("GET", approvalPath(number));
       const shown = (read.body ?? {}) as { summary?: unknown; fingerprint?: unknown };
       if (!read.ok || typeof shown.fingerprint !== "string") {
-        this.actionNote = { kind: "failed", text: "승인 카드를 읽지 못했습니다. 이미 처리됐거나 기한이 지났을 수 있습니다." };
+        this.actionNote = { kind: "failed", text: "승인 카드를 읽지 못했어요. 이미 처리됐거나 기한이 지났을 수 있어요." };
       } else {
         const summary = typeof shown.summary === "string" ? shown.summary : "실전 승격";
-        if (!confirm(`실전 운용을 시작할까요?\n\n${summary}\n승인 번호 ${number}\n\n${LIVE_NOTICE}`)) {
+        const yes = await confirmAction({
+          title: "실전 운용을 시작할까요?",
+          body: `${summary}\n승인 번호 ${number}\n${LIVE_NOTICE}`,
+          action: "실전 운용 시작",
+        });
+        if (!yes) {
           this.busy = false;
           promote.disabled = false;
           return;
@@ -293,11 +295,11 @@ class TemplatesScreen {
         const body = (answer.body ?? {}) as { result?: unknown; reason?: unknown };
         this.actionNote =
           answer.ok && body.result === "approved"
-            ? { kind: "saved", text: "승인했습니다. 실전 운용을 시작합니다(실제 증권사 주문은 나가지 않습니다)." }
-            : { kind: "failed", text: `승인되지 않았습니다${typeof body.reason === "string" ? `(${body.reason})` : ""}.` };
+            ? { kind: "saved", text: "승인했어요. 실전 운용을 시작해요(실제 증권사 주문은 나가지 않아요)." }
+            : { kind: "failed", text: `승인되지 않았어요${typeof body.reason === "string" ? `(${body.reason})` : ""}.` };
       }
     } catch {
-      this.actionNote = { kind: "failed", text: "승인하지 못했습니다. 서버와 연결을 확인해 주세요." };
+      this.actionNote = { kind: "failed", text: "승인하지 못했어요. 서버와 연결을 확인해 주세요." };
     }
     this.busy = false;
     await this.load();
@@ -306,16 +308,22 @@ class TemplatesScreen {
   private async stop(stop: HTMLButtonElement): Promise<void> {
     const entry = this.entry;
     if (this.busy || !entry) return;
-    if (!confirm(`${entry.id}번 템플릿의 실전 운용을 멈출까요?\n멈춘 뒤에는 다시 실전으로 돌아갈 수 없고, 스타일을 새로 골라야 합니다.`)) return;
+    const yes = await confirmAction({
+      title: `${entry.id}번 템플릿의 실전 운용을 멈출까요?`,
+      body: "멈춘 뒤에는 다시 실전으로 돌아갈 수 없고, 스타일을 새로 골라야 해요.",
+      action: "실전 운용 멈추기",
+      danger: true,
+    });
+    if (!yes) return;
     this.busy = true;
     stop.disabled = true;
     try {
       const reply = await call("POST", templateStopPath(entry.id));
       this.actionNote = reply.ok
-        ? { kind: "saved", text: "실전 운용을 멈췄습니다." }
-        : { kind: "failed", text: "멈추지 못했습니다. 이미 실전중이 아닐 수 있습니다." };
+        ? { kind: "saved", text: "실전 운용을 멈췄어요." }
+        : { kind: "failed", text: "멈추지 못했어요. 이미 실전중이 아닐 수 있어요." };
     } catch {
-      this.actionNote = { kind: "failed", text: "멈추지 못했습니다. 서버와 연결을 확인해 주세요." };
+      this.actionNote = { kind: "failed", text: "멈추지 못했어요. 서버와 연결을 확인해 주세요." };
     }
     this.busy = false;
     await this.load();

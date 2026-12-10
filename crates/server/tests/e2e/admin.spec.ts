@@ -35,7 +35,7 @@ test("규칙 화면: 업종표에 줄을 더해 저장하고 새로 고쳐도 �
   await box.locator('button[data-action="add-sector"]').click();
   await expect(box.locator('tr[data-sector="005930"]')).toContainText("반도체");
   await box.locator('button[data-action="save-config"]').click();
-  await expect(box.locator('[data-role="config-result"]')).toContainText("저장했습니다");
+  await expect(box.locator('[data-role="config-result"]')).toContainText("저장했어요");
   await page.reload();
   await expect(page.locator('[data-role="rules-config"] tr[data-sector="005930"]')).toContainText("반도체");
 });

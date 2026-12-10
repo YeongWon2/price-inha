@@ -14,7 +14,7 @@ const screens = import.meta.glob<string>(["../../web/src/keys/main.ts", "../../w
 });
 
 /** 자료 키 안내 한 줄. */
-const GUIDE = "자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣습니다";
+const GUIDE = "자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣어요";
 
 describe("옛 자료 키 안내", () => {
   it("키 화면은 자료 키를 새 칸으로 넣는다고 한 줄 안내한다", () => {

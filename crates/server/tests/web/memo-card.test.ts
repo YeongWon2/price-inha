@@ -73,7 +73,7 @@ describe("어제 메모 카드", () => {
     const { fetcher } = fakeFetch([() => json(200, []), () => json(200, [memo(1, "pending")])]);
     const card = mountMemoCard(host, fetcher);
     await card.refresh();
-    expect(host.querySelector('[data-role="empty"]')?.textContent).toContain("아직 정산된 결정 메모가 없습니다");
+    expect(host.querySelector('[data-role="empty"]')?.textContent).toContain("아직 정산된 결정 메모가 없어요");
     expect(host.querySelector('[data-role="memo-pending"]')).toBeNull();
     await card.refresh();
     expect(host.querySelector('[data-role="empty"]')).not.toBeNull();
@@ -95,7 +95,7 @@ describe("어제 메모 카드", () => {
     const { fetcher, urls } = fakeFetch([() => json(500, { error: "internal" }), () => json(200, [memo(1, "settled")])]);
     const card = mountMemoCard(host, fetcher);
     await card.refresh();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain("어제 메모를 불러오지 못했습니다");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("어제 메모를 불러오지 못했어요");
     expect(KIND_OFFICE_MEMO).toBe("office.memo");
     await card.onEvent(KIND_OFFICE_MEMO);
     expect(urls.length).toBe(2);

@@ -1,6 +1,7 @@
 // 폰 화면: 알림 켜기(웹 푸시 구독), 승인 카드, 알림 목록, 하루 정리.
 // 3D 사무실은 단추로 따로 연다(이 묶음은 3D를 불러오지 않는다).
 import { mountMenu } from "../ui/menu";
+import "../ui/parts.css";
 import "./phone.css";
 import { API, SCREEN_ROOTS, approvalPath, decidePath, type Verb } from "../paths";
 import { renderApprovalExtras } from "../ui/approval-extras";

@@ -18,8 +18,8 @@
 // - 다른 기기(`editable` 거짓)면 저장 단추가 없고 모든 칸이 잠기며(`disabled`) `notify-remote`([`REMOTE_NOTE`])가 보인다.
 // 읽기 실패: 이 묶음에 오류 줄(`LOAD_FAILED`)만 보이고 던지지 않는다.
 import { API } from "../paths";
-import { LOAD_FAILED, call, el } from "../ui/call";
-import { badge, button, card, errorLine, field, loading, table } from "../ui/parts";
+import { call, el } from "../ui/call";
+import { badge, button, card, errorLine, field, loadFailed, loading, table } from "../ui/parts";
 import {
   LOCKED_NOTE,
   LOCKED_TEXT,
@@ -202,11 +202,11 @@ export function notifyBlock(settings: NotifySettings): HTMLElement {
   return box;
 }
 
-/** 읽지 못했을 때의 묶음. */
-function failedBlock(): HTMLElement {
+/** 읽지 못했을 때의 묶음: 공통 실패 안내(다시 시도하면 이 자리를 다시 읽는다). */
+function failedBlock(root: HTMLElement): HTMLElement {
   const message = el("div", "");
   message.dataset.role = "notify-message";
-  message.append(errorLine(LOAD_FAILED));
+  message.append(loadFailed(() => void mountNotify(root)));
   return shell(message);
 }
 
@@ -214,5 +214,5 @@ function failedBlock(): HTMLElement {
 export async function mountNotify(root: HTMLElement): Promise<void> {
   root.replaceChildren(shell(loading()));
   const settings = await readSettings();
-  root.replaceChildren(settings === null ? failedBlock() : notifyBlock(settings));
+  root.replaceChildren(settings === null ? failedBlock(root) : notifyBlock(settings));
 }

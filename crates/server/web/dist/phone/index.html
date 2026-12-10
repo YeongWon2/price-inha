@@ -8,12 +8,13 @@
   <title>가격인하</title>
   <link rel="manifest" href="/phone/manifest.webmanifest">
   <link rel="icon" href="/phone/icon-192.png">
-  <script type="module" crossorigin src="/assets/phone-kcxreqme.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/menu-kc5ybrux.js">
+  <script type="module" crossorigin src="/assets/phone-hlkq97cl.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/menu-0digdtea.js">
   <link rel="modulepreload" crossorigin href="/assets/approval-extras-nqc3sg5q.js">
-  <link rel="stylesheet" crossorigin href="/assets/menu-gyo1roft.css">
+  <link rel="stylesheet" crossorigin href="/assets/menu-o8z2fjhz.css">
   <link rel="stylesheet" crossorigin href="/assets/approval-extras-dt520lmr.css">
-  <link rel="stylesheet" crossorigin href="/assets/phone-fo4mr87d.css">
+  <link rel="stylesheet" crossorigin href="/assets/phone-mir8ty8q.css">
+  <link rel="stylesheet" crossorigin href="/assets/parts-srxmvyei.css">
 </head>
 <body>
   <div id="menu" data-screen="phone"></div>
@@ -36,9 +37,9 @@
     <label class="row">6자리 확인 코드(서버 화면의 코드와 같은지 보세요)
       <input type="text" data-field="code" inputmode="numeric" maxlength="6" readonly tabindex="-1">
     </label>
-    <div class="row">
-      <button type="button" data-action="approve">승인</button>
-      <button type="button" data-action="reject">거절</button>
+    <div class="ui-choice">
+      <button type="button" class="ui-button" data-kind="default" data-action="reject">거절</button>
+      <button type="button" class="ui-button" data-kind="accent" data-action="approve">승인</button>
     </div>
     <p class="muted" data-part="result" role="status"></p>
   </section>

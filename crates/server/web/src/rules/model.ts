@@ -136,12 +136,12 @@ const MISTAKES: Readonly<Record<string, string>> = {
 
 /** 거절 까닭 글(E35 · V21). 모르는 까닭은 글자 그대로 보인다. */
 const REASONS: Readonly<Record<string, string>> = {
-  user_rejected: "거절했습니다. 규칙은 그대로입니다.",
-  already_resolved: "이미 답한 개선안입니다. 목록을 새로 읽었습니다.",
-  template_locked: "쓰는 템플릿의 값이 잠겨 있어(승격대기 · 실전중) 반영하지 않았습니다. 승인 번호는 그대로 기다립니다.",
-  fingerprint_mismatch: "승인 내용이 달라(지문 다름) 반영하지 않았습니다.",
-  not_found: "모르는 승인 번호입니다.",
-  expired: "승인 기한이 지났습니다.",
+  user_rejected: "거절했어요. 규칙은 그대로예요.",
+  already_resolved: "이미 답한 개선안이에요. 목록을 새로 읽었어요.",
+  template_locked: "쓰는 템플릿의 값이 잠겨 있어(승격대기 · 실전중) 반영하지 않았어요. 승인 번호는 그대로 기다려요.",
+  fingerprint_mismatch: "승인 내용이 달라(지문 다름) 반영하지 않았어요.",
+  not_found: "모르는 승인 번호예요.",
+  expired: "승인 기한이 지났어요.",
 };
 
 /** 상태 글. */
@@ -217,13 +217,13 @@ export function proposalRows(reply: ProposalsReply): ProposalRow[] {
 export function answerMessage(reply: AnswerReply): AnswerMessage {
   const body = isObject(reply.body) ? reply.body : {};
   if (reply.status !== 200) {
-    return { kind: "failed", text: "지금 답을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+    return { kind: "failed", text: "지금 답을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }
-  if (body.result === "applied") return { kind: "applied", text: "반영했습니다. 다음 매매부터 새 값을 씁니다." };
+  if (body.result === "applied") return { kind: "applied", text: "반영했어요. 다음 매매부터 새 값을 써요." };
   if (body.result === "cooling") {
-    return { kind: "cooling", text: "승인했습니다. 위험을 키우는 변경이라 냉각중이며 다음 거래일부터 반영됩니다." };
+    return { kind: "cooling", text: "승인했어요. 위험을 키우는 변경이라 냉각중이며 다음 거래일부터 반영돼요." };
   }
   const reason = typeof body.reason === "string" ? body.reason : "";
-  const text = REASONS[reason] ?? `반영하지 않았습니다(${reason || "까닭 모름"}).`;
+  const text = REASONS[reason] ?? `반영하지 않았어요(${reason || "까닭 모름"}).`;
   return { kind: "rejected", text };
 }

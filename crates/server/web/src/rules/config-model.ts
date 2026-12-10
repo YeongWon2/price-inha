@@ -45,7 +45,7 @@ export interface ConfigDraft {
 export const SECTOR_MAX_CHARS = 40;
 
 /** 이 컴퓨터가 아니면 보이는 안내 글. */
-export const READONLY_TEXT = "이 컴퓨터에서만 바꿀 수 있습니다";
+export const READONLY_TEXT = "이 컴퓨터에서만 바꿀 수 있어요";
 
 /** 줄 더하기 결과: 새 초안 또는 왜 더하지 않았는지(사람이 읽는 글, 비지 않는다). */
 export type AddResult = { ok: true; draft: ConfigDraft } | { ok: false; problem: string };
@@ -116,10 +116,10 @@ export function draftOf(reply: RulesConfigReply): ConfigDraft {
  */
 export function addBanned(draft: ConfigDraft, market: string, symbol: string): AddResult {
   const code = symbol.trim();
-  if (market !== "kr" && market !== "us") return { ok: false, problem: "시장은 국내 · 미국 가운데 고릅니다" };
-  if (!isSymbol(code)) return { ok: false, problem: "종목은 영문 · 숫자 · 점 · 줄표 1~32자입니다" };
+  if (market !== "kr" && market !== "us") return { ok: false, problem: "시장은 국내 · 미국 가운데 골라요" };
+  if (!isSymbol(code)) return { ok: false, problem: "종목은 영문 · 숫자 · 점 · 줄표 1~32자예요" };
   if (draft.banned.some((row) => row.market === market && row.symbol === code)) {
-    return { ok: false, problem: "이미 금지 종목에 있습니다" };
+    return { ok: false, problem: "이미 금지 종목에 있어요" };
   }
   return { ok: true, draft: { ...draft, banned: [...draft.banned, { market, symbol: code }] } };
 }
@@ -137,12 +137,12 @@ export function addSector(draft: ConfigDraft, symbol: string, sector: string): A
   const code = symbol.trim();
   const name = sector.trim();
   const length = [...name].length;
-  if (!isSymbol(code)) return { ok: false, problem: "종목은 영문 · 숫자 · 점 · 줄표 1~32자입니다" };
+  if (!isSymbol(code)) return { ok: false, problem: "종목은 영문 · 숫자 · 점 · 줄표 1~32자예요" };
   if (length < 1 || length > SECTOR_MAX_CHARS) {
-    return { ok: false, problem: `업종 이름은 1~${SECTOR_MAX_CHARS}자입니다` };
+    return { ok: false, problem: `업종 이름은 1~${SECTOR_MAX_CHARS}자예요` };
   }
   if (draft.sectors.some((row) => row.symbol === code)) {
-    return { ok: false, problem: "이미 업종이 있는 종목입니다" };
+    return { ok: false, problem: "이미 업종이 있는 종목이에요" };
   }
   return { ok: true, draft: { ...draft, sectors: [...draft.sectors, { symbol: code, sector: name }] } };
 }
@@ -176,8 +176,8 @@ export function unsectoredLine(reply: RulesConfigReply): string | null {
  */
 export function saveMessage(status: number, body: unknown): SaveMessage {
   void body;
-  if (status === 200) return { kind: "saved", text: "저장했습니다. 다음 주문 전 점검부터 씁니다" };
+  if (status === 200) return { kind: "saved", text: "저장했어요. 다음 주문 전 점검부터 써요" };
   if (status === 403) return { kind: "failed", text: `${READONLY_TEXT}` };
-  if (status === 400) return { kind: "failed", text: "값이 올바르지 않아 저장하지 않았습니다" };
-  return { kind: "failed", text: "저장하지 못했습니다. 잠시 뒤 다시 시도하세요" };
+  if (status === 400) return { kind: "failed", text: "값이 올바르지 않아 저장하지 않았어요" };
+  return { kind: "failed", text: "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요" };
 }

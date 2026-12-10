@@ -41,7 +41,7 @@ function fieldRow(row: FieldRow): HTMLTableRowElement {
     input.readOnly = true;
     input.tabIndex = -1;
     input.placeholder = "보기만";
-    input.setAttribute("aria-label", `${row.label} — 이 화면에서는 보기만 합니다`);
+    input.setAttribute("aria-label", `${row.label} — 이 화면에서는 보기만 해요`);
   } else {
     input.placeholder = row.locked ? "잠김" : "새 값";
     input.setAttribute("aria-label", `${row.label} 새 값`);
@@ -77,11 +77,11 @@ export function renderFields(rows: readonly FieldRow[]): HTMLElement {
   const riskRows = rows.filter((row) => isAdjustable(row.key));
   const otherRows = rows.filter((row) => !isAdjustable(row.key));
   if (riskRows.length > 0) {
-    risk.append(groupRow("위험 한도", "절대 상한 안에서 바꿀 수 있습니다"));
+    risk.append(groupRow("위험 한도", "절대 상한 안에서 바꿀 수 있어요"));
     for (const row of riskRows) risk.append(fieldRow(row));
   }
   if (otherRows.length > 0) {
-    other.append(groupRow("운용 방식", "이 화면에서는 보기만 합니다"));
+    other.append(groupRow("운용 방식", "이 화면에서는 보기만 해요"));
     for (const row of otherRows) other.append(fieldRow(row));
   }
   return node;

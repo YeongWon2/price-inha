@@ -30,7 +30,7 @@ test("시연 모드에서 토큰을 등록하려 하면 시연 안내가 뜨고 
   );
   await box.locator('button[data-action="messenger-register"]').click();
   expect((await sent).status()).toBe(409);
-  await expect(box.locator('[role="alert"]')).toContainText("시연 모드에서는 메신저를 쓰지 않습니다");
+  await expect(box.locator('[role="alert"]')).toContainText("시연 모드에서는 메신저를 쓰지 않아요");
   await expect(box.locator('[data-role="messenger-state"]')).toHaveAttribute("data-state", "off");
   await expect(box.locator("input#messenger-token")).toHaveValue("");
 });

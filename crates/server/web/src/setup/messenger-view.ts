@@ -19,7 +19,7 @@
 // 읽기 실패: 이 묶음에 오류 줄(`LOAD_FAILED`)만 보이고 던지지 않는다.
 import { API } from "../paths";
 import { LOAD_FAILED, call, el } from "../ui/call";
-import { badge, button, card, errorLine, field, loading } from "../ui/parts";
+import { badge, button, card, errorLine, field, loadFailed, loading } from "../ui/parts";
 import type { BadgeTone } from "../ui/parts";
 import {
   PAIRED_TEXT,
@@ -68,11 +68,11 @@ async function readStatus(): Promise<MessengerStatus | null> {
   }
 }
 
-/** 읽지 못했을 때의 묶음. */
-function failedBlock(): HTMLElement {
+/** 읽지 못했을 때의 묶음: 공통 실패 안내(다시 시도하면 이 자리를 다시 읽는다). */
+function failedBlock(root: HTMLElement): HTMLElement {
   const message = el("div", "");
   message.dataset.role = "messenger-message";
-  message.append(errorLine(LOAD_FAILED));
+  message.append(loadFailed(() => void mountMessenger(root)));
   return shell(message);
 }
 
@@ -219,5 +219,5 @@ export function messengerBlock(status: MessengerStatus): HTMLElement {
 export async function mountMessenger(root: HTMLElement): Promise<void> {
   root.replaceChildren(shell(loading()));
   const status = await readStatus();
-  root.replaceChildren(status === null ? failedBlock() : messengerBlock(status));
+  root.replaceChildren(status === null ? failedBlock(root) : messengerBlock(status));
 }

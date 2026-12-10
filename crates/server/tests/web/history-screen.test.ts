@@ -360,7 +360,7 @@ describe("히스토리 화면 · 매매", () => {
       fake.failTrades = true;
     });
     const tradesPanel = panel(main, "trades");
-    expect(pick(tradesPanel, '[role="alert"]').textContent).toContain("불러오지 못함");
+    expect(pick(tradesPanel, '[role="alert"]').textContent).toContain("불러오지 못했어요");
     expect(main.querySelector('[role="tablist"]')).not.toBeNull();
     server.failTrades = false;
     pick<HTMLButtonElement>(tradesPanel, 'button[data-action="retry"]').click();
@@ -408,7 +408,7 @@ describe("히스토리 화면 · 하루 정리", () => {
       fake.failSummary = true;
     });
     const summary = await choose(main, "summary");
-    expect(pick(summary, '[role="alert"]').textContent).toContain("불러오지 못함");
+    expect(pick(summary, '[role="alert"]').textContent).toContain("불러오지 못했어요");
     expect(panel(main, "trades").querySelector('[role="alert"]')).toBeNull();
     server.failSummary = false;
     pick<HTMLButtonElement>(summary, 'button[data-action="retry"]').click();
@@ -469,7 +469,7 @@ describe("히스토리 화면 · 승인 기록", () => {
       fake.failApprovals = true;
     });
     const approvals = await choose(main, "approvals");
-    expect(pick(approvals, '[role="alert"]').textContent).toContain("불러오지 못함");
+    expect(pick(approvals, '[role="alert"]').textContent).toContain("불러오지 못했어요");
     server.failApprovals = false;
     pick<HTMLButtonElement>(approvals, 'button[data-action="retry"]').click();
     await settle();

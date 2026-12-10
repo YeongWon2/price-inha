@@ -20,12 +20,12 @@ const SLOT_FIELDS: Record<string, string> = {
 // 공급자 이름 → 화면에 적는 말(모르는 공급자는 이름 그대로).
 const PROVIDER_LABELS: Record<string, string> = { naver_news: "네이버 뉴스 키 (뉴스 검색)" };
 const REASONS: Record<string, string> = {
-  key_rejected: "키가 맞지 않습니다",
-  unreachable: "확인할 곳에 닿지 못했습니다",
-  invalid_input: "칸을 다시 확인하세요",
-  body_too_large: "값이 너무 깁니다",
-  save_failed: "저장하지 못했습니다",
-  retired_item: "예전의 한 칸짜리 자료 키는 받지 않습니다. 자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣습니다",
+  key_rejected: "키가 맞지 않아요",
+  unreachable: "확인할 곳에 닿지 못했어요",
+  invalid_input: "칸을 다시 확인해 주세요",
+  body_too_large: "값이 너무 길어요",
+  save_failed: "저장하지 못했어요",
+  retired_item: "예전의 한 칸짜리 자료 키는 받지 않아요. 자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣어요",
 };
 
 /** 칸 이름 → 입력 칸 id. */
@@ -162,20 +162,20 @@ function wire(buttonId: string, messageId: string, item: string, fields: Fields)
             .catch(() => null)
             .then((data: { registered?: unknown; error?: unknown } | null) => {
               if (reply.ok && data && data.registered) {
-                say($message, "등록했습니다");
+                say($message, "등록했어요");
                 loadSlots();
                 return true;
               }
               if (reply.status === 401) {
-                say($message, "먼저 로그인하세요");
+                say($message, "먼저 로그인해 주세요");
               } else {
-                say($message, (data && REASONS[String(data.error)]) || "등록하지 못했습니다");
+                say($message, (data && REASONS[String(data.error)]) || "등록하지 못했어요");
               }
               return false;
             }),
         )
         .catch(() => {
-          say($message, "서버에 닿지 못했습니다");
+          say($message, "서버에 닿지 못했어요");
           return false;
         }),
     ).then(() => {

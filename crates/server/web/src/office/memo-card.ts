@@ -20,8 +20,8 @@ export const KIND_OFFICE_MEMO = "office.memo";
 /** 카드가 읽는 최근 날수(C25 `?days=7`). */
 export const MEMO_CARD_DAYS = 7;
 
-const EMPTY_TEXT = "아직 정산된 결정 메모가 없습니다. 팀이 사거나 판 결정은 5거래일 뒤 수익률과 교훈으로 정산됩니다.";
-const FAILED_TEXT = "어제 메모를 불러오지 못했습니다. 잠시 뒤 다시 읽습니다.";
+const EMPTY_TEXT = "아직 정산된 결정 메모가 없어요. 팀이 사거나 판 결정은 5거래일 뒤 수익률과 교훈으로 정산돼요.";
+const FAILED_TEXT = "어제 메모를 불러오지 못했어요. 잠시 뒤 다시 읽어요.";
 
 /** 단 카드. */
 export interface MemoCard {

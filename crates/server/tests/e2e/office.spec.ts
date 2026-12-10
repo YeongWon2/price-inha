@@ -62,7 +62,7 @@ test("팀 방: 멘션 없이 보내면 안내 글이 보인다", async ({ page }
   await page.locator(".mention-input").click();
   await page.keyboard.type("그냥 하는 말");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".compose-hint")).toHaveText("@로 담당을 부르거나 공지로 보내세요");
+  await expect(page.locator(".compose-hint")).toHaveText("@로 담당을 부르거나 공지로 보내 주세요");
 });
 
 test("공지를 보내면 공지 띠와 담당 여섯의 확인이 답함이 된다", async ({ page }) => {

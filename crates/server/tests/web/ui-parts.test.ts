@@ -73,9 +73,9 @@ describe("공통 부품", () => {
     expect(wait.getAttribute("role")).toBe("status");
     expect(wait.getAttribute("aria-busy")).toBe("true");
     expect((wait.textContent ?? "").trim().length).toBeGreaterThan(0);
-    const bad = errorLine("불러오지 못했습니다");
+    const bad = errorLine("불러오지 못했어요");
     expect(bad.getAttribute("role")).toBe("alert");
-    expect(bad.textContent).toContain("불러오지 못했습니다");
+    expect(bad.textContent).toContain("불러오지 못했어요");
   });
 
   it("어느 부품도 받은 글을 HTML로 해석하지 않는다", () => {

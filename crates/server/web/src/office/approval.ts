@@ -10,6 +10,7 @@
 
 import { approvalPath, decidePath, type Verb } from "../paths";
 import { renderApprovalExtras } from "../ui/approval-extras";
+import { choiceRow } from "../ui/parts";
 
 /** 사무실 승인 이벤트 종류. */
 export const KIND_OFFICE_APPROVAL = "office.approval";
@@ -86,11 +87,10 @@ function newCard(root: HTMLElement, number: string, fetcher: FetchLike, resync?:
   const code = document.createElement("p");
   code.className = "muted";
   code.append("내용 지문 앞 6자 ", textPart("strong", "code"));
-  const row = document.createElement("div");
-  row.className = "row";
-  row.append(
-    verbButton(root, number, "approve", fetcher, resync),
+  // 닫는 쪽(거절)이 왼쪽, 정하는 쪽(승인)이 오른쪽(작업 2026-12-10-ui-principles).
+  const row = choiceRow(
     verbButton(root, number, "reject", fetcher, resync),
+    verbButton(root, number, "approve", fetcher, resync),
   );
   const result = textPart("p", "result", "muted");
   result.setAttribute("role", "status");

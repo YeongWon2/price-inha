@@ -25,7 +25,7 @@ describe("계좌 화면 · 전체 정지 안내 글", () => {
     // 검증: V85 R14-1 F4
     const card = draw(stopped("owner_stop"));
     const text = card.textContent ?? "";
-    expect(OWNER_STOP_TEXT.startsWith("내가 전체 정지를 눌렀습니다")).toBe(true);
+    expect(OWNER_STOP_TEXT.startsWith("내가 전체 정지를 눌렀어요")).toBe(true);
     expect(text).toContain(OWNER_STOP_TEXT);
     expect(text).not.toContain(FULL_STOP_TEXT);
     expect(card.querySelectorAll(".acc-stop-text").length, "안내 글은 하나").toBe(1);

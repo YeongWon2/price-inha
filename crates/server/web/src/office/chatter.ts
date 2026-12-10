@@ -77,7 +77,7 @@ export class Chatter {
         this.remember(resp.agent, content, now);
       }
     } else if (resp.status === "failed") {
-      this.board.say(resp.agent, "답하지 못했습니다", now, "failed");
+      this.board.say(resp.agent, "답하지 못했어요", now, "failed");
     } else if (content.trim()) {
       this.board.say(resp.agent, content, now, "writing");
     } else if (resp.status === "thinking") {

@@ -12,7 +12,6 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--text);
@@ -31,7 +30,6 @@
   justify-items: start;
   margin-top: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--danger);
   border-radius: var(--radius-sm);
   background: var(--surface-sunk);
 }
@@ -51,7 +49,6 @@
   align-content: start;
   min-width: 0;
   padding: var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-sunk);
 }
@@ -92,7 +89,7 @@
 .acc-holdings td:first-child { font-weight: 600; }
 
 /* 폰 폭: 보유 표의 줄을 접어 평가 손익까지 한눈에 보인다(가로로 밀지 않는다) */
-@media (max-width: 560px) {
+@media (max-width: 767px) {
   .acc-holdings thead { display: none; }
   .acc-holdings, .acc-holdings tbody { display: block; }
   .acc-holdings tr {
@@ -115,4 +112,3 @@
 }
 
 /* 읽기 실패 */
-.acc-failed { display: grid; gap: var(--space-3); justify-items: start; }

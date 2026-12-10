@@ -33,7 +33,7 @@
 // 그린다(`GET API.notifySettings`, 계약은 그 파일).
 import { API } from "../paths";
 import { LOAD_FAILED, call, el } from "../ui/call";
-import { badge, card, emptyState, errorLine, field, loading, table, button } from "../ui/parts";
+import { badge, card, emptyState, errorLine, field, loadFailed, loading, table, button } from "../ui/parts";
 import { mountMessenger } from "./messenger-view";
 import { mountNotify } from "./notify-view";
 import { semanticLan } from "./semantic-lan";
@@ -80,7 +80,7 @@ export interface ModelRow {
 export const MARKET_LABELS: Readonly<Record<string, string>> = { kr: "국내", us: "미국" };
 
 /** 시장 줄의 안내. */
-export const MARKET_RESTART_NOTE = "시장은 켤 때 정합니다. 바꾸려면 --market 인자를 바꿔 서버를 다시 켜야 합니다.";
+export const MARKET_RESTART_NOTE = "시장은 켤 때 정해요. 바꾸려면 --market 인자를 바꿔 서버를 다시 켜야 해요.";
 
 /** 담당 id → 화면 이름. */
 export const AGENT_LABELS: Readonly<Record<string, string>> = {
@@ -93,27 +93,27 @@ export const AGENT_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** 모델 줄의 안내(고르기 표를 읽기 전 · 읽지 못했을 때의 보기 줄). */
-export const MODELS_NOTE = "지금 쓰는 담당 모델입니다. 고르기 표를 읽으면 이 자리에서 바꿀 수 있습니다.";
+export const MODELS_NOTE = "지금 쓰는 담당 모델이에요. 고르기 표를 읽으면 이 자리에서 바꿀 수 있어요.";
 
 /** 모델 목록이 비었을 때(팀을 잇지 않은 서버). */
-export const MODELS_NONE = "팀이 이어져 있지 않아 쓰는 모델이 없습니다.";
+export const MODELS_NONE = "팀이 이어져 있지 않아 쓰는 모델이 없어요.";
 
 /** 뜻 검색 주소 안내. */
-export const SEMANTIC_LOOPBACK_NOTE = "Ollama 주소는 같은 컴퓨터(127.0.0.1 · localhost)만 됩니다.";
+export const SEMANTIC_LOOPBACK_NOTE = "Ollama 주소는 같은 컴퓨터(127.0.0.1 · localhost)만 돼요.";
 
 /** 뜻 검색을 바꾸는 동안의 줄. */
 export const SEMANTIC_SAVING = "저장하는 중";
 
 /** 뜻 검색을 켠 뒤의 안내(다시 만들기는 한가할 때 서버가 한다). */
-export const SEMANTIC_REBUILD_NOTE = "켜졌습니다. 기존 기록의 뜻 색인은 한가할 때 조금씩 다시 만듭니다.";
+export const SEMANTIC_REBUILD_NOTE = "켜졌어요. 기존 기록의 뜻 색인은 한가할 때 조금씩 다시 만들어요.";
 
 /** 뜻 검색 바꾸기 실패 까닭 → 화면 글. */
 export const SEMANTIC_ERRORS: Readonly<Record<string, string>> = {
-  loopback_only: "Ollama 주소는 같은 컴퓨터(127.0.0.1 · localhost)만 됩니다. 주소를 확인하세요.",
+  loopback_only: "Ollama 주소는 같은 컴퓨터(127.0.0.1 · localhost)만 돼요. 주소를 확인해 주세요.",
   invalid_input: "주소와 모델 이름을 모두 적어 주세요.",
-  local_only: "뜻 검색 설정은 이 컴퓨터에서만 바꿀 수 있습니다.",
+  local_only: "뜻 검색 설정은 이 컴퓨터에서만 바꿀 수 있어요.",
   // (65차, 결정 34) 같은 집 다른 기기를 켜도 공인 주소 · 도메인은 받지 않는다.
-  private_only: "같은 집 다른 기기는 사설망 주소(192.168.x.x · 10.x.x.x · 172.16~31.x.x · 이름.local)만 됩니다. 주소를 확인하세요.",
+  private_only: "같은 집 다른 기기는 사설망 주소(192.168.x.x · 10.x.x.x · 172.16~31.x.x · 이름.local)만 돼요. 주소를 확인해 주세요.",
 };
 
 /** 진단 상태 → 배지 글. */
@@ -135,13 +135,13 @@ export const RESTORE_COMMAND = "price-inha restore";
 
 /** 되살리기 안내. */
 export const RESTORE_NOTE =
-  "되살리기는 이 화면에서 하지 않습니다. 서버를 끈 뒤 터미널에서 아래 명령으로 빈 폴더에 되살리고, 그 폴더로 다시 켭니다.";
+  "되살리기는 이 화면에서 하지 않아요. 서버를 끈 뒤 터미널에서 아래 명령으로 빈 폴더에 되살리고, 그 폴더로 다시 켜요.";
 
 /** 알림음 칸 이름. */
 export const SOUND_LABEL = "승인 알림음";
 
 /** 알림음 바꾸기에 실패했을 때의 글. */
-const SOUND_SAVE_FAILED = "알림음 설정을 바꾸지 못했습니다. 서버와 연결되지 않았거나 잠시 응답하지 않습니다. 다시 시도해 주세요.";
+const SOUND_SAVE_FAILED = "알림음 설정을 바꾸지 못했어요. 서버와 연결되지 않았거나 잠시 응답하지 않아요. 다시 시도해 주세요.";
 
 /** 되살린 폴더로 다시 켜는 명령. */
 const RESTART_COMMAND = "price-inha run --home <되살린 폴더>";
@@ -162,9 +162,9 @@ function block(role: string, title: string, ...body: Node[]): HTMLElement {
   return node;
 }
 
-/** 읽기에 실패한 자리. */
-function failedBlock(role: string, title: string): HTMLElement {
-  return block(role, title, errorLine(LOAD_FAILED));
+/** 읽기에 실패한 자리: 공통 실패 안내(다시 시도하면 보강 묶음을 다시 읽는다). */
+function failedBlock(role: string, title: string, retry: () => void): HTMLElement {
+  return block(role, title, loadFailed(retry));
 }
 
 /** 설정 상태 몸통으로 시장 줄을 그린다(`data-role="market"`). */
@@ -234,7 +234,7 @@ export function diagnosisTable(reply: unknown): HTMLElement {
   });
   const wrap = el("div", "setup-extra-wrap");
   wrap.append(grid);
-  return block("diagnosis", "진단", wrap, el("p", "hint", "실행 중인 서버가 아는 것만 봅니다. 더 자세히는 서버를 끈 뒤 price-inha doctor 를 실행합니다."));
+  return block("diagnosis", "진단", wrap, el("p", "hint", "실행 중인 서버가 아는 것만 봐요. 더 자세히는 서버를 끈 뒤 price-inha doctor 를 실행해요."));
 }
 
 /** 백업 설정 답(`{"repo", "recipient", "configured"}`)으로 되살리기 안내를 그린다(`data-role="restore"`). */
@@ -374,6 +374,7 @@ function swap(slot: HTMLElement, next: HTMLElement): HTMLElement {
 
 /** 자리 하나에 보강 묶음 모두를 읽어 그린다. 읽기가 실패해도 던지지 않는다. */
 export async function mountSetupExtras(root: HTMLElement): Promise<void> {
+  const again = (): void => void mountSetupExtras(root);
   const titles: Record<string, string> = { market: "시장", models: "담당 모델", semantic: "뜻 검색", diagnosis: "진단", restore: "되살리기" };
   const slots: Record<string, HTMLElement> = {};
   for (const [role, title] of Object.entries(titles)) slots[role] = block(role, title, loading());
@@ -386,23 +387,23 @@ export async function mountSetupExtras(root: HTMLElement): Promise<void> {
   const messenger = mountMessenger(messengerSlot);
   const notify = mountNotify(notifySlot);
   const status = read(API.setup).then((body) => {
-    swap(slots.market, body === null ? failedBlock("market", titles.market) : marketLine(body));
-    swap(slots.models, body === null ? failedBlock("models", titles.models) : modelsLine(body));
+    swap(slots.market, body === null ? failedBlock("market", titles.market, again) : marketLine(body));
+    swap(slots.models, body === null ? failedBlock("models", titles.models, again) : modelsLine(body));
   });
   // (57차) 보기 줄을 그린 뒤 고르기 표로 바꾼다(못 읽으면 보기 줄 그대로).
   const models = status.then(() => upgradeModels(root));
   const semantic = read(API.setupSemantic).then((body) => {
     const settings = semanticOf(body);
-    swap(slots.semantic, settings === null ? failedBlock("semantic", titles.semantic) : semanticCard(settings));
+    swap(slots.semantic, settings === null ? failedBlock("semantic", titles.semantic, again) : semanticCard(settings));
   });
   const doctor = read(API.setupDoctor).then((body) => {
-    swap(slots.diagnosis, body === null ? failedBlock("diagnosis", titles.diagnosis) : diagnosisTable(body));
+    swap(slots.diagnosis, body === null ? failedBlock("diagnosis", titles.diagnosis, again) : diagnosisTable(body));
   });
   const backup = read(API.setupBackup).then((body) => {
     const guide = swap(slots.restore, restoreGuide(body ?? {}));
     // 백업 상태를 못 읽어도 명령 안내는 그대로 보인다.
     const state = guide.querySelector('[data-role="backup-state"]');
-    if (body === null && state) state.textContent = "백업 상태를 읽지 못함";
+    if (body === null && state) state.textContent = "백업 상태를 읽지 못했어요";
   });
   await Promise.allSettled([status, semantic, doctor, backup, sound.ready, messenger, notify]);
   await models;

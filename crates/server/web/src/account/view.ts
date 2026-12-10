@@ -69,7 +69,7 @@ export function renderTeam(team: TeamReply, onRestart: () => void, onStop?: () =
 
   if (canRestart(team.state)) {
     const stop = el("div", "acc-stop");
-    const restart = button("다시 시작", "danger");
+    const restart = button("다시 시작", "accent");
     restart.dataset.action = "restart";
     restart.addEventListener("click", () => onRestart());
     // (41차 7번) 까닭에 맞는 글 하나만: 내가 정지면 그 글, 그 밖(최대 손실 · 까닭 모름)이면 지금 글.

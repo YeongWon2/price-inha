@@ -20,8 +20,8 @@
 import "../ui/admin.css";
 import "./history.css";
 import { API, tradePath } from "../paths";
-import { LOAD_FAILED, call, el } from "../ui/call";
-import { button, card, emptyState, errorLine, loading } from "../ui/parts";
+import { call, el } from "../ui/call";
+import { button, card, emptyState, errorLine, loadFailed, loading } from "../ui/parts";
 import {
   approvalRows,
   basisLines,
@@ -65,14 +65,9 @@ function withQuery(path: string, values: Record<string, string | number | null>)
   return text ? `${path}?${text}` : path;
 }
 
-/** 오류 줄과 다시 시도 단추. */
+/** 공통 실패 안내(상황 · 이유 · 해결 + 다시 시도). */
 function failed(again: () => void): HTMLElement {
-  const retry = button("다시 시도", "accent");
-  retry.dataset.action = "retry";
-  retry.addEventListener("click", again);
-  const box = el("div", "his-failed");
-  box.append(errorLine(LOAD_FAILED), retry);
-  return box;
+  return loadFailed(again);
 }
 
 /** 빈 상태 줄(`data-role="empty"`). */
@@ -192,7 +187,7 @@ class HistoryScreen {
         filterName: "state",
         role: "trades",
         head: renderHead("his-trade-cols", ["번호", "종목", "상태", "만든 시각", "판단 시각", ""]),
-        emptyText: "아직 매매가 없습니다. 팀이 종목을 논의하기 시작하면 여기에 쌓입니다.",
+        emptyText: "아직 매매가 없어요. 팀이 종목을 논의하기 시작하면 여기에 쌓여요.",
         rows: (reply) => renderTradeRows(tradeRows(reply)),
         next: (reply) => reply.next,
       },
@@ -200,7 +195,7 @@ class HistoryScreen {
     );
     this.trades.list.addEventListener("click", (event) => this.onTradeClick(event));
     panels.trades.append(
-      card("매매", this.lead("줄을 누르면 근거와 상태 흐름이 펼쳐집니다."), tradeFilter, ...this.trades.parts()),
+      card("매매", this.lead("줄을 누르면 근거와 상태 흐름이 펼쳐져요."), tradeFilter, ...this.trades.parts()),
     );
 
     const approvalFilter = renderApprovalFilter();
@@ -210,14 +205,14 @@ class HistoryScreen {
         filterName: "status",
         role: "approvals",
         head: renderHead("his-approval-cols", ["승인 번호", "결과", "요약", "시각"]),
-        emptyText: "아직 승인 요청이 없습니다.",
+        emptyText: "아직 승인 요청이 없어요.",
         rows: (reply) => renderApprovalRows(approvalRows(reply)),
         next: (reply) => reply.next,
       },
       approvalFilter,
     );
     panels.approvals.append(
-      card("승인 기록", this.lead("요약의 비밀 값은 가려져 있습니다."), approvalFilter, ...this.approvals.parts()),
+      card("승인 기록", this.lead("요약의 비밀 값은 가려져 있어요."), approvalFilter, ...this.approvals.parts()),
     );
 
     panels.summary.append(card("하루 정리", this.datePicker(), this.summaryBody));
@@ -343,7 +338,7 @@ class HistoryScreen {
       node.hidden = toggle.getAttribute("aria-expanded") !== "true";
     } catch {
       toggle.setAttribute("aria-expanded", "false");
-      wait.replaceChildren(errorLine("근거를 불러오지 못했습니다. 줄을 다시 눌러 주세요."));
+      wait.replaceChildren(errorLine("근거를 불러오지 못했어요. 줄을 다시 눌러 주세요."));
     }
   }
 }

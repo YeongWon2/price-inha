@@ -5,16 +5,16 @@
 // 화면 계약(시험이 고르는 표시, 카드 · 표는 view.ts):
 // - 띄우면 세션을 얻고(`POST /api/session`) 팀 상태(`GET /api/team`)와 계좌(`GET /api/account`)를 읽어 그린다.
 // - 모의계좌 안내(`data-role="paper-notice"`, `PAPER_NOTICE`)는 읽기 전 · 읽은 뒤 · 읽기 실패 · 어느 팀 상태에서도 보인다.
-// - 전체 정지일 때만 `button[data-action="restart"]`가 있다. 누르면 `window.confirm(RESTART_CONFIRM)`을 묻고, 예일 때만
+// - 전체 정지일 때만 `button[data-action="restart"]`가 있다. 누르면 화면 안 확인 창(`ui/dialog.ts`, [닫기][다시 시작])으로 묻고, 예일 때만
 //   `POST /api/team/restart`(몸통 없음)를 보낸다. 결과(`restartText`)는 `data-role="restart-result"`(`role="status"`)에
 //   보이고, 그 뒤 팀 상태와 계좌를 다시 읽는다. 아니오면 아무것도 보내지 않는다.
 // - (40차 2번, 결정 25) 전체 정지가 아니면 팀 상태 카드에 `button[data-action="stop"]`(view.ts `renderStop`)이 있다.
-//   누르면 `window.confirm(STOP_CONFIRM)`을 묻고, 예일 때만 `POST /api/team/stop`(몸통 없음)을 보낸다. 성공(`stopText`)은
+//   누르면 화면 안 확인 창([닫기][전체 정지])으로 묻고, 예일 때만 `POST /api/team/stop`(몸통 없음)을 보낸다. 성공(`stopText`)은
 //   `data-role="stop-result"`(`role="status"`)에, 실패는 `data-role="stop-error"`(`role="alert"`, `stopText`의 거절 글)에
 //   보이고, 어느 쪽이든 그 뒤 팀 상태와 계좌를 다시 읽는다(전체 정지면 단추 대신 "다시 시작"이 보인다). 아니오면
 //   아무것도 보내지 않는다. 결과 · 오류 줄은 다시 그려도 남는다.
-// - 읽기(팀 상태 · 계좌 가운데 하나라도)에 실패하면 `role="alert"` 오류 줄(LOAD_FAILED)과 `button[data-action="retry"]`,
-//   다시 시도하면 둘을 다시 읽는다.
+// - 읽기(팀 상태 · 계좌 가운데 하나라도)에 실패하면 공통 실패 안내(`[data-role="load-failed"]`, `ui/parts.ts`
+//   `loadFailed`)가 보이고, 다시 시도하면 둘을 다시 읽는다.
 // - 실시간: 같은 출처의 `/ws`(`ws:` · `wss:`)를 열고 `REFRESH_KINDS`의 이벤트를 받으면 둘을 다시 읽는다. 이와 별개로
 //   `REFRESH_MS`마다 둘을 다시 읽는다.
 // - 가볍게: 화면이 숨겨져 있으면(`document.hidden`) 간격 다시 읽기를 쉬고, 다시 보이면 곧바로 한 번 읽는다.
@@ -22,13 +22,17 @@
 import "../ui/admin.css";
 import "./account.css";
 import { API } from "../paths";
-import { LOAD_FAILED, call, el } from "../ui/call";
-import { button, errorLine, loading } from "../ui/parts";
+import { call, el } from "../ui/call";
+import { confirmAction } from "../ui/dialog";
+import { loadFailed, loading } from "../ui/parts";
 import {
   REFRESH_KINDS,
   REFRESH_MS,
   RESTART_CONFIRM,
+  RESTART_TITLE,
   STOP_CONFIRM,
+  STOP_LABEL,
+  STOP_TITLE,
   restartResult,
   restartText,
   stopResult,
@@ -113,20 +117,18 @@ class AccountScreen {
   }
 
   private renderFailed(): void {
-    const retry = button("다시 시도", "accent");
-    retry.dataset.action = "retry";
-    retry.addEventListener("click", () => {
-      this.renderLoading();
-      void this.refresh();
-    });
-    const box = el("div", "acc-failed");
-    box.append(errorLine(LOAD_FAILED), retry);
-    this.body.replaceChildren(box);
+    this.body.replaceChildren(
+      loadFailed(() => {
+        this.renderLoading();
+        void this.refresh();
+      }),
+    );
   }
 
   /** 확인 한 번 뒤에만 다시 시작을 보낸다(R3-3 · R14-1: 사람이 화면에서 누르고 확인하는 것이 승인이다). */
   private async restart(): Promise<void> {
-    if (this.restarting || !window.confirm(RESTART_CONFIRM)) return;
+    if (this.restarting) return;
+    if (!(await confirmAction({ title: RESTART_TITLE, body: RESTART_CONFIRM, action: "다시 시작" }))) return;
     this.restarting = true;
     for (const node of this.body.querySelectorAll<HTMLButtonElement>('button[data-action="restart"]')) node.disabled = true;
     try {
@@ -147,7 +149,8 @@ class AccountScreen {
 
   /** (40차 2번) 확인 한 번 뒤에만 전체 정지를 보낸다. 결과든 오류든 그 뒤 팀 상태와 계좌를 다시 읽는다. */
   private async stop(): Promise<void> {
-    if (this.stopping || !window.confirm(STOP_CONFIRM)) return;
+    if (this.stopping) return;
+    if (!(await confirmAction({ title: STOP_TITLE, body: STOP_CONFIRM, action: STOP_LABEL, danger: true }))) return;
     this.stopping = true;
     lockButtons(this.body, "stop", true);
     try {

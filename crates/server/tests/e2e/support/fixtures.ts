@@ -78,7 +78,7 @@ export async function openWithSession(page: Page, path: string): Promise<void> {
 export async function ensureTemplate(page: Page): Promise<void> {
   await page.goto("/templates/");
   // 목록을 다 읽을 때까지(빈 상태 글이나 지금 쓰는 템플릿 가운데 하나가 보일 때까지) 기다린 뒤 고른다.
-  await expect(page.getByText(/아직 고른 템플릿이 없습니다|지금 쓰는 템플릿/).first()).toBeVisible();
+  await expect(page.getByText(/아직 고른 템플릿이 없어요|지금 쓰는 템플릿/).first()).toBeVisible();
   if ((await page.getByText("지금 쓰는 템플릿").count()) === 0) {
     await page.getByRole("button", { name: "단타" }).click();
     await expect(page.getByText("지금 쓰는 템플릿")).toBeVisible();

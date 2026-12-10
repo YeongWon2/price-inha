@@ -23,20 +23,20 @@ export const MODEL_CUSTOM = "__custom__";
 export const MODEL_CUSTOM_LABEL = "직접 입력";
 
 /** 비용 안내. */
-export const MODELS_COST_NOTE = "비싼 모델은 하루 AI 호출 상한과 비용에 영향을 줍니다.";
+export const MODELS_COST_NOTE = "비싼 모델은 하루 AI 호출 상한과 비용에 영향을 줘요.";
 
 /** 언제 쓰이나 안내. */
-export const MODELS_APPLY_NOTE = "바꾼 모델은 다시 켜지 않아도 다음 AI 턴부터 쓰입니다. 도는 논의는 시작할 때의 모델로 끝납니다.";
+export const MODELS_APPLY_NOTE = "바꾼 모델은 다시 켜지 않아도 다음 AI 턴부터 쓰여요. 도는 논의는 시작할 때의 모델로 끝나요.";
 
 /** 다른 기기 안내. */
-export const MODELS_REMOTE_NOTE = "담당 모델은 이 컴퓨터에서만 바꿀 수 있습니다.";
+export const MODELS_REMOTE_NOTE = "담당 모델은 이 컴퓨터에서만 바꿀 수 있어요.";
 
 /** 저장 안내. */
-export const MODELS_SAVED = "저장했습니다. 다음 AI 턴부터 쓰입니다.";
+export const MODELS_SAVED = "저장했어요. 다음 AI 턴부터 쓰여요.";
 
 /** 바꾸기 실패 까닭 → 화면 글. */
 export const MODELS_ERRORS: Readonly<Record<string, string>> = {
-  invalid_input: "모델 이름은 영문 소문자 · 숫자 · '-' · '.'로 쓰고, 첫 글자는 영문이나 숫자, 64자까지입니다.",
+  invalid_input: "모델 이름은 영문 소문자 · 숫자 · '-' · '.'로 쓰고, 첫 글자는 영문이나 숫자, 64자까지예요.",
   local_only: MODELS_REMOTE_NOTE,
 };
 

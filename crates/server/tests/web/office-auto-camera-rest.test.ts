@@ -26,7 +26,7 @@ describe("자동 카메라와 따라가기", () => {
     mountToolbar(stage, () => undefined, true);
     expect(button.dataset.resting).toBe("true");
     expect(button.title).toBe(AUTO_CAMERA_REST_HINT);
-    expect(AUTO_CAMERA_REST_HINT).toBe("내 캐릭터를 따라가는 중에는 자동 카메라가 쉽니다");
+    expect(AUTO_CAMERA_REST_HINT).toBe("내 캐릭터를 따라가는 중에는 자동 카메라가 쉬어요");
     expect(button.getAttribute("aria-pressed"), "동작은 그대로").toBe("true");
     expect(button.textContent).toBe("자동 카메라 켜짐");
   });

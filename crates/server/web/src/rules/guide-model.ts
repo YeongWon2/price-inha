@@ -34,7 +34,7 @@ export const GUIDE_TITLE = "팀 지침(AI가 배운 것)";
 
 /** 1층 규칙과 다르다는 한 줄. */
 export const LAYER_NOTE =
-  "AI가 복기 · 실수 · 결정 메모에서 스스로 배운 참고입니다. 위의 규칙과 달리 승인 없이 바뀌고, 주문은 언제나 위의 규칙 검사를 그대로 거칩니다.";
+  "AI가 복기 · 실수 · 결정 메모에서 스스로 배운 참고예요. 위의 규칙과 달리 승인 없이 바뀌고, 주문은 언제나 위의 규칙 검사를 그대로 거쳐요.";
 
 /** 종류의 쉬운 말. */
 export const KIND_LABEL: Readonly<Record<GuidelineKind, string>> = {
@@ -81,10 +81,10 @@ export function usesText(row: GuidelineView): string {
 
 /** 내린 까닭(서버 기계 글자) → 쉬운 말. */
 const RETIRED_WHY: Readonly<Record<string, string>> = {
-  merged: "겹치는 지침과 합쳤습니다",
-  poor_win_rate: "익절 비율이 낮아 내렸습니다",
-  unused: "오래 쓰이지 않아 내렸습니다",
-  blocking_trades: "매매를 너무 막아 내렸습니다",
+  merged: "겹치는 지침과 합쳤어요",
+  poor_win_rate: "익절 비율이 낮아 내렸어요",
+  unused: "오래 쓰이지 않아 내렸어요",
+  blocking_trades: "매매를 너무 막아 내렸어요",
   person: "사람이 끔",
 };
 
@@ -103,9 +103,9 @@ export interface RetireMessage {
 /** 끄기 응답(상태 · 본문)을 결과 글로 바꾼다. 상태 0은 연결 실패다. */
 export function retireMessage(status: number, body: unknown): RetireMessage {
   void body;
-  if (status === 200) return { kind: "ok", text: "지침을 껐습니다." };
-  if (status === 0) return { kind: "failed", text: "서버와 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
-  if (status === 403) return { kind: "failed", text: "지침은 이 컴퓨터에서만 끌 수 있습니다." };
-  if (status === 404) return { kind: "failed", text: "그 지침이 없습니다. 목록을 다시 읽었습니다." };
-  return { kind: "failed", text: "지침을 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+  if (status === 200) return { kind: "ok", text: "지침을 껐어요." };
+  if (status === 0) return { kind: "failed", text: "서버와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  if (status === 403) return { kind: "failed", text: "지침은 이 컴퓨터에서만 끌 수 있어요." };
+  if (status === 404) return { kind: "failed", text: "그 지침이 없어요. 목록을 다시 읽었어요." };
+  return { kind: "failed", text: "지침을 끄지 못했어요. 잠시 뒤 다시 시도해 주세요." };
 }

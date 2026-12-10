@@ -317,7 +317,7 @@ describe("규칙 화면 · 못 읽음 · 경로 · 가벼움", () => {
         if (which === "rules") fake.failRules = true;
         else fake.failProposals = true;
       });
-      expect(pick(main, '[role="alert"]').textContent).toContain("불러오지 못함");
+      expect(pick(main, '[role="alert"]').textContent).toContain("불러오지 못했어요");
       server.failRules = false;
       server.failProposals = false;
       click(main, 'button[data-action="retry"]');

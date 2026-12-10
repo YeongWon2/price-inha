@@ -96,6 +96,6 @@ describe("히스토리 · 결정 메모 탭", () => {
     await tab.settled();
     expect(urls.length).toBe(2);
     expect(panel.querySelector('[role="alert"]')).toBeNull();
-    expect(panel.querySelector('[data-role="empty"]')?.textContent).toContain("아직 결정 메모가 없습니다");
+    expect(panel.querySelector('[data-role="empty"]')?.textContent).toContain("아직 결정 메모가 없어요");
   });
 });

@@ -47,7 +47,7 @@ export function createMePick(
       });
       if (!reply.ok) throw new Error(`나 바꾸기 거절 ${reply.status}`);
       const me = parseMeLook(await reply.json());
-      if (me === null) throw new Error("나 바꾸기 답의 모양이 틀립니다");
+      if (me === null) throw new Error("나 바꾸기 답의 모양이 틀려요");
       return me;
     },
     applied: keep,

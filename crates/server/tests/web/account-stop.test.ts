@@ -3,6 +3,10 @@
 // `POST /api/team/stop`을 보냄, 결과 줄과 다시 읽기, 실패면 오류 줄(409 · 500 · 못 보냄), 화면 모델(canStop ·
 // stopResult · stopText), 경로 표.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { confirmAction } from "../../web/src/ui/dialog";
+
+// 되돌리기 어려운 일은 화면 안 확인 창(`ui/dialog.ts`)으로 묻는다(작업 2026-12-10-ui-principles): 그 창의 답을 시험이 정한다.
+vi.mock("../../web/src/ui/dialog", () => ({ confirmAction: vi.fn(async () => true) }));
 import { SCREEN_PATHS } from "../../web/src/paths";
 import type { AccountReply, TeamReply } from "../../web/src/account/model";
 import {
@@ -134,11 +138,11 @@ describe("계좌 화면 · 전체 정지 단추", () => {
   it("확인을 거절하면 아무것도 보내지 않는다", async () => {
     // 검증: V85 R14-1
     const main = await open(team("operating", "trade"));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.mocked(confirmAction).mockClear().mockResolvedValue(false);
     pick<HTMLButtonElement>(main, 'button[data-action="stop"]').click();
     await settle();
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(STOP_CONFIRM);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ body: STOP_CONFIRM }));
     expect(server.count("POST", "/api/team/stop")).toBe(0);
     expect(main.querySelector('button[data-action="restart"]')).toBeNull();
   });
@@ -146,20 +150,20 @@ describe("계좌 화면 · 전체 정지 단추", () => {
   it("확인 한 번 뒤에 몸통 없이 정지를 보내고, 결과를 보이고 다시 읽어 '다시 시작'만 보인다", async () => {
     // 검증: V85 R14-1 F4 C2
     const main = await open(team("operating", "trade"));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const confirm = vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     const teamReads = server.count("GET", "/api/team");
     const accountReads = server.count("GET", "/api/account");
     pick<HTMLButtonElement>(main, 'button[data-action="stop"]').click();
     await settle();
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(STOP_CONFIRM);
-    expect(confirm).not.toHaveBeenCalledWith(RESTART_CONFIRM);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ body: STOP_CONFIRM }));
+    expect(confirm).not.toHaveBeenCalledWith(expect.objectContaining({ body: RESTART_CONFIRM }));
     const posts = server.calls.filter((call) => call.method === "POST" && call.path === "/api/team/stop");
     expect(posts.length).toBe(1);
     expect(posts[0].body === null || posts[0].body === undefined || posts[0].body === "").toBe(true);
     const result = pick(main, '[data-role="stop-result"]');
     expect(result.getAttribute("role")).toBe("status");
-    expect(result.textContent).toContain("전체 정지했습니다");
+    expect(result.textContent).toContain("전체 정지했어요");
     expect(server.count("GET", "/api/team")).toBeGreaterThan(teamReads);
     expect(server.count("GET", "/api/account")).toBeGreaterThan(accountReads);
     expect(pick(main, '[data-role="team-state"]').textContent).toContain("전체 정지");
@@ -172,14 +176,14 @@ describe("계좌 화면 · 전체 정지 단추", () => {
     const main = await open(team("resting"), (fake) => {
       fake.stopReply = { status: 409, body: { error: "already_stopped" } };
     });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     const teamReads = server.count("GET", "/api/team");
     pick<HTMLButtonElement>(main, 'button[data-action="stop"]').click();
     await settle();
     const error = pick(main, '[data-role="stop-error"]');
     expect(error.getAttribute("role")).toBe("alert");
-    expect(error.textContent).toContain("전체 정지하지 못했습니다");
-    expect(error.textContent).toContain("이미 전체 정지입니다");
+    expect(error.textContent).toContain("전체 정지하지 못했어요");
+    expect(error.textContent).toContain("이미 전체 정지예요");
     expect(server.count("GET", "/api/team")).toBeGreaterThan(teamReads);
   });
 
@@ -189,12 +193,12 @@ describe("계좌 화면 · 전체 정지 단추", () => {
       const main = await open(team("operating"), (fake) => {
         fake.stopReply = reply;
       });
-      vi.spyOn(window, "confirm").mockReturnValue(true);
+      vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
       pick<HTMLButtonElement>(main, 'button[data-action="stop"]').click();
       await settle();
       const error = pick(main, '[data-role="stop-error"]');
       expect(error.getAttribute("role")).toBe("alert");
-      expect(error.textContent).toContain("전체 정지하지 못했습니다");
+      expect(error.textContent).toContain("전체 정지하지 못했어요");
       expect(main.querySelectorAll('button[data-action="stop"]').length, "단추는 남는다").toBe(1);
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
@@ -216,20 +220,20 @@ describe("계좌 화면 · 전체 정지 모델", () => {
     // 검증: V85 E4
     expect(stopResult(200, { state: "full_stop" })).toEqual({ kind: "stopped", state: "full_stop" });
     expect(stopText(stopResult(200, { state: "full_stop" }))).toBe(
-      `전체 정지했습니다 — 지금 상태: ${teamStateText("full_stop")}`,
+      `전체 정지했어요 — 지금 상태: ${teamStateText("full_stop")}`,
     );
-    expect(stopResult(409, { error: "already_stopped" })).toEqual({ kind: "refused", reason: "이미 전체 정지입니다" });
+    expect(stopResult(409, { error: "already_stopped" })).toEqual({ kind: "refused", reason: "이미 전체 정지예요" });
     expect(stopResult(400, { error: "x", message: "까닭 글" })).toEqual({ kind: "refused", reason: "까닭 글" });
-    expect(stopResult(500, { error: "internal" })).toEqual({ kind: "refused", reason: "서버가 받지 않았습니다" });
-    expect(stopResult(0, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았습니다" });
-    expect(stopText({ kind: "refused", reason: "이미 전체 정지입니다" })).toBe(
-      "전체 정지하지 못했습니다 — 이미 전체 정지입니다",
+    expect(stopResult(500, { error: "internal" })).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });
+    expect(stopResult(0, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });
+    expect(stopText({ kind: "refused", reason: "이미 전체 정지예요" })).toBe(
+      "전체 정지하지 못했어요 — 이미 전체 정지예요",
     );
   });
 
   it("확인 글은 막히는 것 · 계속 도는 것 · 다시 시작하는 곳을 말한다", () => {
     // 검증: V85 F4 R14-1
-    expect(STOP_CONFIRM).toContain("새 주문이 모두 막힙니다");
+    expect(STOP_CONFIRM).toContain("새 주문이 모두 막혀요");
     expect(STOP_CONFIRM).toContain("손절은 계속");
     expect(STOP_CONFIRM).toContain("다시 시작은 이 화면에서만");
   });

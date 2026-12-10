@@ -26,8 +26,6 @@
 .tpl-notice, .ui-card > .tpl-notice {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--text-muted);
   border-radius: var(--radius-sm);
   background: var(--surface-sunk);
   color: var(--text);
@@ -101,9 +99,8 @@
 .tpl-revisions { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
 .tpl-revision {
   padding: var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-sunk);
 }
 .tpl-revision-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
 .tpl-revision-at { color: var(--text-muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
@@ -123,10 +120,9 @@
 .tpl-change[data-widened="true"] .tpl-after { color: var(--warning); font-weight: 700; }
 
 /* 읽기 실패 */
-.tpl-failed { display: grid; gap: var(--space-3); justify-items: start; }
 
 /* 폰 폭: 값 표는 줄마다 접는다(가로로 밀지 않는다). */
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .tpl-fields thead { display: none; }
   .tpl-fields, .tpl-fields tbody { display: block; width: 100%; }
   .tpl-fields .tpl-group, .tpl-fields .tpl-group th { display: block; }

@@ -167,7 +167,7 @@ describe("금지 종목 · 업종표 화면 모델 · 저장 · 경고", () => {
     // 검증: R7-3 E57 C3 C16
     const saved = saveMessage(200, reply());
     expect(saved.kind).toBe("saved");
-    expect(saved.text).toContain("저장했습니다");
+    expect(saved.text).toContain("저장했어요");
     const remote = saveMessage(403, { error: "loopback_only" });
     expect(remote.kind).toBe("failed");
     expect(remote.text).toContain(READONLY_TEXT);

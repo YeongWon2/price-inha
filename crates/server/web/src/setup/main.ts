@@ -64,32 +64,32 @@ function byId(id: string): HTMLInputElement {
   var ITEM_LABELS: Record<string, string> = { broker: "증권사 키", ai: "AI 연결", symbols: "지켜볼 종목" };
   // 등록 실패 까닭 → 화면에 적는 말.
   var REASONS: Record<string, string> = {
-    "key_rejected": "키가 맞지 않습니다. 값을 확인하세요.",
-    "retired_item": "예전의 한 칸짜리 자료 키는 받지 않습니다. 자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣습니다.",
-    "unreachable": "확인할 서버에 닿지 않습니다. 잠시 뒤에 다시 하세요.",
-    "invalid_input": "입력이 잘못됐습니다. 빈 칸이나 너무 짧은 값이 없는지 확인하세요.",
-    "too_many_attempts": "시도가 너무 많습니다. 잠시 뒤에 다시 하세요.",
-    "fixed_by_argument": "종목을 실행 인자로 줘서 이 화면에서는 바꿀 수 없습니다.",
-    "save_failed": "저장하지 못했습니다. 보관 폴더를 확인하세요.",
-    "cli_not_installed": "그 경로에 Claude Code CLI가 없습니다. 실행 파일 경로를 확인하세요.",
-    "cli_too_old": "Claude Code CLI 버전이 너무 낮습니다. 업데이트한 뒤 다시 확인하세요.",
-    "cli_not_logged_in": "로그인돼 있지 않습니다. 터미널에서 claude auth login 을 실행한 뒤 다시 확인하세요.",
-    "cli_not_subscription": "구독으로 로그인돼 있지 않습니다(API 키로 로그인돼 있습니다). 구독 계정으로 다시 로그인하세요.",
-    "cli_unchecked": "확인하지 못했습니다(시간 초과 · 읽지 못함). 잠시 뒤에 다시 확인하세요.",
-    "cli_work_dir_not_empty": "보관 폴더의 cli-work 폴더가 비어 있지 않아 CLI를 쓰지 않습니다. 안의 것을 옮기거나 지운 뒤 다시 확인하세요.",
-    "shutting_down": "서버가 꺼지는 중입니다. 다시 켠 뒤에 고르세요."
+    "key_rejected": "키가 맞지 않아요. 값을 확인해 주세요.",
+    "retired_item": "예전의 한 칸짜리 자료 키는 받지 않아요. 자료 키는 DART · ECOS · FRED · 네이버 칸으로 넣어요.",
+    "unreachable": "확인할 서버에 닿지 않아요. 잠시 뒤에 다시 해 주세요.",
+    "invalid_input": "입력이 잘못됐어요. 빈 칸이나 너무 짧은 값이 없는지 확인해 주세요.",
+    "too_many_attempts": "시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.",
+    "fixed_by_argument": "종목을 실행 인자로 줘서 이 화면에서는 바꿀 수 없어요.",
+    "save_failed": "저장하지 못했어요. 보관 폴더를 확인해 주세요.",
+    "cli_not_installed": "그 경로에 Claude Code CLI가 없어요. 실행 파일 경로를 확인해 주세요.",
+    "cli_too_old": "Claude Code CLI 버전이 너무 낮아요. 업데이트한 뒤 다시 확인해 주세요.",
+    "cli_not_logged_in": "로그인돼 있지 않아요. 터미널에서 claude auth login 을 실행한 뒤 다시 확인해 주세요.",
+    "cli_not_subscription": "구독으로 로그인돼 있지 않아요(API 키로 로그인돼 있어요). 구독 계정으로 다시 로그인해 주세요.",
+    "cli_unchecked": "확인하지 못했어요(시간 초과 · 읽지 못함). 잠시 뒤에 다시 확인해 주세요.",
+    "cli_work_dir_not_empty": "보관 폴더의 cli-work 폴더가 비어 있지 않아 CLI를 쓰지 않아요. 안의 것을 옮기거나 지운 뒤 다시 확인해 주세요.",
+    "shutting_down": "서버가 꺼지는 중이에요. 다시 켠 뒤에 골라 주세요."
   };
 
   // 마지막 CLI 확인 결과(설정 상태의 ai.cli)를 글자로.
   var CLI_STATES: Record<string, string> = {
-    "logged_in": "구독으로 로그인돼 있습니다.",
-    "not_installed": "설치되지 않았습니다(그 경로에 실행 파일이 없습니다).",
-    "too_old": "버전이 너무 낮습니다. 업데이트하세요.",
-    "not_logged_in": "로그인돼 있지 않습니다. 터미널에서 claude auth login 을 실행하세요.",
-    "not_subscription": "구독이 아닙니다(API 키로 로그인돼 있습니다).",
-    "unchecked": "확인하지 못했습니다(시간 초과 · 읽지 못함).",
-    "checking": "확인하는 중입니다…",
-    "work_dir_not_empty": "보관 폴더의 cli-work 폴더가 비어 있지 않아 쓰지 않습니다(안의 것은 지우지 않았습니다)."
+    "logged_in": "구독으로 로그인돼 있어요.",
+    "not_installed": "설치되지 않았어요(그 경로에 실행 파일이 없어요).",
+    "too_old": "버전이 너무 낮아요. 업데이트해 주세요.",
+    "not_logged_in": "로그인돼 있지 않아요. 터미널에서 claude auth login 을 실행해 주세요.",
+    "not_subscription": "구독이 아니에요(API 키로 로그인돼 있어요).",
+    "unchecked": "확인하지 못했어요(시간 초과 · 읽지 못함).",
+    "checking": "확인하는 중이에요…",
+    "work_dir_not_empty": "보관 폴더의 cli-work 폴더가 비어 있지 않아 쓰지 않아요(안의 것은 지우지 않았어요)."
   };
 
   var lastSeq: number | null = null;      // 마지막으로 받은 이벤트 번호. 아직 없으면 null(지금부터 받는다).
@@ -157,13 +157,13 @@ function byId(id: string): HTMLInputElement {
     var state = payload ? payload.state : "";
     var text = "시세 상태를 알 수 없음";
     var kind = "warn";
-    if (state === "no_broker_key") { text = "증권사 키가 없음 (시세를 받지 않습니다)"; kind = "bad"; }
-    else if (state === "setup_required") { text = "필수 설정이 필요함 (시작하지 않았습니다)"; kind = "bad"; }
-    else if (state === "request_rejected") { text = "증권사가 요청을 거절함 (종목을 확인하세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }
+    if (state === "no_broker_key") { text = "증권사 키가 없음 (시세를 받지 않아요)"; kind = "bad"; }
+    else if (state === "setup_required") { text = "필수 설정이 필요함 (시작하지 않았어요)"; kind = "bad"; }
+    else if (state === "request_rejected") { text = "증권사가 요청을 거절함 (종목을 확인해 주세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }
     else if (state === "demo") { text = "시연 (가짜 시세)"; kind = "warn"; }
     else if (state === "live") { text = "증권사 시세"; kind = "ok"; }
-    else if (state === "connecting") { text = "증권사에 연결 중 (아직 받은 시세가 없습니다)"; kind = "warn"; }
-    else if (state === "broker_rejected") { text = "증권사가 키를 받지 않음 (키나 허용 IP를 확인하세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }
+    else if (state === "connecting") { text = "증권사에 연결 중 (아직 받은 시세가 없어요)"; kind = "warn"; }
+    else if (state === "broker_rejected") { text = "증권사가 키를 받지 않음 (키나 허용 IP를 확인해 주세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }
     else if (state === "broker_unreachable") { text = "증권사에 닿지 않음 (간격을 늘려 다시 시도 중)"; kind = "bad"; }
     setText($feed, text);
     $feed.className = kind;
@@ -253,8 +253,8 @@ function byId(id: string): HTMLInputElement {
     var symbols = Array.isArray(status.symbols) ? status.symbols : [];
     var fixed = status.symbols_source === "argument";
     setText($symbolsNow, symbols.length === 0 ? "" :
-      "지금 종목: " + symbols.join(", ") + (fixed ? " (실행 인자로 줘서 여기서는 바꿀 수 없습니다)" :
-        status.symbols_source === "demo" ? " (시연용 기본 종목 — 종목을 등록하면 그것으로 바뀝니다)" : ""));
+      "지금 종목: " + symbols.join(", ") + (fixed ? " (실행 인자로 줘서 여기서는 바꿀 수 없어요)" :
+        status.symbols_source === "demo" ? " (시연용 기본 종목 — 종목을 등록하면 그것으로 바뀌어요)" : ""));
     showView(status.started === true, status.demo === true);
     // (결정 36) 체험 폴더면 가짜로 도는 자리마다 체험판 안내 줄.
     placeTrialNotes(document, status);
@@ -361,7 +361,7 @@ function byId(id: string): HTMLInputElement {
   function showRejected(payload: Data) {
     var list = payload && Array.isArray(payload.symbols) ? payload.symbols : [];
     setText($rejectedText, list.length === 0 ? "" :
-      "증권사가 거절한 종목 (빼고 받는 중 · 종목을 확인하세요): " + list.join(", "));
+      "증권사가 거절한 종목 (빼고 받는 중 · 종목을 확인해 주세요): " + list.join(", "));
     $rejected.hidden = list.length === 0;
   }
 
@@ -393,9 +393,9 @@ function byId(id: string): HTMLInputElement {
           var reason = result.data && typeof result.data.error === "string" ? result.data.error : "";
           var text = REASONS[reason];
           if (!text) {
-            text = result.status === 401 ? "세션이 끝났습니다. 화면을 새로 고치세요."
-              : result.status === 403 ? "이 컴퓨터에서 연 화면에서만 등록할 수 있습니다."
-              : "등록하지 못했습니다.";
+            text = result.status === 401 ? "세션이 끝났어요. 화면을 새로 고쳐 주세요."
+              : result.status === 403 ? "이 컴퓨터에서 연 화면에서만 등록할 수 있어요."
+              : "등록하지 못했어요.";
           }
           setText($message, text);
           $message.className = "msg bad";
@@ -403,7 +403,7 @@ function byId(id: string): HTMLInputElement {
         loadSetup();
       })
       .catch(function () {
-        setText($message, "서버에 닿지 않습니다.");
+        setText($message, "서버에 닿지 않아요.");
         $message.className = "msg bad";
       })
       .then(function () {
@@ -467,15 +467,15 @@ function byId(id: string): HTMLInputElement {
       .then(function (result: Data) {
         var data = result.data;
         if (result.ok && data && data.registered === true) {
-          setText($message, "AI 연결이 갖춰졌습니다");
+          setText($message, "AI 연결이 갖춰졌어요");
           $message.className = "msg ok";
         } else if (result.ok && data && data.registered === false) {
-          setText($message, "API 키를 골랐습니다. 아래에 API 키를 등록하세요.");
+          setText($message, "API 키를 골랐어요. 아래에 API 키를 등록해 주세요.");
           $message.className = "msg warn";
         } else {
           var reason = data && typeof data.error === "string" ? data.error : "";
-          setText($message, REASONS[reason] || (result.status === 401 ? "세션이 끝났습니다. 화면을 새로 고치세요."
-            : result.status === 403 ? "이 컴퓨터에서 연 화면에서만 고를 수 있습니다." : "고르지 못했습니다."));
+          setText($message, REASONS[reason] || (result.status === 401 ? "세션이 끝났어요. 화면을 새로 고쳐 주세요."
+            : result.status === 403 ? "이 컴퓨터에서 연 화면에서만 고를 수 있어요." : "고르지 못했어요."));
           $message.className = "msg bad";
         }
         aiPicked = false;
@@ -489,7 +489,7 @@ function byId(id: string): HTMLInputElement {
         loadSetup();
       })
       .catch(function () {
-        setText($message, "서버에 닿지 않습니다.");
+        setText($message, "서버에 닿지 않아요.");
         $message.className = "msg bad";
       })
       .then(function () { if ($button) { $button.disabled = false; } });
@@ -502,7 +502,7 @@ function byId(id: string): HTMLInputElement {
     $button.addEventListener("click", function () {
       var parsed = parseAiLimit(byId("f-ai-limit").value);
       if (!parsed.ok) {
-        setText($message, "1 이상 정수를 넣거나 비워 두세요.");
+        setText($message, "1 이상 정수를 넣거나 비워 주세요.");
         $message.className = "msg bad";
         return;
       }
@@ -521,18 +521,18 @@ function byId(id: string): HTMLInputElement {
           return reply.json().catch(function () { return null; }).then(function (data: Data) {
             if (reply.ok) {
               setText(byId("ai-limit-now"), formatAiLimit(readAiLimit(data)));
-              setText($message, "저장했습니다");
+              setText($message, "저장했어요");
               $message.className = "msg ok";
               byId("f-ai-limit").value = "";
             } else {
-              setText($message, reply.status === 403 ? "이 컴퓨터에서 연 화면에서만 바꿀 수 있습니다."
-                : reply.status === 400 ? "1 이상 정수를 넣거나 비워 두세요." : "저장하지 못했습니다.");
+              setText($message, reply.status === 403 ? "이 컴퓨터에서 연 화면에서만 바꿀 수 있어요."
+                : reply.status === 400 ? "1 이상 정수를 넣거나 비워 주세요." : "저장하지 못했어요.");
               $message.className = "msg bad";
             }
           });
         })
         .catch(function () {
-          setText($message, "서버에 닿지 않습니다.");
+          setText($message, "서버에 닿지 않아요.");
           $message.className = "msg bad";
         })
         .then(function () { $button.disabled = false; });
@@ -618,13 +618,13 @@ function byId(id: string): HTMLInputElement {
           return reply.json().catch(function () { return null; }).then(function (data: Data) {
             if (reply.ok && data) {
               showBackup(data);
-              setText($message, "저장했습니다");
+              setText($message, "저장했어요");
             } else {
-              setText($message, "저장소 이름(소유자/이름)이나 공개키(age1…)를 확인하세요");
+              setText($message, "저장소 이름(소유자/이름)이나 공개키(age1…)를 확인해 주세요");
             }
           });
         })
-        .catch(function () { setText($message, "서버에 닿지 못했습니다"); })
+        .catch(function () { setText($message, "서버에 닿지 못했어요"); })
         .then(function () { $button.disabled = false; });
     });
     loadBackup();
@@ -705,16 +705,16 @@ function byId(id: string): HTMLInputElement {
               setText($value, data.access_key);
               $once.hidden = false;
               hideTimer = setTimeout(hideAccessKey, ACCESS_KEY_SHOW_MS);
-              setText($message, "만들었습니다 (1분 뒤 화면에서 지웁니다)");
+              setText($message, "만들었어요 (1분 뒤 화면에서 지워요)");
               loadAccess();
             } else if (reply.status === 403) {
-              setText($message, "이 컴퓨터에서만 만들 수 있습니다");
+              setText($message, "이 컴퓨터에서만 만들 수 있어요");
             } else {
-              setText($message, "만들지 못했습니다");
+              setText($message, "만들지 못했어요");
             }
           });
         })
-        .catch(function () { setText($message, "서버에 닿지 못했습니다"); })
+        .catch(function () { setText($message, "서버에 닿지 못했어요"); })
         .then(function () { $button.disabled = false; });
     });
     byId("b-access-log").addEventListener("click", loadAccess);
@@ -737,6 +737,7 @@ function byId(id: string): HTMLInputElement {
     byId("open-setup").addEventListener("click", function () { openSetup(null); });
     byId("close-setup").addEventListener("click", closeSetup);
     byId("fix-symbols").addEventListener("click", function () { openSetup("f-symbols"); });
+    byId("empty-symbols").addEventListener("click", function () { openSetup("f-symbols"); });
     byId("fix-broker").addEventListener("click", function () { openSetup("f-client-id"); });
     var $button = byId("b-symbols");
     var $message = byId("m-symbols");

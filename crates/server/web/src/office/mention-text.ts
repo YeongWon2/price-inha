@@ -16,13 +16,13 @@ export interface Member {
 export type Piece = { kind: "text"; text: string } | { kind: "mention"; agent: string; name: string };
 
 /** 멘션 없는 팀 방 글에 보이는 안내(E44 · 4b2). */
-export const NO_MENTION_HINT = "@로 담당을 부르거나 공지로 보내세요";
+export const NO_MENTION_HINT = "@로 담당을 부르거나 공지로 보내 주세요";
 
 /** 멘션한 이름이 명단에 없을 때 보낸 사람에게만 보이는 안내(E43 · 4d1, 원본 글 그대로). */
-export const NO_MATCH_HINT = "지목한 상대가 이 방에 없어 아무도 답하지 않았습니다.";
+export const NO_MATCH_HINT = "지목한 상대가 이 방에 없어 아무도 답하지 않았어요.";
 
 /** `@` 목록에 맞는 담당이 없을 때의 줄. */
-export const MENTION_EMPTY = "해당하는 담당이 없습니다";
+export const MENTION_EMPTY = "해당하는 담당이 없어요";
 
 /** 이름 → 보낼 글의 멘션 `@[이름]`(이름 속 `\` `[` `]` 앞에 `\`). */
 export function mentionTag(name: string): string {

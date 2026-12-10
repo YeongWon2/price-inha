@@ -66,7 +66,7 @@ function removeCell(action: string, label: string, onClick: () => void): HTMLTab
 /** 금지 종목 표(비었으면 빈 상태 글). */
 function bannedTable(state: ConfigState, handlers: ConfigHandlers): HTMLElement {
   const rows = state.draft.banned;
-  if (rows.length === 0) return marked(emptyState("금지 종목이 없습니다."), "no-banned");
+  if (rows.length === 0) return marked(emptyState("금지 종목이 없어요."), "no-banned");
   const editable = state.reply.editable;
   const node = marked(table(editable ? ["시장", "종목", ""] : ["시장", "종목"], []), "banned");
   node.classList.add("rul-cfg-table");
@@ -82,7 +82,7 @@ function bannedTable(state: ConfigState, handlers: ConfigHandlers): HTMLElement 
 /** 업종표(비었으면 빈 상태 글). */
 function sectorTable(state: ConfigState, handlers: ConfigHandlers): HTMLElement {
   const rows = state.draft.sectors;
-  if (rows.length === 0) return marked(emptyState("업종표가 비어 있습니다. 업종을 모르는 종목은 사지 않습니다."), "no-sectors");
+  if (rows.length === 0) return marked(emptyState("업종표가 비어 있어요. 업종을 모르는 종목은 사지 않아요."), "no-sectors");
   const editable = state.reply.editable;
   const node = marked(table(editable ? ["종목", "업종", ""] : ["종목", "업종"], []), "sectors");
   node.classList.add("rul-cfg-table");
@@ -166,7 +166,7 @@ function heading(text: string): HTMLElement {
 export function renderConfig(state: ConfigState, handlers: ConfigHandlers): HTMLElement {
   const editable = state.reply.editable;
   const parts: Node[] = [
-    el("p", "rul-hint", "금지 종목은 사지 않고, 업종표에 없는 종목도 사지 않습니다. 저장하면 다음 주문 전 점검부터 씁니다."),
+    el("p", "rul-hint", "금지 종목은 사지 않고, 업종표에 없는 종목도 사지 않아요. 저장하면 다음 주문 전 점검부터 써요."),
   ];
   const warning = unsectoredLine(state.reply);
   if (warning !== null) parts.push(marked(el("p", "rul-cfg-warn", warning), "unsectored"));
@@ -186,7 +186,7 @@ export function renderConfig(state: ConfigState, handlers: ConfigHandlers): HTML
 /** 이 묶음만 읽지 못했을 때의 묶음(카드 하나, `[data-role="config-load-failed"]`). */
 export function renderConfigFailed(): HTMLElement {
   const note = marked(
-    el("p", "rul-cfg-failed", "금지 종목 · 업종표를 불러오지 못했습니다. 잠시 뒤 화면을 다시 열어 주세요."),
+    el("p", "rul-cfg-failed", "금지 종목 · 업종표를 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요."),
     "config-load-failed",
   );
   return marked(card(TITLE, note), "rules-config");

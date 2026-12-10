@@ -160,7 +160,7 @@ describe("규칙 화면 · 금지 종목 · 업종표 · 보기", () => {
     // 검증: R7-3 C3 C16 M6
     const main = await open(config({ editable: false }));
     const box = group(main);
-    expect(pick(box, '[data-role="config-readonly"]').textContent).toContain("이 컴퓨터에서만 바꿀 수 있습니다");
+    expect(pick(box, '[data-role="config-readonly"]').textContent).toContain("이 컴퓨터에서만 바꿀 수 있어요");
     expect(pick(box, '[data-role="sectors"] tr[data-sector="000660"]').textContent).toContain("반도체");
     for (const action of ["add-banned", "remove-banned", "add-sector", "remove-sector", "save-config"]) {
       expect(box.querySelector(`button[data-action="${action}"]`), action).toBeNull();
@@ -210,7 +210,7 @@ describe("규칙 화면 · 금지 종목 · 업종표 · 고치기", () => {
       ],
     });
     box = group(main);
-    expect(pick(box, '[data-role="config-result"]').textContent).toContain("저장했습니다");
+    expect(pick(box, '[data-role="config-result"]').textContent).toContain("저장했어요");
     expect(box.querySelector('[data-role="unsectored"]'), "답한 값의 경고로 다시 그린다").toBeNull();
     expect(box.querySelector('[data-role="config-error"]')).toBeNull();
   });

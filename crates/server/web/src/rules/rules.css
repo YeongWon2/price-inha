@@ -24,7 +24,7 @@
   font-weight: 600;
 }
 .rul-changed { background: var(--accent-soft); color: var(--text); }
-.rul-cooling { border: 1px solid var(--warning); color: var(--text); }
+.rul-cooling { color: var(--text); }
 .rul-rules tr[data-changed="true"] .rul-now { font-weight: 700; }
 
 /* 절대 상한 */
@@ -41,7 +41,6 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-sunk);
   font-size: var(--font-size-sm);
@@ -54,11 +53,9 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
 }
-.rul-proposal[data-state="proposed"] { border-left: 3px solid var(--warning); }
 .rul-proposal-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 .rul-mistake { color: var(--text); font-size: var(--font-size-sm); }
 .rul-risk { color: var(--text-muted); font-size: var(--font-size-sm); }
@@ -77,14 +74,13 @@
 .rul-result[data-tone="rejected"], .rul-result[data-tone="failed"] { color: var(--danger); font-weight: 600; }
 
 /* 읽기 실패 */
-.rul-failed { display: grid; gap: var(--space-3); justify-items: start; }
 
 /* 금지 종목 · 업종표(35차) */
 .rul-cfg-holder { min-width: 0; }
 .rul-cfg-holder > .ui-card { margin: 0; min-width: 0; }
 
 /* 폰 폭: 규칙 표는 줄마다 접는다(가로로 밀지 않는다). */
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .rul-rules thead { display: none; }
   .rul-rules, .rul-rules tbody { display: block; width: 100%; }
   .rul-rules tr[data-key] {
@@ -101,5 +97,4 @@
   .rul-rules .rul-cap { grid-area: cap; align-self: start; }
   .rul-rules .rul-cap[aria-label] { display: none; }
   .rul-change-name { min-width: 0; width: 100%; }
-  .rul-proposal-foot .ui-button { flex: 1 1 0; }
 }

@@ -8,7 +8,6 @@
   display: flex;
   gap: var(--space-1);
   padding: var(--space-1);
-  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface-sunk);
   width: fit-content;
@@ -44,7 +43,7 @@
 .his-select, .his-date { width: auto; min-width: 10em; }
 
 /* 목록(머리 줄과 같은 격자) */
-.his-table { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.his-table { min-width: 0; overflow: hidden; }
 .his-list { margin: 0; padding: 0; list-style: none; }
 .his-head, .his-row {
   display: grid;
@@ -95,7 +94,6 @@ button.his-row:hover { background: var(--surface-sunk); }
 .his-items-scores { flex-direction: column; gap: 2px; }
 .his-items-facts > .his-item {
   padding: 0 var(--space-2);
-  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface-sunk);
   font-size: var(--font-size-sm);
@@ -115,17 +113,16 @@ button.his-row:hover { background: var(--surface-sunk); }
 /* 하루 정리 */
 .his-summary { display: grid; gap: var(--space-3); }
 .his-summary-date { margin: 0; font-size: var(--font-size-lg); font-weight: 700; }
-.his-summary-part { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.his-summary-part { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-sunk); }
 .his-summary-title { margin: 0 0 var(--space-1); color: var(--text-muted); font-size: var(--font-size-sm); font-weight: 700; }
 .his-summary-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* 더 보기 · 빈 상태 · 읽기 실패 */
 .his-foot:not(:empty) { display: flex; justify-content: center; margin-top: var(--space-3); }
 .his-list-body > .ui-empty { padding: var(--space-4); }
-.his-failed { display: grid; gap: var(--space-3); justify-items: start; }
 
 /* 폰 폭: 목록 줄은 두 단으로 접고, 근거는 한 단으로 쌓는다. */
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .his-tabs { width: 100%; }
   .his-tab { flex: 1 0 auto; padding: 0 var(--space-3); }
   .his-head { display: none; }

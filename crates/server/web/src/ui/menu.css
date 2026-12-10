@@ -39,11 +39,11 @@
   transition: background-color .15s ease, color .15s ease;
 }
 .app-menu a:hover { background: var(--surface-sunk); color: var(--text); }
-.app-menu a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.app-menu a[aria-current="page"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
 .app-menu a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app-menu a[aria-current="page"]:focus-visible { outline-color: var(--text); }
 
-@media (max-width: 480px) {
+@media (max-width: 767px) {
   .app-menu { padding: var(--space-2) var(--space-3); gap: 2px; }
   .app-menu a { padding: 0 10px; }
 }

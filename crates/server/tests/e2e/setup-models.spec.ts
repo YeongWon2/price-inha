@@ -17,7 +17,7 @@ test("담당 모델: 직접 입력으로 저장하면 새로 고쳐도 남고, �
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/setup/models") && r.request().method() === "POST");
   await box.locator('button[data-action="save-models"]').click();
   expect((await saved).ok()).toBe(true);
-  await expect(box.locator('[data-role="models-result"]')).toContainText("저장했습니다");
+  await expect(box.locator('[data-role="models-result"]')).toContainText("저장했어요");
   await openSettings(page);
   const again = page.locator('[data-role="models"] tr[data-agent="scout"]');
   await expect(again.locator("select")).toHaveValue("__custom__");

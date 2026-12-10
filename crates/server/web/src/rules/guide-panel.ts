@@ -102,7 +102,7 @@ export class GuidePanel {
     } else {
       const retry = button("다시 시도");
       retry.dataset.action = "retry-guidelines";
-      const failed = "팀 지침을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+      const failed = "팀 지침을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.";
       body.push(marked("p", "rul-guide-failed", "guidelines-load-failed", failed), retry);
     }
     if (this.result) {
@@ -116,7 +116,7 @@ export class GuidePanel {
   private listParts(reply: GuidelinesReply): Node[] {
     const parts: Node[] = [];
     if (reply.active.length === 0) {
-      const empty = emptyState("아직 배운 지침이 없습니다. 복기 · 실수 · 결정 메모에서 같은 것이 되풀이되면 생깁니다.");
+      const empty = emptyState("아직 배운 지침이 없어요. 복기 · 실수 · 결정 메모에서 같은 것이 되풀이되면 생겨요.");
       empty.dataset.role = "no-guidelines";
       parts.push(empty);
     } else {
@@ -125,7 +125,7 @@ export class GuidePanel {
       parts.push(list);
     }
     if (!reply.editable) {
-      parts.push(marked("p", "rul-guide-readonly", "guidelines-readonly", "지침 끄기는 이 컴퓨터에서만 할 수 있습니다."));
+      parts.push(marked("p", "rul-guide-readonly", "guidelines-readonly", "지침 끄기는 이 컴퓨터에서만 할 수 있어요."));
     }
     if (reply.retired.length > 0) {
       const folded = marked("details", "rul-guide-retired", "guidelines-retired");

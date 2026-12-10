@@ -12,7 +12,7 @@
 //   답 결과 `[data-role="answer-result"]`(`data-tone`=문구 종류). 승인 · 거절 단추
 //   `button[data-action="approve"]` · `button[data-action="reject"]`는 답할 수 있는 줄(`canAnswer`)에만 있다.
 import { el } from "../ui/call";
-import { badge, button, table, type BadgeTone } from "../ui/parts";
+import { badge, button, choiceRow, table, type BadgeTone } from "../ui/parts";
 import type { AnswerMessage, ProposalRow, ProposalState, RuleRow } from "./model";
 
 /** 개선안 상태 배지 색. */
@@ -89,7 +89,7 @@ function changeList(row: ProposalRow): HTMLElement {
     if (change.widened) line.append(badge("넓힘", "warning"));
     list.append(line);
   }
-  if (row.changes.length === 0) list.append(el("li", "rul-change-empty", "바뀐 칸을 읽을 수 없습니다"));
+  if (row.changes.length === 0) list.append(el("li", "rul-change-empty", "바뀐 칸을 읽을 수 없어요"));
   return list;
 }
 
@@ -107,11 +107,11 @@ function proposalRow(row: ProposalRow, note: AnswerMessage | undefined): HTMLEle
   item.append(head, changeList(row));
   const foot = el("div", "rul-proposal-foot");
   if (row.canAnswer) {
-    const approve = button("승인", "accent");
+    const approve = button("승인");
     approve.dataset.action = "approve";
-    const reject = button("거절", "danger");
+    const reject = button("거절");
     reject.dataset.action = "reject";
-    foot.append(approve, reject);
+    foot.append(choiceRow(reject, approve));
   }
   const result = el("p", "rul-result");
   result.dataset.role = "answer-result";

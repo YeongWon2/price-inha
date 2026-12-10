@@ -23,7 +23,7 @@ test("설정 화면 알림 묶음에 팀 논의 줄이 폰 칸 없이 보이고 
   );
   await box.locator('button[data-action="notify-save"]').click();
   expect((await saved).ok()).toBe(true);
-  await expect(box.locator('[data-role="notify-message"]')).toContainText("저장했습니다");
+  await expect(box.locator('[data-role="notify-message"]')).toContainText("저장했어요");
 
   await openSettings(page);
   const again = page.locator('[data-role="notify"] tr[data-role="notify-talk"]');

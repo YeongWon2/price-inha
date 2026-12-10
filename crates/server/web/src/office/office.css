@@ -1,7 +1,7 @@
 /* 사무실 화면 모양. 위 줄 · 채팅 · 목록은 공통 토큰(ui/tokens.css)을 쓰고(server 26차 5번), 3D 층(이름표 · 말풍선 · 줄 · 자막)은 원본 고정 색 그대로다. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-  font-family: var(--font-sans); font-size: var(--font-size-md); line-height: 1.45; }
+  font-family: var(--font-sans); font-size: var(--font-size-md); line-height: var(--line-md); word-break: keep-all; overflow-wrap: break-word; }
 #app { display: flex; flex-direction: column; height: 100%; }
 #bar { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4) 0 0; border-bottom: 1px solid var(--border);
   background: var(--surface); box-shadow: var(--shadow-sm); position: relative; z-index: 10; }
@@ -31,11 +31,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #chat { width: 388px; max-width: 45vw; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); }
 #chat-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--border); }
 #chat-tabs button { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-#chat-tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#chat-tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 #chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .msg { max-width: 92%; padding: 6px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; }
 /* 23차 8번: 내 글은 오른쪽 녹색 말풍선(흰 글자), 담당 글 · 논의 줄은 왼쪽에 굵은 이름 + 글, 기다림은 `○○: 생각 중` 한 줄. */
-.msg.me { align-self: flex-end; background: #4e745b; color: #fff; border-radius: 12px 12px 3px 12px; }
+.msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-radius: 12px 12px 3px 12px; }
 .msg.agent { align-self: flex-start; background: var(--bg); border-radius: 12px 12px 12px 3px; }
 .msg .who { display: block; font-size: 12px; color: var(--text-muted); }
 .msg .who strong { color: var(--text); font-weight: 700; font-size: 13px; }
@@ -50,7 +50,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #chat-to-wrap { grid-column: 1 / -1; font-size: 13px; color: var(--text-muted); }
 #chat-input { resize: none; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
 #chat-form[aria-disabled="true"] { opacity: .6; }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   /* 좁은 폭: 메뉴가 위 줄 첫 줄을 다 쓰고(안에서만 가로로 민다), 제목 · 연결 · 단추는 그 아래 줄. */
   #bar { flex-wrap: wrap; row-gap: 0; padding: 0 var(--space-3) var(--space-2); }
   #bar #menu { flex: 1 0 100%; margin: 0 calc(var(--space-3) * -1); border-bottom: 1px solid var(--border); }
@@ -81,10 +81,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .approval-card h2 { font-size: 14px; margin: 0 0 4px; }
 .approval-card p { margin: 4px 0; white-space: pre-wrap; }
 .approval-card .muted { color: var(--text-muted); font-size: 13px; }
-.approval-card .row { display: flex; gap: 8px; }
-.approval-card button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
-.approval-card button[data-verb="approve"] { background: var(--success); border-color: var(--success); color: var(--on-accent); }
-.approval-card button[data-verb="reject"] { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 
 /* 20차: 방 이름표 · 담당 외형 고르기 */
 #bar #view-toggle { margin-left: 0; }
@@ -98,7 +94,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .looks-agents { display: flex; flex-wrap: wrap; gap: 6px; }
 .looks-agents button, .looks-head button { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 999px;
   padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-.looks-agents button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.looks-agents button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 .looks-note { min-height: 1.2em; margin: 8px 0; color: var(--text-muted); font-size: 13px; }
 .looks-group h3 { margin: 10px 0 6px; font-size: 13px; color: var(--text-muted); }
 .looks-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
@@ -183,7 +179,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .mention-option { padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--font-size-sm); color: var(--text); }
 .mention-option.active, .mention-option:hover { background: var(--accent-soft); color: var(--accent); }
 .mention-empty { padding: var(--space-1) var(--space-2); font-size: var(--font-size-sm); color: var(--text-muted); }
-.notice-band { align-self: stretch; display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--warning); border-left-width: 4px; background: var(--surface-sunk); }
+.notice-band { align-self: stretch; display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunk); }
 .notice-tag { justify-self: start; font-size: 11px; font-weight: 700; color: var(--warning); }
 .notice-text { white-space: pre-wrap; word-break: break-word; color: var(--text); }
 .notice-acks { display: flex; flex-wrap: wrap; gap: 4px; }

@@ -48,9 +48,9 @@ describe("팀 상태", () => {
 
   it("오늘 매매할지 쉴지와 쉬는 이유(F1-6)", () => {
     // 검증: V86 F1-6
-    expect(planText(team("operating", "trade"))).toBe("오늘 매매합니다");
-    expect(planText(team("resting", "rest", "변동성이 너무 큼"))).toBe("오늘 쉽니다");
-    expect(planText(team("resting"))).toBe("오늘 할 일을 아직 정하지 않았습니다");
+    expect(planText(team("operating", "trade"))).toBe("오늘 매매해요");
+    expect(planText(team("resting", "rest", "변동성이 너무 큼"))).toBe("오늘 쉬어요");
+    expect(planText(team("resting"))).toBe("오늘 할 일을 아직 정하지 않았어요");
     expect(restReason(team("resting", "rest", "변동성이 너무 큼"))).toBe("변동성이 너무 큼");
     expect(restReason(team("operating", "trade"))).toBeNull();
     expect(restReason(team("resting"))).toBeNull();
@@ -156,22 +156,22 @@ describe("다시 시작 결과", () => {
     // 검증: V85 R3-3 R14-1 E9
     const done = restartResult(200, { state: "resting" });
     expect(done).toEqual({ kind: "restarted", state: "resting", notice: null });
-    expect(restartText(done)).toBe("다시 시작했습니다 — 지금 상태: 쉼");
+    expect(restartText(done)).toBe("다시 시작했어요 — 지금 상태: 쉼");
 
     const noticed = restartResult(200, { state: "resting", notice: "템플릿을 먼저 고르세요" });
     expect(noticed).toEqual({ kind: "restarted", state: "resting", notice: "템플릿을 먼저 고르세요" });
-    expect(restartText(noticed)).toBe("다시 시작했습니다 — 지금 상태: 쉼 · 템플릿을 먼저 고르세요");
+    expect(restartText(noticed)).toBe("다시 시작했어요 — 지금 상태: 쉼 · 템플릿을 먼저 고르세요");
 
     const waiting = restartResult(200, { state: "needs_approval", number: "A-0042" });
     expect(waiting).toEqual({ kind: "needs_approval", number: "A-0042" });
-    expect(restartText(waiting)).toBe("승인이 필요합니다 — 승인 번호 A-0042");
+    expect(restartText(waiting)).toBe("승인이 필요해요 — 승인 번호 A-0042");
 
     const keys = restartResult(409, { error: "keys_required", message: "증권사 키와 AI 키를 먼저 다시 등록해야 합니다" });
     expect(keys).toEqual({ kind: "refused", reason: "증권사 키와 AI 키를 먼저 다시 등록해야 합니다" });
-    expect(restartText(keys)).toBe("다시 시작하지 못했습니다 — 증권사 키와 AI 키를 먼저 다시 등록해야 합니다");
+    expect(restartText(keys)).toBe("다시 시작하지 못했어요 — 증권사 키와 AI 키를 먼저 다시 등록해야 합니다");
 
-    expect(restartResult(409, { error: "not_stopped" })).toEqual({ kind: "refused", reason: "팀이 멈춰 있지 않습니다" });
-    expect(restartResult(500, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았습니다" });
+    expect(restartResult(409, { error: "not_stopped" })).toEqual({ kind: "refused", reason: "팀이 멈춰 있지 않아요" });
+    expect(restartResult(500, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });
   });
 });
 
@@ -179,7 +179,7 @@ describe("화면 상수", () => {
   it("모의계좌 안내 · 다시 읽는 간격 · 다시 읽게 하는 이벤트 종류", () => {
     // 검증: V86 R3-1
     expect(PAPER_NOTICE).toContain("모의계좌");
-    expect(PAPER_NOTICE).toContain("실제 주문은 나가지 않습니다");
+    expect(PAPER_NOTICE).toContain("실제 주문은 나가지 않아요");
     expect(REFRESH_MS).toBe(10_000);
     expect(REFRESH_KINDS.length).toBeGreaterThan(0);
   });
