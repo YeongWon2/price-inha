@@ -78,7 +78,22 @@ export function mountMemoCard(root: HTMLElement, fetcher: Fetcher): MemoCard {
   const card = node("div", "memo-card");
   card.dataset.role = "memo-card";
   const body = node("div", "memo-body");
-  card.append(node("h2", "memo-title", "어제 메모"), body);
+  const title = node("h2", "memo-title", "어제 메모");
+  // 폰에서는 접혀 있다(office.css): 제목을 누르거나 Enter · Space 로 펼치고 접는다.
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+  title.setAttribute("aria-expanded", "false");
+  const toggle = (): void => {
+    title.setAttribute("aria-expanded", String(card.classList.toggle("open")));
+  };
+  title.addEventListener("click", toggle);
+  title.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      toggle();
+    }
+  });
+  card.append(title, body);
   root.replaceChildren(card);
   const url = `${API.memos}?days=${MEMO_CARD_DAYS}`;
 

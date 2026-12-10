@@ -84,3 +84,15 @@ td.setup-diag-text { white-space: normal; overflow-wrap: anywhere; min-width: 12
 
 /* (결정 36) 체험판 안내 줄: 시연에서 가짜로 도는 자리 바로 앞. */
 .trial-note { color: var(--warning); font-size: var(--font-size-sm); margin: var(--space-1) 0 var(--space-3); }
+
+/* 폰: 담당별 모델 표는 줄마다 쌓아 고르기 칸이 화면 폭 안에 들어가게, 시세 표는 통화 · 받은 시각을 숨겨
+   종목 · 현재가 · 거래량만 옆으로 밀지 않고 보이게 한다(작업 2026-12-10-mobile-layout). */
+@media (max-width: 760px) {
+  [data-role="models"] .ui-table thead { display: none; }
+  [data-role="models"] .ui-table, [data-role="models"] .ui-table tbody,
+  [data-role="models"] .ui-table tr, [data-role="models"] .ui-table td { display: block; width: 100%; }
+  [data-role="models"] .ui-table tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  [data-role="models"] .ui-table td { border-bottom: 0; padding: var(--space-1) 0; }
+  [data-role="models"] select, [data-role="models"] input { width: 100%; max-width: 100%; min-width: 0; }
+  .wrap th:nth-child(n + 4), .wrap td:nth-child(n + 4) { display: none; }
+}

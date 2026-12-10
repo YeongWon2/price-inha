@@ -55,9 +55,24 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   #bar { flex-wrap: wrap; row-gap: 0; padding: 0 var(--space-3) var(--space-2); }
   #bar #menu { flex: 1 0 100%; margin: 0 calc(var(--space-3) * -1); border-bottom: 1px solid var(--border); }
   #bar strong { padding-left: 0; border-left: 0; }
-  #main { flex-direction: column; }
-  #chat { width: auto; max-width: none; height: 45%; border-left: 0; border-top: 1px solid var(--border); }
+  /* 폰: 한 화면에 가두지 않고 페이지 전체가 내려간다. 담당 목록은 잘리지 않고, 대화 칸은 화면의 절반 넘게,
+     입력칸은 화면 아래에 붙어 늘 보인다(작업 2026-12-10-mobile-layout). 높이는 주소창을 뺀 dvh 로 잰다. */
+  html, body { height: auto; }
+  #app { height: auto; min-height: 100dvh; padding-bottom: var(--chat-form-h); }
+  #main { flex: none; flex-direction: column; }
+  #light { flex: none; overflow: visible; }
+  #stage { flex: none; height: 45dvh; min-height: 260px; }
+  #chat { width: auto; max-width: none; height: auto; border-left: 0; border-top: 1px solid var(--border); }
+  #chat-log { flex: none; min-height: 55dvh; }
+  #chat-form { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; height: var(--chat-form-h);
+    background: var(--surface); box-shadow: var(--shadow-sm); }
+  /* 어제 메모는 제목만 두고 접는다(제목을 누르면 펼친다). 대화 칸에 자리를 먼저 준다. */
+  .memo-card:not(.open) .memo-body { display: none; }
+  .memo-card .memo-title { cursor: pointer; margin: 0; }
+  .memo-card .memo-title::after { content: " ▾"; color: var(--text-muted); font-size: var(--font-size-sm); }
+  .memo-card.open .memo-title::after { content: " ▴"; }
 }
+:root { --chat-form-h: 112px; }
 
 /* 승인 카드(10c 14번): 폰 카드와 같은 내용 · 같은 길. 카드가 없으면 자리를 차지하지 않는다. */
 #approvals:empty { display: none; }

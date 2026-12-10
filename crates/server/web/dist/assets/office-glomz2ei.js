@@ -4025,7 +4025,21 @@ function mountMemoCard(root, fetcher) {
 	const card = node("div", "memo-card");
 	card.dataset.role = "memo-card";
 	const body = node("div", "memo-body");
-	card.append(node("h2", "memo-title", "어제 메모"), body);
+	const title = node("h2", "memo-title", "어제 메모");
+	title.tabIndex = 0;
+	title.setAttribute("role", "button");
+	title.setAttribute("aria-expanded", "false");
+	const toggle = () => {
+		title.setAttribute("aria-expanded", String(card.classList.toggle("open")));
+	};
+	title.addEventListener("click", toggle);
+	title.addEventListener("keydown", (event) => {
+		if (event.key === "Enter" || event.key === " ") {
+			event.preventDefault();
+			toggle();
+		}
+	});
+	card.append(title, body);
 	root.replaceChildren(card);
 	const url = `${API.memos}?days=7`;
 	const refresh = async () => {
@@ -4689,7 +4703,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-bxy7gps2.js");
+		const { webglAvailable, createScene } = await import("./scene3d-dxava3r1.js");
 		return {
 			webglAvailable,
 			createScene
