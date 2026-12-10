@@ -20,8 +20,8 @@ import type { Rect } from "./speech";
 import type { Walker } from "./smalltalk";
 import { facingYaw } from "./furniture";
 import type { AgentLook, OfficeMap } from "./scene3d";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 const TILE_PX = 32;
 const WALK_SPEED = 150 / TILE_PX;      // 칸/초 (원본 walk 150px/s — 걷기 클립이 미끄러지지 않는 빠르기)

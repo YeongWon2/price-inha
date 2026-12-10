@@ -7,8 +7,8 @@
 
 import * as THREE from "three";
 import { instance, loadGltf } from "./gltf";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 /** 원본 자산이 놓인 같은 출처 경로(앞부분). */
 export const ASSET_DIR = "/office/deskrpg/";

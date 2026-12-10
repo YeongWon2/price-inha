@@ -375,7 +375,7 @@ impl Ctx<'_> {
         p.set(format!("FPW_{m}"), fpw.clone());
         p.set(format!("FPE_{m}"), fpe.clone());
         p.set(format!("LINTF_{m}"), wp.lint.join(" "));
-        for (unit, label) in [("tsc", "3w 화면 형 검사 (tsc)"), ("lint", "3l 화면 린트 (eslint)")] {
+        for (unit, label) in [("tsc", "3w 화면 형 검사 (tsc)"), ("lint", "3l 화면 린트")] {
             let key = format!("{}_{m}", unit.to_uppercase());
             if wp.lint.is_empty() {
                 p.set(key, "none");

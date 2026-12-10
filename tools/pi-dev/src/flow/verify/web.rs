@@ -99,7 +99,7 @@ fn tmpdir() -> String {
     std::env::var("TMPDIR").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| "/tmp".into())
 }
 
-/// `ESLint` · tsc가 볼 파일, 전체인가("*" — 사람이 `--full`로 부름), 알림 글.
+/// 린트 · tsc가 볼 파일, 전체인가("*" — 사람이 `--full`로 부름), 알림 글.
 fn lint_scope(v: &str) -> (Vec<String>, bool, String) {
     let files: Vec<String> = v.split_whitespace().map(str::to_string).collect();
     let whole = files.iter().any(|f| f == "*");
@@ -160,29 +160,17 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
     }
     match lint.as_str() {
         "run" => {
-            let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
-            // 바뀐 파일과 그것을 import하는 파일만(package.json 의 lint 스크립트와 같은 설정 · 경고 0).
-            let crate_dir = r.repo.path(&r.repo.module_dir(m));
-            let c = if whole {
-                npm().args(["run", "--silent", "lint"])
-            } else {
-                Cmd::new("node")
-                    .cwd(&crate_dir)
-                    .args([
-                        "web/node_modules/eslint/bin/eslint.js",
-                        "-c",
-                        "web/eslint.config.js",
-                        "--max-warnings",
-                        "0",
-                    ])
-                    .args(lintf.clone())
-            };
-            let label = format!("3l 화면 린트 (eslint — {scope}): {m}");
+            let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable · oxlint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
+            // 린트 도구는 저장소가 정한다(결정 41): 화면 폴더의 `lint` 스크립트가 파일 없이는 전부, 뒤에 붙인
+            // 파일(크레이트 기준 경로)이 있으면 그 파일만 본다. 실행기는 도구 이름 · 설정 자리를 모른다.
+            let c = npm().args(["run", "--silent", "lint"]);
+            let c = if whole { c } else { c.arg("--").args(lintf.clone()) };
+            let label = format!("3l 화면 린트 ({scope}): {m}");
             if r.run_fix(&label, Some(fix), &c) {
                 r.rec(&format!("lint:{m}"), &fpw, &lintf);
             }
         }
-        "done" => r.ok(&format!("3l 화면 린트 (eslint): {m} — 캐시")),
+        "done" => r.ok(&format!("3l 화면 린트: {m} — 캐시")),
         _ => {}
     }
     e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));

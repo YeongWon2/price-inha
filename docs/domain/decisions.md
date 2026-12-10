@@ -299,6 +299,18 @@
    - **아직 남은 결합(다음 단계)**: 제품 릴리스 · 설치 스크립트 시험 · nightly(`release` · `test-install` · `nightly`)는 가격인하 제품의 일이라 저장소 쪽 도구로 옮겨요. 상태 폴더 `.pipeline/`은 git 공용 디렉터리로 옮겨요. 그 뒤 실행기를 자기 저장소로 빼서 판으로 받아 써요(새 저장소는 그때 사용자에게 물어요).
    - `cargo pi`라는 부르는 이름과 실행기 코드 주석의 결정 번호는 실행기 자신의 것이라 이번에 지우지 않아요. 실행기를 자기 저장소로 뺄 때 실행기 쪽 결정은 그 저장소 문서로 옮겨요.
 
+## 2026-12-10 화면 린트는 Oxlint(Rust)로 돌아요 (사용자)
+
+사용자: "라이브러리 버전업해서 go나 rust로 바뀐것들로 업데이트해줘 그리고 rust로 전환해야해", "전환해. 다 전환해".
+
+41. **화면 린트는 ESLint · typescript-eslint 대신 Oxlint · oxlint-tsgolint(형 정보)로 돌아요.** 형 검사(TypeScript 7, Go)와 빌드(Vite 8, Rolldown)는 이미 바뀌어 있어 남은 Node 도구가 린트뿐이었어요.
+   - **규칙은 그대로**: 실행 코드는 typescript-eslint `recommendedTypeChecked`와 같은 규칙에 HTML 글 넣기 · 브라우저 저장소 · 글로 코드 실행 금지를 더하고, 시험은 Promise · 느슨한 같음만 봐요(설정 `crates/server/web/.oxlintrc.json`, 까닭은 `web/lint.mjs` 머리말).
+   - **Oxlint에 없는 두 가지는 다르게 막아요**: 문법 모양 고르기(`no-restricted-syntax`)가 없어 `any` 별칭을 `web/src/loose.ts` 한 파일로 모으고 그 파일만 허락해요(전보다 좁아요). 인라인 설정 막기(`noInlineConfig`)가 없어 `oxlint-disable` 주석은 검사 9번(검사를 끈 곳)이 잡아요.
+   - **`typescript-6` 별칭 · `registerHooks` 돌림을 지웠어요**: tsgolint가 TypeScript 7을 그대로 읽어요.
+   - **실행기는 린트 도구를 몰라요(결정 40)**: 실행기는 화면 폴더의 `npm run lint`를 파일 없이(전부) 또는 `-- <파일…>`(크레이트 기준 경로)로 부를 뿐이고, 도구 이름 · 설정 자리는 저장소의 `lint` 스크립트가 정해요. 전에는 실행기가 ESLint 실행 파일 경로를 알았어요.
+   - **판 올림**(공급망 14일 규칙 안의 가장 새 판): `@playwright/test` 1.65.1 · `jsdom` 31.0.1 · `vite` 8.4.0 · `vitest` 5.1.2 · `oxlint` 1.95.0 · `oxlint-tsgolint` 7.0.2008. `typescript` 7.0.2 · `three` 0.187.0은 이미 가장 새 판이에요.
+   - **Oxfmt(포매터)는 넣지 않았어요**: 화면 코드에 포매터(Prettier)가 없어 바꿀 대상이 없고, Oxfmt는 아직 베타예요.
+
 ## 작업에서 정한 것
 
 <!-- cargo pi task close가 여기에 덧붙여요 -->

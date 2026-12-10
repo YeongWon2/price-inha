@@ -27,7 +27,7 @@ function parseAiLimit(input) {
 	};
 	if (!/^[0-9]+$/.test(text)) return { ok: false };
 	const limit = Number(text);
-	if (!Number.isSafeInteger(limit) || limit < 1 || limit > 4294967295) return { ok: false };
+	if (!Number.isSafeInteger(limit) || limit < 1 || limit > 0xffffffff) return { ok: false };
 	return {
 		ok: true,
 		limit
@@ -1246,6 +1246,7 @@ function fillVolume(cell, quote) {
 }
 // src/setup/main.ts
 mountMenu(document.getElementById("menu"), "setup");
+/** 서버가 보낸 JSON 또는 그 조각. 모양은 쓰는 자리에서 확인한다(옛 화면과 같은 확인). */
 /** 이 화면의 요소. 칸 · 단추 · 글 자리를 같은 모양(value · checked · disabled · hidden · textContent)으로 다룬다. */
 function byId(id) {
 	return document.getElementById(id);

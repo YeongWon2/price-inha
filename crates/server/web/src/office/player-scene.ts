@@ -14,8 +14,8 @@ import { arrowOf, isTalkKey, isTypingTarget, preventsDefault } from "./player-ke
 import { SpotSender, postSpot, type Fetcher, type Me, type Spot } from "./player-sync";
 import { agentsByDistance, nearbyAgents, slashAction, talkHint, tooFar } from "./nearby";
 import { setHint, showChooser } from "./toolbar";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 /** 한 프레임 걷기의 가장 긴 시간(초, 원본 키 이동 `min(delta, 100ms)`). */
 const MAX_STEP_SECONDS = 0.1;

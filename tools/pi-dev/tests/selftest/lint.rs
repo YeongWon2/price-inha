@@ -1,4 +1,5 @@
-//! 화면 린트 규칙(결정 23): 진짜 `eslint.config.js`를 지금 화면 소스 복사본에 돌린다(`node_modules`는 빌려 쓴다).
+//! 화면 린트 규칙(결정 23 · 41): 진짜 린트(`npm run lint` — 도구 · 설정은 저장소가 정한다)를 지금 화면 소스 복사본에
+//! 돌린다(`node_modules`는 빌려 쓴다). 인라인 끄기 주석은 린트가 아니라 검사 9번(verify.rs)이 잡는다.
 
 use std::path::Path;
 
@@ -35,8 +36,11 @@ pub fn cases(fx: &Fx) {
     let base = fx.tmp.join("lintfx");
     let w = base.join("web");
     let _ = std::fs::create_dir_all(&w);
-    for f in ["package.json", "tsconfig.json", "eslint.config.js"] {
-        let _ = std::fs::copy(web.join(f), w.join(f));
+    // 화면 폴더 바로 아래 파일(package.json · tsconfig · 린트 설정 · 실행 스크립트)을 모두 옮긴다.
+    for e in std::fs::read_dir(&web).into_iter().flatten().flatten() {
+        if e.path().is_file() {
+            let _ = std::fs::copy(e.path(), w.join(e.file_name()));
+        }
     }
     copy_dir(&web.join("src"), &w.join("src"));
     if !link_dir(&w.join("node_modules"), &web.join("node_modules")) {
@@ -90,12 +94,6 @@ pub fn cases(fx: &Fx) {
         "화면 린트: == 를 잡는다",
         &[(src, "export function f(a: unknown): boolean {\n  return a == 1;\n}\n")],
         "eqeqeq",
-        true,
-    );
-    lcase(
-        "화면 린트: 인라인 주석으로 규칙을 꺼도 꺼지지 않는다",
-        &[(src, "/* eslint-disable */\nexport const v: any = 1;\n")],
-        "no-explicit-any",
         true,
     );
     lcase(

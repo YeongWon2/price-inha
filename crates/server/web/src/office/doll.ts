@@ -2,8 +2,8 @@
 // 서기 · 걷기 · 앉기만 있다(누운 자세는 없다 — 20차 고침).
 
 import * as THREE from "three";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 /** 인형의 마디. */
 export interface Doll { body: Obj; head: Obj; armL: Obj; armR: Obj; legL: Obj; legR: Obj }

@@ -1,4 +1,4 @@
-import { A as insideScreen, C as DEFAULT_LOOKS, D as bubbleText, E as bubbleCandidates, O as bubbleWhere, S as followStep, _ as clearLine, a as agentsByDistance, b as postSpot, c as talkHint, d as entranceCell, f as pathTo, g as buildGrid, h as ACTOR_RADIUS, i as showChooser, j as overlap, k as bubbleWidth, l as tooFar, m as withBlockers, n as speakerOrbit, o as nearbyAgents, p as startCell, r as setHint, s as slashAction, t as easeInOut, u as cellOf, v as findPath, w as LOOKS, x as FOLLOW_LERP, y as SpotSender } from "./office-lhzz3oaa.js";
+import { A as insideScreen, C as DEFAULT_LOOKS, D as bubbleText, E as bubbleCandidates, O as bubbleWhere, S as followStep, _ as clearLine, a as agentsByDistance, b as postSpot, c as talkHint, d as entranceCell, f as pathTo, g as buildGrid, h as ACTOR_RADIUS, i as showChooser, j as overlap, k as bubbleWidth, l as tooFar, m as withBlockers, n as speakerOrbit, o as nearbyAgents, p as startCell, r as setHint, s as slashAction, t as easeInOut, u as cellOf, v as findPath, w as LOOKS, x as FOLLOW_LERP, y as SpotSender } from "./office-n40rpr7p.js";
 /**
 * @license
 * Copyright 2010-2026 Three.js Authors
@@ -1238,10 +1238,10 @@ var RAD2DEG = 180 / Math.PI;
 * @return {string} The UUID.
 */
 function generateUUID() {
-	const d0 = Math.random() * 4294967295 | 0;
-	const d1 = Math.random() * 4294967295 | 0;
-	const d2 = Math.random() * 4294967295 | 0;
-	const d3 = Math.random() * 4294967295 | 0;
+	const d0 = Math.random() * 0xffffffff | 0;
+	const d1 = Math.random() * 0xffffffff | 0;
+	const d2 = Math.random() * 0xffffffff | 0;
+	const d3 = Math.random() * 0xffffffff | 0;
 	return (_lut[d0 & 255] + _lut[d0 >> 8 & 255] + _lut[d0 >> 16 & 255] + _lut[d0 >> 24 & 255] + "-" + _lut[d1 & 255] + _lut[d1 >> 8 & 255] + "-" + _lut[d1 >> 16 & 15 | 64] + _lut[d1 >> 24 & 255] + "-" + _lut[d2 & 63 | 128] + _lut[d2 >> 8 & 255] + "-" + _lut[d2 >> 16 & 255] + _lut[d2 >> 24 & 255] + _lut[d3 & 255] + _lut[d3 >> 8 & 255] + _lut[d3 >> 16 & 255] + _lut[d3 >> 24 & 255]).toLowerCase();
 }
 /**
@@ -1400,7 +1400,7 @@ function randFloatSpread(range) {
 */
 function seededRandom(s) {
 	if (s !== void 0) _seed = s;
-	let t = _seed += 1831565813;
+	let t = _seed += 0x6d2b79f5;
 	t = Math.imul(t ^ t >>> 15, t | 1);
 	t ^= t + Math.imul(t ^ t >>> 7, t | 61);
 	return ((t ^ t >>> 14) >>> 0) / 4294967296;
@@ -1505,11 +1505,11 @@ function setQuaternionFromProperEuler(q, a, b, c, order) {
 */
 function getNormalizationScale(array) {
 	switch (array.constructor) {
-		case Uint32Array: return 4294967295;
+		case Uint32Array: return 0xffffffff;
 		case Uint16Array: return 65535;
 		case Uint8Array:
 		case Uint8ClampedArray: return 255;
-		case Int32Array: return 2147483647;
+		case Int32Array: return 0x7fffffff;
 		case Int16Array: return 32767;
 		case Int8Array: return 127;
 		default: return;
@@ -9605,154 +9605,154 @@ var WebXRController = class {
 	}
 };
 var _colorKeywords = {
-	"aliceblue": 15792383,
-	"antiquewhite": 16444375,
+	"aliceblue": 0xf0f8ff,
+	"antiquewhite": 0xfaebd7,
 	"aqua": 65535,
 	"aquamarine": 8388564,
-	"azure": 15794175,
-	"beige": 16119260,
-	"bisque": 16770244,
+	"azure": 0xf0ffff,
+	"beige": 0xf5f5dc,
+	"bisque": 0xffe4c4,
 	"black": 0,
-	"blanchedalmond": 16772045,
+	"blanchedalmond": 0xffebcd,
 	"blue": 255,
 	"blueviolet": 9055202,
-	"brown": 10824234,
-	"burlywood": 14596231,
+	"brown": 0xa52a2a,
+	"burlywood": 0xdeb887,
 	"cadetblue": 6266528,
 	"chartreuse": 8388352,
-	"chocolate": 13789470,
-	"coral": 16744272,
+	"chocolate": 0xd2691e,
+	"coral": 0xff7f50,
 	"cornflowerblue": 6591981,
-	"cornsilk": 16775388,
-	"crimson": 14423100,
+	"cornsilk": 0xfff8dc,
+	"crimson": 0xdc143c,
 	"cyan": 65535,
 	"darkblue": 139,
 	"darkcyan": 35723,
-	"darkgoldenrod": 12092939,
-	"darkgray": 11119017,
+	"darkgoldenrod": 0xb8860b,
+	"darkgray": 0xa9a9a9,
 	"darkgreen": 25600,
-	"darkgrey": 11119017,
-	"darkkhaki": 12433259,
+	"darkgrey": 0xa9a9a9,
+	"darkkhaki": 0xbdb76b,
 	"darkmagenta": 9109643,
 	"darkolivegreen": 5597999,
-	"darkorange": 16747520,
-	"darkorchid": 10040012,
+	"darkorange": 0xff8c00,
+	"darkorchid": 0x9932cc,
 	"darkred": 9109504,
-	"darksalmon": 15308410,
+	"darksalmon": 0xe9967a,
 	"darkseagreen": 9419919,
 	"darkslateblue": 4734347,
 	"darkslategray": 3100495,
 	"darkslategrey": 3100495,
 	"darkturquoise": 52945,
 	"darkviolet": 9699539,
-	"deeppink": 16716947,
+	"deeppink": 0xff1493,
 	"deepskyblue": 49151,
 	"dimgray": 6908265,
 	"dimgrey": 6908265,
 	"dodgerblue": 2003199,
-	"firebrick": 11674146,
-	"floralwhite": 16775920,
+	"firebrick": 0xb22222,
+	"floralwhite": 0xfffaf0,
 	"forestgreen": 2263842,
-	"fuchsia": 16711935,
-	"gainsboro": 14474460,
-	"ghostwhite": 16316671,
-	"gold": 16766720,
-	"goldenrod": 14329120,
+	"fuchsia": 0xff00ff,
+	"gainsboro": 0xdcdcdc,
+	"ghostwhite": 0xf8f8ff,
+	"gold": 0xffd700,
+	"goldenrod": 0xdaa520,
 	"gray": 8421504,
 	"green": 32768,
-	"greenyellow": 11403055,
+	"greenyellow": 0xadff2f,
 	"grey": 8421504,
-	"honeydew": 15794160,
-	"hotpink": 16738740,
-	"indianred": 13458524,
+	"honeydew": 0xf0fff0,
+	"hotpink": 0xff69b4,
+	"indianred": 0xcd5c5c,
 	"indigo": 4915330,
-	"ivory": 16777200,
-	"khaki": 15787660,
-	"lavender": 15132410,
-	"lavenderblush": 16773365,
+	"ivory": 0xfffff0,
+	"khaki": 0xf0e68c,
+	"lavender": 0xe6e6fa,
+	"lavenderblush": 0xfff0f5,
 	"lawngreen": 8190976,
-	"lemonchiffon": 16775885,
-	"lightblue": 11393254,
-	"lightcoral": 15761536,
-	"lightcyan": 14745599,
-	"lightgoldenrodyellow": 16448210,
-	"lightgray": 13882323,
+	"lemonchiffon": 0xfffacd,
+	"lightblue": 0xadd8e6,
+	"lightcoral": 0xf08080,
+	"lightcyan": 0xe0ffff,
+	"lightgoldenrodyellow": 0xfafad2,
+	"lightgray": 0xd3d3d3,
 	"lightgreen": 9498256,
-	"lightgrey": 13882323,
-	"lightpink": 16758465,
-	"lightsalmon": 16752762,
+	"lightgrey": 0xd3d3d3,
+	"lightpink": 0xffb6c1,
+	"lightsalmon": 0xffa07a,
 	"lightseagreen": 2142890,
 	"lightskyblue": 8900346,
 	"lightslategray": 7833753,
 	"lightslategrey": 7833753,
-	"lightsteelblue": 11584734,
-	"lightyellow": 16777184,
+	"lightsteelblue": 0xb0c4de,
+	"lightyellow": 0xffffe0,
 	"lime": 65280,
 	"limegreen": 3329330,
-	"linen": 16445670,
-	"magenta": 16711935,
+	"linen": 0xfaf0e6,
+	"magenta": 0xff00ff,
 	"maroon": 8388608,
 	"mediumaquamarine": 6737322,
 	"mediumblue": 205,
-	"mediumorchid": 12211667,
+	"mediumorchid": 0xba55d3,
 	"mediumpurple": 9662683,
 	"mediumseagreen": 3978097,
 	"mediumslateblue": 8087790,
 	"mediumspringgreen": 64154,
 	"mediumturquoise": 4772300,
-	"mediumvioletred": 13047173,
+	"mediumvioletred": 0xc71585,
 	"midnightblue": 1644912,
-	"mintcream": 16121850,
-	"mistyrose": 16770273,
-	"moccasin": 16770229,
-	"navajowhite": 16768685,
+	"mintcream": 0xf5fffa,
+	"mistyrose": 0xffe4e1,
+	"moccasin": 0xffe4b5,
+	"navajowhite": 0xffdead,
 	"navy": 128,
-	"oldlace": 16643558,
+	"oldlace": 0xfdf5e6,
 	"olive": 8421376,
 	"olivedrab": 7048739,
-	"orange": 16753920,
-	"orangered": 16729344,
-	"orchid": 14315734,
-	"palegoldenrod": 15657130,
-	"palegreen": 10025880,
-	"paleturquoise": 11529966,
-	"palevioletred": 14381203,
-	"papayawhip": 16773077,
-	"peachpuff": 16767673,
-	"peru": 13468991,
-	"pink": 16761035,
-	"plum": 14524637,
-	"powderblue": 11591910,
+	"orange": 0xffa500,
+	"orangered": 0xff4500,
+	"orchid": 0xda70d6,
+	"palegoldenrod": 0xeee8aa,
+	"palegreen": 0x98fb98,
+	"paleturquoise": 0xafeeee,
+	"palevioletred": 0xdb7093,
+	"papayawhip": 0xffefd5,
+	"peachpuff": 0xffdab9,
+	"peru": 0xcd853f,
+	"pink": 0xffc0cb,
+	"plum": 0xdda0dd,
+	"powderblue": 0xb0e0e6,
 	"purple": 8388736,
 	"rebeccapurple": 6697881,
-	"red": 16711680,
-	"rosybrown": 12357519,
+	"red": 0xff0000,
+	"rosybrown": 0xbc8f8f,
 	"royalblue": 4286945,
 	"saddlebrown": 9127187,
-	"salmon": 16416882,
-	"sandybrown": 16032864,
+	"salmon": 0xfa8072,
+	"sandybrown": 0xf4a460,
 	"seagreen": 3050327,
-	"seashell": 16774638,
-	"sienna": 10506797,
-	"silver": 12632256,
+	"seashell": 0xfff5ee,
+	"sienna": 0xa0522d,
+	"silver": 0xc0c0c0,
 	"skyblue": 8900331,
 	"slateblue": 6970061,
 	"slategray": 7372944,
 	"slategrey": 7372944,
-	"snow": 16775930,
+	"snow": 0xfffafa,
 	"springgreen": 65407,
 	"steelblue": 4620980,
-	"tan": 13808780,
+	"tan": 0xd2b48c,
 	"teal": 32896,
-	"thistle": 14204888,
-	"tomato": 16737095,
+	"thistle": 0xd8bfd8,
+	"tomato": 0xff6347,
 	"turquoise": 4251856,
-	"violet": 15631086,
-	"wheat": 16113331,
-	"white": 16777215,
-	"whitesmoke": 16119285,
-	"yellow": 16776960,
-	"yellowgreen": 10145074
+	"violet": 0xee82ee,
+	"wheat": 0xf5deb3,
+	"white": 0xffffff,
+	"whitesmoke": 0xf5f5f5,
+	"yellow": 0xffff00,
+	"yellowgreen": 0x9acd32
 };
 var _hslA = {
 	h: 0,
@@ -9768,7 +9768,7 @@ function hue2rgb(p, q, t) {
 	if (t < 0) t += 1;
 	if (t > 1) t -= 1;
 	if (t < 1 / 6) return p + (q - p) * 6 * t;
-	if (t < 1 / 2) return q;
+	if (t < .5) return q;
 	if (t < 2 / 3) return p + (q - p) * 6 * (2 / 3 - t);
 	return p;
 }
@@ -10913,7 +10913,7 @@ var Box3 = class {
 	* @param {Vector3} [min=(Infinity,Infinity,Infinity)] - A vector representing the lower boundary of the box.
 	* @param {Vector3} [max=(-Infinity,-Infinity,-Infinity)] - A vector representing the upper boundary of the box.
 	*/
-	constructor(min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity)) {
+	constructor(min = new Vector3(1e400, 1e400, 1e400), max = new Vector3(-1e400, -1e400, -1e400)) {
 		/**
 		* This flag can be used for type testing.
 		*
@@ -11042,8 +11042,8 @@ var Box3 = class {
 	* @return {Box3} A reference to this bounding box.
 	*/
 	makeEmpty() {
-		this.min.x = this.min.y = this.min.z = Infinity;
-		this.max.x = this.max.y = this.max.z = -Infinity;
+		this.min.x = this.min.y = this.min.z = 1e400;
+		this.max.x = this.max.y = this.max.z = -1e400;
 		return this;
 	}
 	/**
@@ -12473,7 +12473,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 		*/
 		this.drawRange = {
 			start: 0,
-			count: Infinity
+			count: 1e400
 		};
 		/**
 		* An object that can be used to store custom data about the geometry.
@@ -12781,7 +12781,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 		const morphAttributesPosition = this.morphAttributes.position;
 		if (position && position.isGLBufferAttribute) {
 			error("BufferGeometry.computeBoundingBox(): GLBufferAttribute requires a manual bounding box.", this);
-			this.boundingBox.set(new Vector3(-Infinity, -Infinity, -Infinity), new Vector3(Infinity, Infinity, Infinity));
+			this.boundingBox.set(new Vector3(-1e400, -1e400, -1e400), new Vector3(1e400, 1e400, 1e400));
 			return;
 		}
 		if (position !== void 0) {
@@ -12813,7 +12813,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 		const morphAttributesPosition = this.morphAttributes.position;
 		if (position && position.isGLBufferAttribute) {
 			error("BufferGeometry.computeBoundingSphere(): GLBufferAttribute requires a manual bounding sphere.", this);
-			this.boundingSphere.set(new Vector3(), Infinity);
+			this.boundingSphere.set(new Vector3(), 1e400);
 			return;
 		}
 		if (position) {
@@ -13025,8 +13025,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 		const indices = this.index.array;
 		const attributes = this.attributes;
 		for (const name in attributes) {
-			const attribute = attributes[name];
-			const newAttribute = convertBufferAttribute(attribute, indices);
+			const newAttribute = convertBufferAttribute(attributes[name], indices);
 			geometry2.setAttribute(name, newAttribute);
 		}
 		const morphAttributes = this.morphAttributes;
@@ -13034,8 +13033,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 			const morphArray = [];
 			const morphAttribute = morphAttributes[name];
 			for (let i = 0, il = morphAttribute.length; i < il; i++) {
-				const attribute = morphAttribute[i];
-				const newAttribute = convertBufferAttribute(attribute, indices);
+				const newAttribute = convertBufferAttribute(morphAttribute[i], indices);
 				morphArray.push(newAttribute);
 			}
 			geometry2.morphAttributes[name] = morphArray;
@@ -15446,7 +15444,7 @@ var MeshBasicMaterial = class extends Material {
 		* @type {Color}
 		* @default (1,1,1)
 		*/
-		this.color = new Color(16777215);
+		this.color = new Color(0xffffff);
 		/**
 		* The color map. May optionally include an alpha channel, typically combined
 		* with {@link Material#transparent} or {@link Material#alphaTest}. The texture map
@@ -16108,7 +16106,7 @@ var SkinnedMesh = class extends Mesh {
 		for (let i = 0, l = skinWeight.count; i < l; i++) {
 			vector.fromBufferAttribute(skinWeight, i);
 			const scale = 1 / vector.manhattanLength();
-			if (scale !== Infinity) vector.multiplyScalar(scale);
+			if (scale !== 1e400) vector.multiplyScalar(scale);
 			else vector.set(1, 0, 0, 0);
 			skinWeight.setXYZW(i, vector.x, vector.y, vector.z, vector.w);
 		}
@@ -17179,7 +17177,7 @@ var LineBasicMaterial = class extends Material {
 		* @type {Color}
 		* @default (1,1,1)
 		*/
-		this.color = new Color(16777215);
+		this.color = new Color(0xffffff);
 		/**
 		* Sets the color of the lines using data from a texture. The texture map
 		* color is modulated by the diffuse `color`.
@@ -17571,7 +17569,7 @@ var PointsMaterial = class extends Material {
 		* @type {Color}
 		* @default (1,1,1)
 		*/
-		this.color = new Color(16777215);
+		this.color = new Color(0xffffff);
 		/**
 		* The color map. May optionally include an alpha channel, typically combined
 		* with {@link Material#transparent} or {@link Material#alphaTest}. The texture map
@@ -19008,7 +19006,7 @@ var MeshStandardMaterial = class extends Material {
 		* @type {Color}
 		* @default (1,1,1)
 		*/
-		this.color = new Color(16777215);
+		this.color = new Color(0xffffff);
 		/**
 		* How rough the material appears. `0.0` means a smooth mirror reflection, `1.0`
 		* means fully diffuse. If `roughnessMap` is also provided,
@@ -19630,7 +19628,7 @@ var MeshPhysicalMaterial = class extends MeshStandardMaterial {
 		* @type {number}
 		* @default Infinity
 		*/
-		this.attenuationDistance = Infinity;
+		this.attenuationDistance = 1e400;
 		/**
 		* The color that white light turns into due to absorption when reaching the
 		* attenuation distance.
@@ -20901,8 +20899,7 @@ var KeyframeTrack = class {
 	clone() {
 		const times = this.times.slice();
 		const values = this.values.slice();
-		const TypedKeyframeTrack = this.constructor;
-		const track = new TypedKeyframeTrack(this.name, times, values);
+		const track = new this.constructor(this.name, times, values);
 		track.createInterpolant = this.createInterpolant;
 		if (hasTangents(this.settings)) track.settings = {
 			inTangents: this.settings.inTangents.slice(),
@@ -24640,8 +24637,7 @@ var PropertyBinding = class PropertyBinding {
 		}
 		const nodeProperty = targetObject[propertyName];
 		if (nodeProperty === void 0) {
-			const nodeName = parsedPath.nodeName;
-			error("PropertyBinding: Trying to update property for track: " + nodeName + "." + propertyName + " but it wasn't found.", targetObject);
+			error("PropertyBinding: Trying to update property for track: " + parsedPath.nodeName + "." + propertyName + " but it wasn't found.", targetObject);
 			return;
 		}
 		let versioning = this.Versioning.None;
@@ -24813,7 +24809,7 @@ var AnimationAction = class {
 		* @type {number}
 		* @default Infinity
 		*/
-		this.repetitions = Infinity;
+		this.repetitions = 1e400;
 		/**
 		* If set to `true`, the playback of the action is paused.
 		*
@@ -25725,7 +25721,7 @@ var Raycaster = class {
 	* @param {number} [near=0] - All results returned are further away than near. Near can't be negative.
 	* @param {number} [far=Infinity] - All results returned are closer than far. Far can't be lower than near.
 	*/
-	constructor(origin, direction, near = 0, far = Infinity) {
+	constructor(origin, direction, near = 0, far = 1e400) {
 		/**
 		* The ray used for raycasting.
 		*
@@ -26376,7 +26372,7 @@ var ShaderChunk = {
 };
 var UniformsLib = {
 	common: {
-		diffuse: { value: /*@__PURE__*/ new Color(16777215) },
+		diffuse: { value: /*@__PURE__*/ new Color(0xffffff) },
 		opacity: { value: 1 },
 		map: { value: null },
 		mapTransform: { value: /*@__PURE__*/ new Matrix3() },
@@ -26439,7 +26435,7 @@ var UniformsLib = {
 		fogDensity: { value: 25e-5 },
 		fogNear: { value: 1 },
 		fogFar: { value: 2e3 },
-		fogColor: { value: /*@__PURE__*/ new Color(16777215) }
+		fogColor: { value: /*@__PURE__*/ new Color(0xffffff) }
 	},
 	lights: {
 		ambientLightColor: { value: [] },
@@ -26552,7 +26548,7 @@ var UniformsLib = {
 		probesResolution: { value: [] }
 	},
 	points: {
-		diffuse: { value: /*@__PURE__*/ new Color(16777215) },
+		diffuse: { value: /*@__PURE__*/ new Color(0xffffff) },
 		opacity: { value: 1 },
 		size: { value: 1 },
 		scale: { value: 1 },
@@ -26563,7 +26559,7 @@ var UniformsLib = {
 		uvTransform: { value: /*@__PURE__*/ new Matrix3() }
 	},
 	sprite: {
-		diffuse: { value: /*@__PURE__*/ new Color(16777215) },
+		diffuse: { value: /*@__PURE__*/ new Color(0xffffff) },
 		opacity: { value: 1 },
 		center: { value: /*@__PURE__*/ new Vector2(.5, .5) },
 		rotation: { value: 0 },
@@ -28149,10 +28145,8 @@ function WebGLEnvironments(renderer) {
 		if (texture && texture.isTexture) {
 			const mapping = texture.mapping;
 			if (mapping === 303 || mapping === 304) {
-				if (cubeMaps.has(texture)) {
-					const cubemap = cubeMaps.get(texture).texture;
-					return mapTextureMapping(cubemap, texture.mapping);
-				} else {
+				if (cubeMaps.has(texture)) return mapTextureMapping(cubeMaps.get(texture).texture, texture.mapping);
+				else {
 					const image = texture.image;
 					if (image && image.height > 0) {
 						const renderTarget = new WebGLCubeRenderTarget(image.height);
@@ -31206,7 +31200,7 @@ function WebGLShadowMap(renderer, objects, capabilities) {
 			if (shadow.map.isWebGLCubeRenderTarget !== true && (shadow.map.width !== _shadowMapSize.x || shadow.map.height !== _shadowMapSize.y)) shadow.map.setSize(_shadowMapSize.x, _shadowMapSize.y);
 			const faceCount = shadow.map.isWebGLCubeRenderTarget ? 6 : shadow.getViewportCount();
 			if (light.isPointLight !== true) shadow.updateMatrices(light, camera);
-			const layers = (shadow.camera.layers.mask & 4294967294) !== 0 ? shadow.camera.layers : camera.layers;
+			const layers = (shadow.camera.layers.mask & 0xfffffffe) !== 0 ? shadow.camera.layers : camera.layers;
 			for (let face = 0; face < faceCount; face++) {
 				const shadowCamera = shadow.getCamera(face);
 				if (light.isPointLight) {
@@ -31996,8 +31990,8 @@ function WebGLState(gl, extensions) {
 		gl.depthFunc(gl.LESS);
 		depthBuffer.setReversed(false);
 		gl.clearDepth(1);
-		gl.stencilMask(4294967295);
-		gl.stencilFunc(gl.ALWAYS, 0, 4294967295);
+		gl.stencilMask(0xffffffff);
+		gl.stencilFunc(gl.ALWAYS, 0, 0xffffffff);
 		gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
 		gl.clearStencil(0);
 		gl.cullFace(gl.BACK);
@@ -34354,8 +34348,7 @@ function WebGLUniformsGroups(gl, info, capabilities, state) {
 				const isArray = Array.isArray(uniforms[i]) || Array.isArray(uniform.value);
 				let start = offset;
 				for (let k = 0, kl = values.length; k < kl; k++) {
-					const value = values[k];
-					const info = getUniformSize(value, isArray);
+					const info = getUniformSize(values[k], isArray);
 					const chunkOffset = offset % chunkSize;
 					const chunkPadding = chunkOffset % info.boundary;
 					const chunkStart = chunkOffset + chunkPadding;
@@ -35626,7 +35619,7 @@ var WebGLRenderer = class {
 			}
 			if (stencil) {
 				bits |= _gl.STENCIL_BUFFER_BIT;
-				this.state.buffers.stencil.setMask(4294967295);
+				this.state.buffers.stencil.setMask(0xffffffff);
 			}
 			if (bits !== 0) _gl.clear(bits);
 		};
@@ -35752,7 +35745,7 @@ var WebGLRenderer = class {
 				drawEnd = Math.min(drawEnd, position.count);
 			}
 			const drawCount = drawEnd - drawStart;
-			if (drawCount < 0 || drawCount === Infinity) return;
+			if (drawCount < 0 || drawCount === 1e400) return;
 			bindingStates.setup(object, material, program, geometry, index);
 			let attribute;
 			let renderer = bufferRenderer;
@@ -35789,7 +35782,7 @@ var WebGLRenderer = class {
 				} else renderer.renderMultiDraw(object._multiDrawStarts, object._multiDrawCounts, object._multiDrawCount);
 			} else if (object.isInstancedMesh) renderer.renderInstances(drawStart, drawCount, object.count);
 			else if (geometry.isInstancedBufferGeometry) {
-				const maxInstanceCount = geometry._maxInstanceCount !== void 0 ? geometry._maxInstanceCount : Infinity;
+				const maxInstanceCount = geometry._maxInstanceCount !== void 0 ? geometry._maxInstanceCount : 1e400;
 				const instanceCount = Math.min(geometry.instanceCount, maxInstanceCount);
 				renderer.renderInstances(drawStart, drawCount, instanceCount);
 			} else renderer.render(drawStart, drawCount);
@@ -35965,7 +35958,7 @@ var WebGLRenderer = class {
 			this.info.render.frame++;
 			if (xr.enabled === true && xr.isPresenting === true) {
 				const depthSensingMesh = _this.xr.getDepthSensingMesh();
-				if (depthSensingMesh !== null) projectObject(depthSensingMesh, camera, -Infinity, _this.sortObjects);
+				if (depthSensingMesh !== null) projectObject(depthSensingMesh, camera, -1e400, _this.sortObjects);
 			}
 			projectObject(scene, camera, 0, _this.sortObjects);
 			currentRenderList.finish();
@@ -35984,10 +35977,7 @@ var WebGLRenderer = class {
 				currentRenderState.setupLights();
 				if (camera.isArrayCamera) {
 					const cameras = camera.cameras;
-					if (transmissiveObjects.length > 0) for (let i = 0, l = cameras.length; i < l; i++) {
-						const camera2 = cameras[i];
-						renderTransmissionPass(opaqueObjects, transmissiveObjects, scene, camera2);
-					}
+					if (transmissiveObjects.length > 0) for (let i = 0, l = cameras.length; i < l; i++) renderTransmissionPass(opaqueObjects, transmissiveObjects, scene, cameras[i]);
 					if (_renderBackground) background.render(scene);
 					for (let i = 0, l = cameras.length; i < l; i++) {
 						const camera2 = cameras[i];
@@ -36104,7 +36094,7 @@ var WebGLRenderer = class {
 			_this.setRenderTarget(transmissionRenderTarget);
 			_this.getClearColor(_currentClearColor);
 			_currentClearAlpha = _this.getClearAlpha();
-			if (_currentClearAlpha < 1) _this.setClearColor(16777215, .5);
+			if (_currentClearAlpha < 1) _this.setClearColor(0xffffff, .5);
 			_this.clear();
 			if (_renderBackground) background.render(scene);
 			const currentToneMapping = _this.toneMapping;
@@ -37366,7 +37356,7 @@ var GLTFLightsExtension = class {
 		const json = parser.json;
 		const lightDef = ((json.extensions && json.extensions[this.name] || {}).lights || [])[lightIndex];
 		let lightNode;
-		const color = new Color(16777215);
+		const color = new Color(0xffffff);
 		if (lightDef.color !== void 0) color.setRGB(lightDef.color[0], lightDef.color[1], lightDef.color[2], LinearSRGBColorSpace);
 		const range = lightDef.range !== void 0 ? lightDef.range : 0;
 		switch (lightDef.type) {
@@ -37649,7 +37639,7 @@ var GLTFMaterialsVolumeExtension = class {
 		const pending = [];
 		materialParams.thickness = extension.thicknessFactor !== void 0 ? extension.thicknessFactor : 0;
 		if (extension.thicknessTexture !== void 0) pending.push(this.parser.assignTexture(materialParams, "thicknessMap", extension.thicknessTexture));
-		materialParams.attenuationDistance = extension.attenuationDistance || Infinity;
+		materialParams.attenuationDistance = extension.attenuationDistance || 1e400;
 		const colorArray = extension.attenuationColor || [
 			1,
 			1,
@@ -37969,7 +37959,7 @@ var GLTFMeshGpuInstancing = class {
 var BINARY_EXTENSION_HEADER_MAGIC = "glTF";
 var BINARY_EXTENSION_HEADER_LENGTH = 12;
 var BINARY_EXTENSION_CHUNK_TYPES = {
-	JSON: 1313821514,
+	JSON: 0x4e4f534a,
 	BIN: 5130562
 };
 var GLTFBinaryExtension = class {
@@ -38227,7 +38217,7 @@ var ALPHA_MODES = {
 */
 function createDefaultMaterial(cache) {
 	if (cache["DefaultMaterial"] === void 0) cache["DefaultMaterial"] = new MeshStandardMaterial({
-		color: 16777215,
+		color: 0xffffff,
 		emissive: 0,
 		metalness: 1,
 		roughness: 1,
@@ -39634,7 +39624,7 @@ function standIn(f, mat) {
 function placeFurniture(root, list) {
 	const mats = {
 		wood: new MeshStandardMaterial({
-			color: 12032628,
+			color: 0xb79a74,
 			roughness: .8
 		}),
 		seat: new MeshStandardMaterial({
@@ -39646,7 +39636,7 @@ function placeFurniture(root, list) {
 			roughness: .9
 		}),
 		grey: new MeshStandardMaterial({
-			color: 14210768,
+			color: 0xd8d6d0,
 			roughness: .7
 		})
 	};
@@ -39804,7 +39794,7 @@ function addFloor(root, floor) {
 	const cells = [];
 	for (let y = 0; y < floor.rows; y++) for (let x = 0; x < floor.cols; x++) if (isFloor(floor, x, y)) cells.push([x, y]);
 	const stone = new MeshStandardMaterial({
-		color: 12894131,
+		color: 0xc4bfb3,
 		roughness: .68
 	});
 	const tiles = new InstancedMesh(new BoxGeometry(.986, .04, .986), stone, cells.length);
@@ -39819,7 +39809,7 @@ function addFloor(root, floor) {
 	tiles.receiveShadow = true;
 	root.add(tiles);
 	const slabMat = new MeshStandardMaterial({
-		color: 13546634,
+		color: 0xceb48a,
 		roughness: .76
 	});
 	const v = floor.void;
@@ -39858,7 +39848,7 @@ function addMural(root, cols) {
 	mural.position.set(cols / 2, 0, .61);
 	root.add(mural);
 	box(mural, 9.8, 2.9, .14, new MeshStandardMaterial({
-		color: 15591386,
+		color: 0xede7da,
 		roughness: .9
 	}), 0, 1.55, 0);
 	new TextureLoader().load(`${ASSET_DIR}shared/trading/world-mural.webp`, (texture) => {
@@ -39880,18 +39870,18 @@ function buildFloor(floor) {
 	const root = new Group();
 	root.name = "trading-architecture";
 	const glassBase = {
-		color: 11916253,
+		color: 0xb5d3dd,
 		transparent: true,
 		roughness: .12,
 		depthWrite: false
 	};
 	const mats = {
 		wall: new MeshStandardMaterial({
-			color: 15130834,
+			color: 0xe6e0d2,
 			roughness: .85
 		}),
 		wood: new MeshStandardMaterial({
-			color: 12823170,
+			color: 0xc3aa82,
 			roughness: .7
 		}),
 		metal: new MeshStandardMaterial({
@@ -39912,7 +39902,7 @@ function buildFloor(floor) {
 			roughness: .5
 		}),
 		partition: new MeshStandardMaterial({
-			color: 12178126,
+			color: 0xb9d2ce,
 			roughness: .25,
 			metalness: .05,
 			transparent: true,
@@ -40052,9 +40042,9 @@ async function makeActor(look, load) {
 }
 // src/office/doll.ts
 var COLORS = {
-	news: 14254635,
+	news: 0xd9822b,
 	strategy: 4160708,
-	risk: 12600634,
+	risk: 0xc0453a,
 	review: 8084405,
 	trader: 3119723,
 	leader: 3622735
@@ -40068,7 +40058,7 @@ function makeDoll(parent, agentId) {
 		roughness: .7
 	});
 	const skin = new MeshStandardMaterial({
-		color: 15845797,
+		color: 0xf1c9a5,
 		roughness: .8
 	});
 	const dark = new MeshStandardMaterial({
@@ -41718,7 +41708,7 @@ function makeRenderer(pixelRatio) {
 function addLights(scene, map) {
 	const cx = map.cols / 2;
 	const cz = map.rows / 2;
-	const sun = new DirectionalLight(16777215, 2.4);
+	const sun = new DirectionalLight(0xffffff, 2.4);
 	sun.position.set(cx - 14, 30, cz - 20);
 	sun.target.position.set(cx, 0, cz);
 	sun.castShadow = true;
@@ -41734,10 +41724,10 @@ function addLights(scene, map) {
 	});
 	sun.shadow.bias = -5e-4;
 	scene.add(sun, sun.target);
-	const fill = new DirectionalLight(16777215, .7);
+	const fill = new DirectionalLight(0xffffff, .7);
 	fill.position.set(cx + 12, 16, cz + 18);
 	scene.add(fill);
-	scene.add(new HemisphereLight(16775920, 9077104, 1.5));
+	scene.add(new HemisphereLight(0xfffaf0, 9077104, 1.5));
 }
 /** 방 이름표(DOM). */
 function roomTags(labels, map) {
@@ -41764,7 +41754,7 @@ function createScene({ host, labels, map, names, looks, onPick, onLost, follow, 
 	host.appendChild(renderer.domElement);
 	const canvas = renderer.domElement;
 	const scene = new Scene();
-	scene.background = new Color(15328474);
+	scene.background = new Color(0xe9e4da);
 	const camera = new PerspectiveCamera(FOV, 1, .1, 250);
 	addLights(scene, map);
 	scene.add(buildFloor(map));

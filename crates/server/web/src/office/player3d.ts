@@ -11,8 +11,8 @@ import { TAG_FOOT_GAP } from "./layout";
 import type { Point } from "./nav";
 import type { Facing } from "./player";
 import { makeNameTag } from "./player-tag";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 /** 코드 인형 색을 고르는 id(담당 id가 아니면 회색). */
 const DOLL_ID = "me";

@@ -9,8 +9,8 @@
 import * as THREE from "three";
 import { ASSET_DIR } from "./furniture";
 import type { Rect } from "./nav";
+import type { Obj } from "../loose";
 
-type Obj = any;
 
 /** 층 정의(office-map.json에서 쓰는 부분). */
 export interface Floor {

@@ -583,7 +583,7 @@ fn web(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 시험: ESLint · tsc 는 바뀐 파일과 그것을 import하는 파일만",
+        "영향 시험: 린트 · tsc 는 바뀐 파일과 그것을 import하는 파일만",
         |f| {
             fake_web(f);
             f.write("crates/server/web/src/ui/u.ts", "export const u = 1;\n");

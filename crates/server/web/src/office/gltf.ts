@@ -7,9 +7,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { LoadedLook } from "./actor";
+import type { Obj } from "../loose";
 
 /** three의 값(형 정의 없이 묶는다 — three.d.ts). */
-type Obj = any;
 
 /** 불러온 GLB(장면 · 클립). */
 export interface Gltf { scene: Obj; animations: Obj[] }

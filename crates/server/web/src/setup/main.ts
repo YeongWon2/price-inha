@@ -9,12 +9,12 @@ import { aiLimitRequest, formatAiLimit, parseAiLimit, readAiLimit } from "./ai-l
 import { mountSetupExtras } from "./extras";
 import { fixTrialKeys, placeTrialNotes } from "./trial";
 import { fillVolume } from "./volume";
+import type { Data } from "../loose";
 
 // 공통 메뉴(server 26차 3번): 화면 맨 위 자리에 단다.
 mountMenu(document.getElementById("menu"), "setup");
 
 /** 서버가 보낸 JSON 또는 그 조각. 모양은 쓰는 자리에서 확인한다(옛 화면과 같은 확인). */
-type Data = any;
 
 /** 이 화면의 요소. 칸 · 단추 · 글 자리를 같은 모양(value · checked · disabled · hidden · textContent)으로 다룬다. */
 function byId(id: string): HTMLInputElement {

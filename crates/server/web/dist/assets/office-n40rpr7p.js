@@ -2,11 +2,11 @@ import { a as approvalPath, l as tradeBasisPath, n as API, o as decidePath, r as
 import { t as renderApprovalExtras } from "./approval-extras-nqc3sg5q.js";
 import { t as choiceRow } from "./choice-ou9tvi3w.js";
 import { n as soundEnabled } from "./sound-pref-na97s7md.js";
-import { i as readBasisCard } from "./basis-card-f0d1wup9.js";
-import { n as renderBasisCard } from "./basis-card-view-dow9m1ad.js";
+import { i as readBasisCard } from "./basis-card-g6eemggy.js";
+import { n as renderBasisCard } from "./basis-card-view-nrh83zqq.js";
 import { n as discussionEndKind, r as discussionEndText } from "./discussion-end-nlri37k1.js";
 import { i as readMemoList, r as pendingCount, t as cardMemos } from "./memo-model-pzip3mr0.js";
-import { t as __vitePreload } from "./preload-helper-ncxx81pw.js";
+import { t as __vitePreload } from "./preload-helper-j2zr8z1h.js";
 var PENDING$1 = "pending";
 var CODE_LENGTH = 6;
 function parse(payload) {
@@ -1856,7 +1856,7 @@ function same(a, b) {
 var SpotSender = class {
 	send;
 	sent;
-	sentAt = -Infinity;
+	sentAt = -1e400;
 	pending = null;
 	constructor(send, initial = null) {
 		this.send = send;
@@ -2073,7 +2073,7 @@ function findPath(grid, from, to) {
 	while (open.size > 0) {
 		const cur = open.pop();
 		const ck = key(cur.x, cur.y);
-		if (cur.g > (best.get(ck) ?? Infinity)) continue;
+		if (cur.g > (best.get(ck) ?? 1e400)) continue;
 		if (cur.x === to.x && cur.y === to.y) {
 			const cells = [];
 			let k = ck;
@@ -2098,7 +2098,7 @@ function findPath(grid, from, to) {
 			if (dx !== 0 && dy !== 0 && !(grid.walkable(cur.x + dx, cur.y) && grid.walkable(cur.x, cur.y + dy))) continue;
 			const nk = key(nx, ny);
 			const g = cur.g + cost;
-			if (g < (best.get(nk) ?? Infinity)) {
+			if (g < (best.get(nk) ?? 1e400)) {
 				best.set(nk, g);
 				parent.set(nk, ck);
 				open.push({
@@ -2214,7 +2214,7 @@ function startCell(grid, saved, entrance) {
 	const reach = grid.cols + grid.rows;
 	for (let ring = 1; ring <= reach; ring += 1) {
 		let best = null;
-		let bestDist = Infinity;
+		let bestDist = 1e400;
 		for (let dx = -ring; dx <= ring; dx += 1) {
 			const rest = ring - Math.abs(dx);
 			for (const dy of rest === 0 ? [0] : [-rest, rest]) {
@@ -2329,7 +2329,7 @@ function byDistance(player, agents, within) {
 }
 /** (결정 29) `/`의 후보: 거리 제한 없이 모든 담당 id, 가까운 순(같으면 id 글자 순). */
 function agentsByDistance(player, agents) {
-	return byDistance(player, agents, Infinity);
+	return byDistance(player, agents, 1e400);
 }
 /** 목적격 조사: 마지막 글자가 받침 있는 한글이면 "을", 받침 없는 한글이면 "를", 한글이 아니면 "을(를)". */
 function objectParticle(name) {
@@ -4702,7 +4702,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-d70qxuhd.js");
+		const { webglAvailable, createScene } = await import("./scene3d-k29nta0c.js");
 		return {
 			webglAvailable,
 			createScene

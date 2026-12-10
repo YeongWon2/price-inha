@@ -34,9 +34,9 @@ import type { MarksLayer } from "./marks-scene";
 import type { SpeechBoard } from "./speech";
 import { createFrameBudget } from "./frame-budget";
 import { rendererName, softwareRenderer } from "./render-kind";
+import type { Obj } from "../loose";
 
 /** three의 값(형 정의 없이 묶는다 — three.d.ts). */
-type Obj = any;
 
 /** 자리(칸)와 바라보는 쪽. */
 export interface Seat extends Point { facing?: string }

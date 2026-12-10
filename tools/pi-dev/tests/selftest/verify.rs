@@ -112,9 +112,9 @@ fn secrets(fx: &Fx) {
     );
 }
 
-/// 검사를 끈 곳(결정 23: 화면 · 시험 TS 포함). 다섯을 서로 다른 파일에 넣고 검사를 한 번 돌려, 찍힌 파일:줄로 가른다.
+/// 검사를 끈 곳(결정 23: 화면 · 시험 TS 포함). 여섯을 서로 다른 파일에 넣고 검사를 한 번 돌려, 찍힌 파일:줄로 가른다.
 fn disabled(fx: &Fx) {
-    let all: [(&str, &str, &str); 5] = [
+    let all: [(&str, &str, &str); 6] = [
         ("#[allow] 로 검사를 끄면 잡는다", "crates/store/src/off_allow.rs", "#[allow(dead_code)]\nfn hidden() {}\n"),
         (
             "#[ignore] 로 테스트를 끄면 잡는다",
@@ -127,6 +127,11 @@ fn disabled(fx: &Fx) {
             "// eslint-disable-next-line\nexport const x = 1;\n",
         ),
         (
+            "oxlint-disable 주석으로 린트를 끄면 잡는다(결정 41 — Oxlint에는 인라인 설정 막기가 없다)",
+            "crates/store/src/off_oxlint.ts",
+            "/* oxlint-disable */\nexport const x = 1;\n",
+        ),
+        (
             "@ts-ignore 로 형 검사를 끄면 잡는다",
             "crates/store/src/off_tsignore.ts",
             "// @ts-ignore\nexport const x: number = \"1\";\n",
@@ -137,7 +142,7 @@ fn disabled(fx: &Fx) {
     let expects: Vec<[&str; 2]> = all.iter().map(|(_, file, _)| ["✗ 9 검사를 끈 곳", *file]).collect();
     let refs: Vec<(&str, &[&str])> = all.iter().zip(&expects).map(|((n, _, _), e)| (*n, &e[..])).collect();
     fx.batch(
-        "검사 끄기 다섯",
+        "검사 끄기 여섯",
         &refs,
         |f| {
             for (_, file, text) in &all {

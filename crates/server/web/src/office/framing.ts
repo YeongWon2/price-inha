@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import type { Bounds } from "./camera";
 import type { OfficeMap } from "./scene3d";
+import type { Obj } from "../loose";
 
 /** 화면에 담을 높이(서 있는 캐릭터 머리까지). */
 const TOP = 1.9;
@@ -76,4 +77,3 @@ export function fitView(b: Bounds, polar: number, aspect: number, fov: number, c
   return best;
 }
 
-type Obj = any;

@@ -1,10 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/memos-cekp2ngv.js","assets/menu-dso78g6e.js","assets/menu-idr474o7.css","assets/call-brr407to.js","assets/memo-model-pzip3mr0.js","assets/parts-o7o0itbx.js","assets/parts-k93bntcw.css","assets/basis-card-view-dow9m1ad.js","assets/basis-card-f0d1wup9.js","assets/basis-card-view-i4dkic4m.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/memos-cekp2ngv.js","assets/menu-dso78g6e.js","assets/menu-idr474o7.css","assets/call-brr407to.js","assets/memo-model-pzip3mr0.js","assets/parts-o7o0itbx.js","assets/parts-k93bntcw.css","assets/basis-card-view-nrh83zqq.js","assets/basis-card-g6eemggy.js","assets/basis-card-view-i4dkic4m.css"])))=>i.map(i=>d[i]);
 import { n as API, t as mountMenu, u as tradePath } from "./menu-dso78g6e.js";
 /* empty css               */
 import { n as call, r as el } from "./call-brr407to.js";
 import { a as errorLine, c as loading, i as emptyState, n as button, r as card, s as loadFailed, t as badge } from "./parts-o7o0itbx.js";
 import { n as discussionEndKind, r as discussionEndText, t as discussionEndAt } from "./discussion-end-nlri37k1.js";
-import { t as __vitePreload } from "./preload-helper-ncxx81pw.js";
+import { t as __vitePreload } from "./preload-helper-j2zr8z1h.js";
 /** (69차) 매매 거르기 글자: 논의중을 셋(논의중 · 지켜봄 · 끝나지 못함)으로 나눈 뒤 나머지 상태. */
 var TRADE_FILTERS = [
 	"discussing",
@@ -636,8 +636,8 @@ var HistoryScreen = class {
 		try {
 			const [detail, { readBasisCard }, { renderBasisCard }] = await Promise.all([
 				read(tradePath(id)),
-				__vitePreload(() => import("./basis-card-f0d1wup9.js").then((n) => n.r), []),
-				__vitePreload(() => import("./basis-card-view-dow9m1ad.js").then((n) => n.t), __vite__mapDeps([7,8,9]))
+				__vitePreload(() => import("./basis-card-g6eemggy.js").then((n) => n.r), []),
+				__vitePreload(() => import("./basis-card-view-nrh83zqq.js").then((n) => n.t), __vite__mapDeps([7,8,9]))
 			]);
 			const side = `방향 ${sideText(detail.side)} · 수량 ${detail.quantity === null ? "없음" : `${detail.quantity}주`}`;
 			const node = renderDetail(basisLines(detail), flowRows(detail), side);

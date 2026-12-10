@@ -1,11 +1,11 @@
 //! 화면 범위(결정 16, 2026-12-08 결정 27 "이어진 것만"): 바뀐 화면 파일과 import로 이어진 것만 고른다.
 //!
 //! - import 그래프: `web/src` · `tests/web` · `tests/e2e`의 `.ts` · `.mjs` · `.js` · `.css`(글자 그대로인 상대 import).
-//! - `ESLint` · tsc: 바뀐 파일과 그것을 (거슬러) import하는 파일만(`LINTF_<m>` — tsc는 전부 돌리되 이 파일의 오류만 막는다).
+//! - 린트 · tsc: 바뀐 파일과 그것을 (거슬러) import하는 파일만(`LINTF_<m>` — tsc는 전부 돌리되 이 파일의 오류만 막는다).
 //! - vitest: import로 이어진 시험(`vitest related`) + 바뀐 시험 + 바뀐 파일 경로를 글로 담은(읽는) 시험.
 //! - e2e: 바뀐 코드가 닿는 화면을 여는 spec만 — spec(과 spec이 부르는 도움 함수)의 주소 글로 연 화면을 안다.
 //!   서버 Rust 코드는 바뀐 줄의 주소 글(`/office/` · `/api/…`)을 쓰는 화면만.
-//! - 도구 설정(`eslint.config.js` · `tsconfig.json` · `vite.config.ts` · `playwright.config.mjs` 등, 의존 말고 바뀐
+//! - 도구 설정(린트 설정 · `tsconfig.json` · `vite.config.ts` · `playwright.config.mjs` 등, 의존 말고 바뀐
 //!   `package.json`): 설정 보호 검사만. 의존 판이 바뀐 `package.json` · `package-lock.json`: 그 라이브러리를 import하는 파일과
 //!   이어진 것만.
 //! - 근거를 만들 수 없으면(글자 그대로가 아닌 import · 주소 글이 없는 spec) 넓히지 않고 멈춘다(`Err`).
@@ -67,7 +67,7 @@ pub struct WebPlan {
     pub build: bool,
     pub e2e: &'static str,
     pub specs: Vec<String>,
-    /// `ESLint` · tsc가 볼 파일(크레이트 기준 `web/src/…` · `tests/…`). 비면 돌지 않는다.
+    /// 린트 · tsc가 볼 파일(크레이트 기준 `web/src/…` · `tests/…`). 비면 돌지 않는다.
     pub lint: Vec<String>,
 }
 
@@ -363,7 +363,7 @@ pub fn plan(root: &Path, start: &str, m: &str, files: &[String], notes: &mut Vec
     let rev = reverse(&im.graph);
     let reach: BTreeSet<String> = closure(&changed.iter().cloned().collect::<Vec<_>>(), &rev);
     let live = |f: &String| cdir.join(f).is_file();
-    // ESLint · tsc: 바뀐 파일과 그것을 import하는 파일(지운 파일은 빼고, CSS 빼고).
+    // 린트 · tsc: 바뀐 파일과 그것을 import하는 파일(지운 파일은 빼고, CSS 빼고).
     p.lint = reach.iter().filter(|f| live(f) && !f.ends_with(".css")).cloned().collect();
     // 3. vitest.
     let src_live: Vec<String> = reach

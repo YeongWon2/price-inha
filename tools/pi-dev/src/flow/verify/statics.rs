@@ -25,7 +25,7 @@ const SECRET_RX: &str = concat!(
 pub const ORIGIN_RX: &str = r"원본: *(Hermes|OpenClaw|DeskRPG)|원본에 없음";
 const OUTSIDE_RX: &str = r"tossinvest\.com|anthropic\.com|openai\.com|googleapis\.com";
 const RUST_OFF_RX: &str = r"#!?\[(cfg_attr\([^]]*)?(ignore|allow)\b";
-const WEB_OFF_RX: &str = r"(//|/\*)[[:space:]]*(eslint-disable|eslint-enable|eslint[[:space:]]|@ts-(ignore|nocheck|expect-error))|\b(it|test|describe)\.(only|skip|fixme)\(|\bx(it|test|describe)\(";
+const WEB_OFF_RX: &str = r"(//|/\*)[[:space:]]*(eslint-disable|eslint-enable|eslint[[:space:]]|oxlint-disable|oxlint-enable|@ts-(ignore|nocheck|expect-error))|\b(it|test|describe)\.(only|skip|fixme)\(|\bx(it|test|describe)\(";
 
 /// 폴더 아래 파일(재귀, 이름 순). `skip_dirs` 이름의 폴더는 들어가지 않는다.
 fn files_under(dir: &Path, skip_dirs: &[&str]) -> Vec<PathBuf> {
@@ -196,7 +196,7 @@ pub fn outside(r: &mut Run<'_>, mods: &[String]) {
     }
 }
 
-/// 9 검사 끄기(Rust의 #[ignore] · #[allow], 화면 · 시험 TS의 eslint-disable · @ts-ignore · .skip · .only).
+/// 9 검사 끄기(Rust의 #[ignore] · #[allow], 화면 · 시험 TS의 eslint-disable · oxlint-disable · @ts-ignore · .skip · .only).
 pub fn off(r: &mut Run<'_>, picks: &[String]) {
     let dirs: Vec<String> = if picks.is_empty() {
         vec![r.repo.modules_parent()]
@@ -222,7 +222,7 @@ pub fn off(r: &mut Run<'_>, picks: &[String]) {
     if hits.is_empty() {
         r.ok("9 검사를 끈 곳 없음");
     } else {
-        r.bad("9 검사를 끈 곳 — 고치기: #[ignore] · #[allow] · eslint-disable · @ts-ignore · .skip · .only 를 지우고 원인을 고친다");
+        r.bad("9 검사를 끈 곳 — 고치기: #[ignore] · #[allow] · eslint-disable · oxlint-disable · @ts-ignore · .skip · .only 를 지우고 원인을 고친다");
         println!("{}", hits.join("\n"));
     }
 }
@@ -300,6 +300,8 @@ mod tests {
         let web = Regex::new(WEB_OFF_RX).ok();
         assert!(web.as_ref().is_some_and(|r| r.is_match("  it.only('x', () => {})")));
         assert!(web.as_ref().is_some_and(|r| r.is_match("// eslint-disable-next-line")));
+        assert!(web.as_ref().is_some_and(|r| r.is_match("// oxlint-disable-next-line")));
+        assert!(web.as_ref().is_some_and(|r| r.is_match("/* oxlint-enable */")));
         let sec = Regex::new(SECRET_RX).ok();
         let fake = format!("{}{}", "sk-ant-", "a".repeat(24));
         assert!(sec.as_ref().is_some_and(|r| r.is_match(&fake)));
