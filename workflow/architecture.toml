@@ -150,7 +150,8 @@ pending = []
 # 새 바깥 의존은 사용자 승인으로만 들어온다(QMIT 결정 8). 루트 [workspace.dependencies]의 바깥 이름은
 # 크레이트별 external 의 합(price-inha 의 "*" 는 빼고)이나 아래 목록 안이어야 한다. 밖이면 ARCH-DEP-NEW.
 # 아래는 라이브러리 external 에 없는 것: 테스트용(dev) 의존과 실행 파일(price-inha)만 쓰는 의존.
-extra = ["proptest", "static_assertions", "tokio-tungstenite", "tracing-subscriber", "wiremock"]
+# 결정 42(2026-12-11 사용자, "남은 단계까지 끝까지"): ts-rs — 서버(price-inha)가 응답 구조체에서 화면 형을 만든다.
+extra = ["proptest", "static_assertions", "tokio-tungstenite", "tracing-subscriber", "ts-rs", "wiremock"]
 new_why = "새 바깥 의존은 공급망 위험이라 사용자 승인으로만 더한다(QMIT 결정 8)"
 new_fix = "{dep} 를 더하지 말고 멈춰 조정자에게 알린다. 조정자가 사용자 승인을 받아 architecture.toml(그 크레이트의 external, 테스트 · 실행 파일 전용이면 [dep_workspace] extra)에 더한다"
 

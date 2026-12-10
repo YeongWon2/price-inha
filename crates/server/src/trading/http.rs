@@ -49,7 +49,7 @@ async fn account(State(trading): State<Arc<Trading>>) -> Response {
 }
 
 /// JSON 응답. 브라우저나 중간 자리가 간직하지 않게 한다.
-fn reply(status: StatusCode, body: Value) -> Response {
+fn reply(status: StatusCode, body: impl serde::Serialize) -> Response {
     (status, [(CACHE_CONTROL, "no-store")], axum::Json(body)).into_response()
 }
 

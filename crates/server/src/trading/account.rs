@@ -13,7 +13,6 @@ use pi_rules::{Book, Position};
 use pi_template::AbsoluteCaps;
 use rust_decimal::Decimal;
 use serde::Serialize;
-use serde_json::{Value, json};
 use ts_rs::TS;
 
 use super::{ACCOUNT_PAPER, Trading};
@@ -34,15 +33,131 @@ pub enum Trend {
 impl Trend {
     /// 십진수의 오름내림(없으면 없음).
     #[must_use]
-    pub fn of(_value: Option<Decimal>) -> Option<Trend> {
-        None
+    pub fn of(value: Option<Decimal>) -> Option<Trend> {
+        value.map(Trend::sign)
+    }
+
+    /// 십진수의 오름내림.
+    fn sign(value: Decimal) -> Trend {
+        if value.is_zero() {
+            Trend::Flat
+        } else if value.is_sign_negative() {
+            Trend::Down
+        } else {
+            Trend::Up
+        }
     }
 }
 
 /// 낙폭 막대의 비율 = 낙폭 ÷ 한도를 0~1로 자른 소수 넷째 자리 십진수. 한도가 없거나 0 이하면 없음.
 #[must_use]
-pub fn drawdown_ratio(_drawdown_pct: Decimal, _limit_pct: Option<Decimal>) -> Option<Decimal> {
-    None
+pub fn drawdown_ratio(drawdown_pct: Decimal, limit_pct: Option<Decimal>) -> Option<Decimal> {
+    let limit = limit_pct.filter(|limit| *limit > Decimal::ZERO)?;
+    let ratio = drawdown_pct.checked_div(limit)?;
+    Some(
+        ratio
+            .clamp(Decimal::ZERO, Decimal::ONE)
+            .round_dp(4)
+            .normalize(),
+    )
+}
+
+/// 십진수 칸: 응답에서는 뒤의 0을 걷어 낸 글자다(부동소수점 수를 쓰지 않는다).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Dec(Decimal);
+
+impl Serialize for Dec {
+    fn serialize<S: serde::Serializer>(&self, out: S) -> Result<S::Ok, S::Error> {
+        out.serialize_str(&self.0.normalize().to_string())
+    }
+}
+
+/// 현금 한 줄(통화 하나).
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct CashLine {
+    /// 통화 글자(`KRW` · `USD`).
+    currency: String,
+    /// 쓸 수 있는 돈.
+    #[ts(type = "string")]
+    available: Dec,
+    /// 주문에 묶인 돈.
+    #[ts(type = "string")]
+    held: Dec,
+    /// 결제 전 돈.
+    #[ts(type = "string")]
+    unsettled: Dec,
+}
+
+/// 보유 종목 한 줄. 받은 시세가 없으면 `last_price` · `value` · `pnl` · `trend`는 없음.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct HoldingLine {
+    /// 종목 코드.
+    symbol: String,
+    /// 시장(`kr` · `us`).
+    market: String,
+    /// 통화 글자.
+    currency: String,
+    /// 수량.
+    #[ts(type = "string")]
+    quantity: Dec,
+    /// 평균 단가.
+    #[ts(type = "string")]
+    average_price: Dec,
+    /// 지금 값(받은 시세).
+    #[ts(type = "string | null")]
+    last_price: Option<Dec>,
+    /// 평가 = 수량 × 지금 값.
+    #[ts(type = "string | null")]
+    value: Option<Dec>,
+    /// 평가 손익 = 평가 − 수량 × 평균 단가.
+    #[ts(type = "string | null")]
+    pnl: Option<Dec>,
+    /// 평가 손익의 오름내림.
+    trend: Option<Trend>,
+}
+
+/// 통화 하나의 평가액 · 최고 · 낙폭. 쓰는 템플릿이 없으면 `drawdown_limit_pct` · `drawdown_ratio`는 없음.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct EquityLine {
+    /// 통화 글자.
+    currency: String,
+    /// 평가액.
+    #[ts(type = "string")]
+    total: Dec,
+    /// 그날 시작 평가액.
+    #[ts(type = "string")]
+    day_start: Dec,
+    /// 오늘 손익 = 평가액 − 그날 시작.
+    #[ts(type = "string")]
+    day_pnl: Dec,
+    /// 오늘 손익의 오름내림.
+    day_trend: Trend,
+    /// 최고 평가액.
+    #[ts(type = "string")]
+    peak: Dec,
+    /// 낙폭 %(판정과 같은 셈, 소수 둘째 자리).
+    #[ts(type = "string")]
+    drawdown_pct: Dec,
+    /// 낙폭 한도 %.
+    #[ts(type = "string | null")]
+    drawdown_limit_pct: Option<Dec>,
+    /// 낙폭 막대 비율 = 낙폭 ÷ 한도(0~1, [`drawdown_ratio`]).
+    #[ts(type = "string | null")]
+    drawdown_ratio: Option<Dec>,
+}
+
+/// `GET /api/account`(C31). 계좌는 모의계좌뿐이다.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct AccountReply {
+    /// 늘 `paper`(모의계좌).
+    #[ts(type = "\"paper\"")]
+    account: &'static str,
+    /// 통화마다 현금.
+    cash: Vec<CashLine>,
+    /// 보유 종목(수량 0은 빼요).
+    holdings: Vec<HoldingLine>,
+    /// 통화마다 평가액.
+    equity: Vec<EquityLine>,
 }
 
 /// 응답에 쓰는 통화 글자.
@@ -63,54 +178,53 @@ fn market_word(market: Market) -> &'static str {
     }
 }
 
-/// 십진수 글자(뒤의 0을 걷어 낸 모양).
-fn text(value: Decimal) -> Value {
-    Value::String(value.normalize().to_string())
-}
-
-/// 보유 한 줄. `quote`는 받은 시세(없으면 지금 값 · 평가 · 평가 손익이 `null`).
-fn holding_json(position: &Position, currency: &Currency, quote: Option<Decimal>) -> Value {
+/// 보유 한 줄. `quote`는 받은 시세(없으면 지금 값 · 평가 · 평가 손익 · 오름내림이 없음).
+fn holding_line(position: &Position, currency: &Currency, quote: Option<Decimal>) -> HoldingLine {
     let value = quote.map(|price| position.quantity.saturating_mul(price));
     let pnl = value.map(|value| value - position.quantity.saturating_mul(position.avg_price));
-    json!({
-        "symbol": position.symbol.as_str(),
-        "market": market_word(position.market),
-        "currency": currency_word(currency),
-        "quantity": text(position.quantity),
-        "average_price": text(position.avg_price),
-        "last_price": quote.map_or(Value::Null, text),
-        "value": value.map_or(Value::Null, text),
-        "pnl": pnl.map_or(Value::Null, text),
-    })
+    HoldingLine {
+        symbol: position.symbol.as_str().to_string(),
+        market: market_word(position.market).to_string(),
+        currency: currency_word(currency).to_string(),
+        quantity: Dec(position.quantity),
+        average_price: Dec(position.avg_price),
+        last_price: quote.map(Dec),
+        value: value.map(Dec),
+        pnl: pnl.map(Dec),
+        trend: Trend::of(pnl),
+    }
 }
 
 /// 평가액 한 줄: 판정 장부의 값 그대로, 낙폭은 판정과 같은 셈(소수 둘째 자리 반올림).
-fn equity_json(book: &Book, limit: Option<Decimal>) -> Value {
+fn equity_line(book: &Book, limit: Option<Decimal>) -> EquityLine {
     let drawdown = pi_rules::drawdown_pct(book).round_dp(2);
-    json!({
-        "currency": currency_word(&book.currency),
-        "total": text(book.equity),
-        "day_start": text(book.day_start_equity),
-        "day_pnl": text(book.equity - book.day_start_equity),
-        "peak": text(book.peak_equity),
-        "drawdown_pct": text(drawdown),
-        "drawdown_limit_pct": limit.map_or(Value::Null, text),
-    })
+    let day_pnl = book.equity - book.day_start_equity;
+    EquityLine {
+        currency: currency_word(&book.currency).to_string(),
+        total: Dec(book.equity),
+        day_start: Dec(book.day_start_equity),
+        day_pnl: Dec(day_pnl),
+        day_trend: Trend::sign(day_pnl),
+        peak: Dec(book.peak_equity),
+        drawdown_pct: Dec(drawdown),
+        drawdown_limit_pct: limit.map(Dec),
+        drawdown_ratio: drawdown_ratio(drawdown, limit).map(Dec),
+    }
 }
 
 /// 현금 한 줄.
-fn cash_json(currency: &str, cash: &pi_paper::CashBalance) -> Value {
-    json!({
-        "currency": currency,
-        "available": text(cash.available),
-        "held": text(cash.held),
-        "unsettled": text(cash.unsettled),
-    })
+fn cash_line(currency: &str, cash: &pi_paper::CashBalance) -> CashLine {
+    CashLine {
+        currency: currency.to_string(),
+        available: Dec(cash.available),
+        held: Dec(cash.held),
+        unsettled: Dec(cash.unsettled),
+    }
 }
 
 impl Trading {
     /// `GET /api/account`의 몸통(모양은 [`super::ACCOUNT_PATH`] 문서).
-    pub(super) async fn account_view(&self) -> Result<Value, TradingError> {
+    pub(super) async fn account_view(&self) -> Result<AccountReply, TradingError> {
         let now = self.clock.now();
         let books = self.books(now).await?;
         let snapshot = self.executor.broker().account_snapshot(now);
@@ -126,16 +240,18 @@ impl Trading {
                 let quote = self
                     .last_quote(position.symbol.as_str())
                     .map(|quote| quote.price);
-                holdings.push(holding_json(position, &book.currency, quote));
+                holdings.push(holding_line(position, &book.currency, quote));
             }
         }
-        let equity: Vec<Value> = books.iter().map(|book| equity_json(book, limit)).collect();
-        Ok(json!({
-            "account": ACCOUNT_PAPER,
-            "cash": [cash_json("KRW", &snapshot.krw), cash_json("USD", &snapshot.usd)],
-            "holdings": holdings,
-            "equity": equity,
-        }))
+        Ok(AccountReply {
+            account: ACCOUNT_PAPER,
+            cash: vec![
+                cash_line("KRW", &snapshot.krw),
+                cash_line("USD", &snapshot.usd),
+            ],
+            holdings,
+            equity: books.iter().map(|book| equity_line(book, limit)).collect(),
+        })
     }
 }
 
@@ -155,13 +271,17 @@ mod tests {
 
     #[test]
     fn 낙폭은_판정과_같은_셈을_소수_둘째_자리로_내고_최고_위면_0이다() {
-        let line = equity_json(&book("9974925", "10000000"), Some(Decimal::from(20)));
+        let line = serde_json::to_value(equity_line(
+            &book("9974925", "10000000"),
+            Some(Decimal::from(20)),
+        ))
+        .unwrap();
         assert_eq!(line["drawdown_pct"], "0.25");
         assert_eq!(line["day_pnl"], "-25075");
         assert_eq!(line["drawdown_limit_pct"], "20");
-        let line = equity_json(&book("10500000", "10000000"), None);
+        let line = serde_json::to_value(equity_line(&book("10500000", "10000000"), None)).unwrap();
         assert_eq!(line["drawdown_pct"], "0");
-        assert_eq!(line["drawdown_limit_pct"], Value::Null);
+        assert_eq!(line["drawdown_limit_pct"], serde_json::Value::Null);
     }
 
     #[test]
@@ -173,10 +293,16 @@ mod tests {
             avg_price: Decimal::from(100_015),
             last_price: Decimal::from(100_015),
         };
-        let line = holding_json(&position, &Currency::Krw, None);
-        assert_eq!(line["last_price"], Value::Null);
-        assert_eq!(line["pnl"], Value::Null);
-        let line = holding_json(&position, &Currency::Krw, Some(Decimal::from(95_000)));
+        let line = serde_json::to_value(holding_line(&position, &Currency::Krw, None)).unwrap();
+        assert_eq!(line["last_price"], serde_json::Value::Null);
+        assert_eq!(line["pnl"], serde_json::Value::Null);
+        assert_eq!(line["trend"], serde_json::Value::Null);
+        let line = serde_json::to_value(holding_line(
+            &position,
+            &Currency::Krw,
+            Some(Decimal::from(95_000)),
+        ))
+        .unwrap();
         assert_eq!(line["value"], "475000");
         assert_eq!(line["pnl"], "-25075");
         assert_eq!(line["market"], "kr");

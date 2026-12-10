@@ -11,7 +11,6 @@ import {
   STOP_LABEL,
   canRestart,
   canStop,
-  drawdownRatio,
   holdingRows,
   moneyText,
   percentText,
@@ -121,8 +120,9 @@ function drawdownBlock(line: EquityLine): HTMLElement {
   label.append(el("span", "acc-label", "최고 대비 낙폭"), value);
   box.append(label);
 
-  const ratio = drawdownRatio(line.drawdown_pct, limit);
-  if (ratio === null) return box;
+  // 비율은 서버가 십진수로 계산해 보낸다(결정 42) — 화면은 다시 세지 않고 그리기에만 수로 읽는다.
+  if (line.drawdown_ratio === null) return box;
+  const ratio = Number(line.drawdown_ratio);
   const bar = el("div", "acc-bar");
   bar.dataset.role = "drawdown-bar";
   bar.dataset.ratio = String(ratio);
@@ -152,7 +152,7 @@ function currencyPanel(line: EquityLine, cash: CashLine | undefined): HTMLElemen
   const stats = el("dl", "acc-stats");
   const available = stat("쓸 수 있는 현금", moneyText(cash?.available ?? null, line.currency), "cash");
   const pnl = stat("오늘 손익", signedMoneyText(line.day_pnl, line.currency), "day-pnl");
-  pnl.value.dataset.trend = trendOf(line.day_pnl) ?? "flat";
+  pnl.value.dataset.trend = line.day_trend;
   stats.append(available.box, pnl.box);
   // 묶인 돈 · 결제 전 돈은 있을 때만 보인다(평가액의 현금 = 쓸 수 있는 + 묶인 + 결제 전).
   if (cash && trendOf(cash.held) === "up") {

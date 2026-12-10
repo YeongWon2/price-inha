@@ -1,7 +1,33 @@
-//! 화면 형 파일(`web/src/api/types.gen.ts`)의 글(작업 2026-12-11-account-types): 서버 응답 구조체에서 ts-rs로 만든다.
+//! 화면 형 파일(`web/src/api/types.gen.ts`)의 글(작업 2026-12-11-account-types · 결정 42): 서버 응답 구조체에서
+//! ts-rs로 만든다. 파일은 시험(`tests/round83.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
+
+use ts_rs::{Config, TS};
+
+use crate::trading::{AccountReply, CashLine, EquityLine, HoldingLine, Trend};
+
+/// 파일 머리말.
+const HEAD: &str = "// 서버 응답 형(결정 42): 서버 Rust 구조체에서 만든 파일이라 손으로 고치지 않는다.\n\
+// 다시 만들기: PI_WRITE_WEB_TYPES=1 cargo test -p price-inha --test round83 화면_형\n";
 
 /// 화면 형 파일의 글 전부.
 #[must_use]
 pub fn web_types() -> String {
-    String::new()
+    let cfg = Config::new();
+    let decls = [
+        Trend::decl(&cfg),
+        CashLine::decl(&cfg),
+        HoldingLine::decl(&cfg),
+        EquityLine::decl(&cfg),
+        AccountReply::decl(&cfg),
+    ];
+    let mut out = String::from(HEAD);
+    for decl in decls {
+        out.push_str("\nexport ");
+        // 줄 끝 빈칸은 걷어 낸다(ts-rs가 칸 뒤에 남긴다).
+        for line in decl.trim_end().lines() {
+            out.push_str(line.trim_end());
+            out.push('\n');
+        }
+    }
+    out
 }

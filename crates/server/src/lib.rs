@@ -37,10 +37,10 @@ mod trading;
 mod unverified;
 mod update_check;
 mod web_types;
-pub use web_types::web_types;
 pub use unverified::{
     UNVERIFIED_HELD, UNVERIFIED_KEYS_FILE, UNVERIFIED_PENDING, UNVERIFIED_REMOVED,
 };
+pub use web_types::web_types;
 
 pub use access_http::{ACCESS_KEY_PATH, ACCESS_LOG_PATH, ACCESS_UNLOCK_PATH};
 pub use ai_link::{

@@ -2,6 +2,10 @@
 // 그릴 글 · 값으로 바꾸는 순수 함수. DOM을 만지지 않는다(그리기는 view.ts, 서버 부르기는 screen.ts).
 // 금액은 그 통화의 돈 모양(원 `100,000원` · 달러 `$1,234.50`), 퍼센트는 소수 둘째 자리까지다.
 
+// 계좌 응답 형은 서버 구조체에서 만든 파일을 쓴다(결정 42 · 작업 2026-12-11-account-types).
+import type { AccountReply, Trend } from "../api/types.gen";
+export type { AccountReply, CashLine, EquityLine, HoldingLine, Trend } from "../api/types.gen";
+
 /** 팀 상태 글자(`GET /api/team`의 `state`, 서버 그대로). */
 export type TeamState = "operating" | "resting" | "daily_limit_halt" | "anomaly_halt" | "full_stop";
 
@@ -48,48 +52,6 @@ export interface TeamReply {
   /** (server 40차) 전체 정지면 그 정지의 사유(`"owner_stop"` 내가 정지 · `"max_loss"` 최대 손실). 없으면 없음. */
   stop_cause?: string | null;
 }
-
-/** 통화 하나의 현금(십진수 글자). */
-export interface CashLine {
-  currency: string;
-  available: string;
-  held: string;
-  unsettled: string;
-}
-
-/** 보유 종목 하나. 받은 시세가 없으면 `last_price` · `value` · `pnl`은 없음. */
-export interface HoldingLine {
-  symbol: string;
-  market: string;
-  currency: string;
-  quantity: string;
-  average_price: string;
-  last_price: string | null;
-  value: string | null;
-  pnl: string | null;
-}
-
-/** 통화 하나의 평가액 · 최고 · 낙폭. 쓰는 템플릿이 없으면 `drawdown_limit_pct`는 없음. */
-export interface EquityLine {
-  currency: string;
-  total: string;
-  day_start: string;
-  day_pnl: string;
-  peak: string;
-  drawdown_pct: string;
-  drawdown_limit_pct: string | null;
-}
-
-/** `GET /api/account`(C31). 계좌는 모의계좌뿐이다. */
-export interface AccountReply {
-  account: "paper";
-  cash: CashLine[];
-  holdings: HoldingLine[];
-  equity: EquityLine[];
-}
-
-/** 오름 · 내림 · 그대로. */
-export type Trend = "up" | "down" | "flat";
 
 /** 보유 표의 줄 하나(그릴 글). `trend`는 평가 손익의 오름내림(모르면 없음). */
 export interface HoldingRow {
@@ -248,19 +210,8 @@ export function trendOf(value: string | null): Trend | null {
 }
 
 /**
- * 낙폭 막대의 비율 = 낙폭 ÷ 한도, 0~1로 자른다(한도를 넘으면 1, 음수면 0). 한도가 없거나 0 이하면 없음.
- */
-export function drawdownRatio(drawdownPct: string, limitPct: string | null): number | null {
-  if (limitPct === null) return null;
-  const limit = Number(limitPct);
-  const drawdown = Number(drawdownPct);
-  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(drawdown)) return null;
-  return Math.min(1, Math.max(0, drawdown / limit));
-}
-
-/**
  * 보유 표의 줄(응답 차례): 수량은 글자 그대로, 평균 단가 · 지금 값 · 평가는 [`moneyText`], 평가 손익은
- * [`signedMoneyText`](모두 그 종목의 통화), `trend`는 평가 손익의 [`trendOf`].
+ * [`signedMoneyText`](모두 그 종목의 통화), `trend`는 서버가 보낸 평가 손익의 오름내림.
  */
 export function holdingRows(account: AccountReply): HoldingRow[] {
   return (account.holdings ?? []).map((line) => ({
@@ -270,7 +221,7 @@ export function holdingRows(account: AccountReply): HoldingRow[] {
     last: moneyText(line.last_price, line.currency),
     value: moneyText(line.value, line.currency),
     pnl: signedMoneyText(line.pnl, line.currency),
-    trend: trendOf(line.pnl),
+    trend: line.trend,
   }));
 }
 
