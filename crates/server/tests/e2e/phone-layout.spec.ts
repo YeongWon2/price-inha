@@ -12,7 +12,7 @@ test("폰 가벼운 화면: 대화가 쌓이는 칸이 화면 높이의 절반 �
 // 1-3
 test("폰 가벼운 화면: 입력칸과 보내기 단추가 화면 안에 보인다", async ({ page }) => {
   await openPhoneOffice(page);
-  expect(await inViewport(page, "#chat-input"), "입력칸이 화면 밖이다").toBe(true);
+  expect(await inViewport(page, "#chat-form .mention-input"), "입력칸이 화면 밖이다").toBe(true);
   expect(await inViewport(page, "#chat-send"), "보내기 단추가 화면 밖이다").toBe(true);
 });
 
@@ -20,7 +20,7 @@ test("폰 가벼운 화면: 입력칸과 보내기 단추가 화면 안에 보�
 test("폰에서 페이지를 맨 아래까지 내려도 입력칸과 보내기 단추가 화면 안에 보인다", async ({ page }) => {
   await openPhoneOffice(page);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  expect(await inViewport(page, "#chat-input"), "입력칸이 화면 밖이다").toBe(true);
+  expect(await inViewport(page, "#chat-form .mention-input"), "입력칸이 화면 밖이다").toBe(true);
   expect(await inViewport(page, "#chat-send"), "보내기 단추가 화면 밖이다").toBe(true);
 });
 
