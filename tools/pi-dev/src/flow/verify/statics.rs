@@ -265,22 +265,28 @@ fn error_blocks(o: &Output) -> String {
     out.into_iter().take(60).collect::<Vec<_>>().join("\n")
 }
 
-/// 11 설치 스크립트 시험(전체 범위에서만).
-pub fn install(r: &mut Run<'_>, p: &Plan) {
-    match p.get("INSTALL") {
-        "run" => {
-            let exe = self_exe();
-            let c = Cmd::new(&exe).cwd(&r.repo.root).env("PI_ROOT", &r.repo.root.to_string_lossy()).arg("test-install");
-            if r.run_fix(
-                "11 설치 스크립트 시험 (cargo pi test-install)",
-                Some("아래 ✗ 줄의 동작을 install.sh 에서 고친다(sha256 확인 · https 만 · sudo 없음 · 셸 설정 안 고침). 시험이 틀렸으면 멈추고 알린다"),
-                &c,
-            ) {
-                r.rec("install", p.get("FP_INSTALL"), &[]);
+/// 저장소 검사(`[[check]]`, 결정 40): 저장소가 선언한 명령을 루트에서 부른다. 실행기는 그 일을 모른다.
+pub fn repo_checks(r: &mut Run<'_>, p: &Plan) {
+    let checks = r.repo.project().checks.clone();
+    for (i, c) in checks.iter().enumerate() {
+        match p.get(&format!("CHECK_{i}")) {
+            "run" => {
+                let Some((prog, args)) = c.run.split_first() else {
+                    r.bad(&format!(
+                        "{} — 명령이 비었다 — 고치기: workflow/project.toml [[check]] run 을 채운다",
+                        c.name
+                    ));
+                    continue;
+                };
+                let cmd = Cmd::new(prog).cwd(&r.repo.root).args(args.iter().map(String::as_str));
+                let label = format!("{} ({})", c.name, c.run.join(" "));
+                if r.run_fix(&label, c.fix.as_deref(), &cmd) {
+                    r.rec(&format!("check:{}", c.name), p.get(&format!("FP_CHECK_{i}")), &[]);
+                }
             }
+            "done" => r.ok(&format!("{} — 캐시", c.name)),
+            _ => {}
         }
-        "done" => r.ok("11 설치 스크립트 시험 — 캐시"),
-        _ => {}
     }
 }
 

@@ -188,15 +188,6 @@ pub fn selftest_files(root: &Path) -> BTreeSet<String> {
     files.into_iter().map(|f| format!("{}/{f}", src_dir())).collect()
 }
 
-/// 모듈(예: `["flow", "install_test"]`)의 파일에서 닿는 검사기 파일들(저장소 기준 경로).
-#[must_use]
-pub fn module_files(root: &Path, m: &[&str]) -> Vec<String> {
-    let src = Src::load(root);
-    let m: Vec<String> = m.iter().map(|s| (*s).to_string()).collect();
-    let Some(start) = src.file_of(&m) else { return Vec::new() };
-    src.closure(&[start]).into_iter().map(|f| format!("{}/{f}", src_dir())).collect()
-}
-
 /// 파일 → 모듈 경로(`main.rs` → 뿌리, `a/mod.rs` · `a.rs` → `a`).
 fn module_of(rel: &str) -> Vec<String> {
     if rel == "main.rs" {

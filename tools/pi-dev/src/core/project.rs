@@ -26,6 +26,34 @@ pub const DEFAULT_GRAPH: &str = "workflow/graph.toml";
 struct File {
     #[serde(default)]
     project: Section,
+    #[serde(default)]
+    check: Vec<RepoCheck>,
+}
+
+/// 저장소가 더하는 검사(`[[check]]`): 실행기는 이름 · 명령 · 입력만 안다. 입력이 바뀌었거나 전체 검사일 때만 돌고,
+/// 같은 입력으로 통과했으면 캐시로 건너뛴다. 제품 릴리스 · 설치 스크립트 시험처럼 저장소의 일이 여기로 온다.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct RepoCheck {
+    /// 알림 이름(예: "11 설치 스크립트 시험").
+    pub name: String,
+    /// 저장소 루트에서 부르는 명령과 인자.
+    pub run: Vec<String>,
+    /// 입력 파일 · 폴더(저장소 루트 기준). 이 중 하나가 바뀌면 돈다.
+    pub inputs: Vec<String>,
+    /// 실패했을 때 고치는 법.
+    #[serde(default)]
+    pub fix: Option<String>,
+}
+
+impl RepoCheck {
+    /// 저장소 기준 경로 `f`가 이 검사의 입력인가(파일이 같거나 입력 폴더 아래).
+    #[must_use]
+    pub fn reads(&self, f: &str) -> bool {
+        self.inputs.iter().any(|i| {
+            let i = i.trim_end_matches('/');
+            f == i || f.strip_prefix(i).is_some_and(|r| r.starts_with('/'))
+        })
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -55,22 +83,22 @@ pub struct Project {
     pub graph: String,
     /// 모듈 이름(폴더 이름) → 모듈.
     pub modules: BTreeMap<String, Module>,
+    /// 저장소가 더하는 검사.
+    pub checks: Vec<RepoCheck>,
 }
 
 impl Project {
     /// 저장소 루트에서 읽고 감지한다. 약속 파일이 깨졌으면 기본값으로 보고, 모듈은 늘 감지한다.
     #[must_use]
     pub fn load(root: &Path) -> Self {
-        let s = std::fs::read_to_string(root.join(PROJECT_TOML))
-            .ok()
-            .and_then(|t| toml::from_str::<File>(&t).ok())
-            .map(|f| f.project)
-            .unwrap_or_default();
+        let f = std::fs::read_to_string(root.join(PROJECT_TOML)).ok().and_then(|t| toml::from_str::<File>(&t).ok());
+        let (s, checks) = f.map_or_else(Default::default, |f| (f.project, f.check));
         Self {
             name: s.name.unwrap_or_else(|| "저장소".into()),
             rules: s.rules.unwrap_or_else(|| DEFAULT_RULES.into()),
             graph: s.graph.unwrap_or_else(|| DEFAULT_GRAPH.into()),
             modules: detect_modules(root),
+            checks,
         }
     }
 }

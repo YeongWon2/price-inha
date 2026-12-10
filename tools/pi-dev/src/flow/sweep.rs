@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use crate::core::{Repo, util};
 
-/// 빌드 열쇠를 남기는 자리(`.pipeline/` 안).
+/// 빌드 열쇠를 남기는 자리(`.git/pi-dev/` 안).
 const KEY_FILE: &str = "build.key";
 
 /// 빌드 폴더(`CARGO_TARGET_DIR`가 있으면 그것).

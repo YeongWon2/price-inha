@@ -44,7 +44,7 @@ impl Sel<'_> {
         out
     }
 }
-use crate::core::util;
+use crate::core::{git, util};
 
 /// 주석 · 공백만 바뀐 파일을 알린다 — 그 크레이트는 시험을 돌지 않아도 clippy는 본다(결정 20).
 fn quiet_notes(p: &mut Plan, quiet: &BTreeMap<String, Vec<String>>) {
@@ -129,7 +129,7 @@ impl Ctx<'_> {
         p.set("FOCUS", self.o.focus.join(" "));
         p.set("FP_FMT", fmt_fp);
         p.set("FMT", if fmt_at.is_some() { "done" } else { "run" });
-        self.install_unit(p, &mut ids, &tree, &cache);
+        self.repo_checks(p, &mut ids, &tree, &cache);
         self.pidev_unit(p, &mut ids, &mut tools, &tree, &cache);
         let webs: Vec<String> =
             d.existing.iter().filter(|m| self.repo.web_dir(m).is_some() && !wip.contains(m)).cloned().collect();
@@ -189,22 +189,33 @@ impl Ctx<'_> {
         Sel { ms, changed, fwd: self.fwd, stale: BTreeMap::new(), missing: Vec::new() }
     }
 
-    /// 설치 스크립트 시험(11): 전체 범위이거나 그 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀌면 돈다.
-    fn install_unit(&self, p: &mut Plan, ids: &mut Ids, tree: &str, cache: &Cache) {
+    /// 저장소 검사(`[[check]]`, 결정 40): 전체 범위이거나 그 입력이 바뀌면 돈다(`CHECK_<i>`: run · done · none).
+    fn repo_checks(&self, p: &mut Plan, ids: &mut Ids, tree: &str, cache: &Cache) {
         let root = &self.repo.root;
-        let mut ins = vec!["install.sh".to_string(), "install.ps1".to_string()];
-        ins.extend(super::checker::module_files(root, &["flow", "install_test"]));
-        let f = util::digest(&ids.get(root, tree, &ins));
-        p.set("FP_INSTALL", f.clone());
-        let at = cache.passed("install", &f, None);
-        let install = match (self.why_all.is_some() || self.side.install, &at) {
-            (false, _) => "none",
-            (true, Some(_)) => "done",
-            (true, None) => "run",
-        };
-        p.set("INSTALL", install);
-        if let (Some(at), "done") = (&at, install) {
-            p.notes.push(format!("캐시: 11 설치 스크립트 시험 — 같은 입력으로 {at} 통과"));
+        for (i, c) in self.repo.project().checks.iter().enumerate() {
+            let files = git::run(
+                root,
+                &[
+                    &["ls-files", "-co", "--exclude-standard", "--"][..],
+                    &c.inputs.iter().map(String::as_str).collect::<Vec<_>>(),
+                ]
+                .concat(),
+            )
+            .stdout;
+            let ins: Vec<String> = files.lines().map(str::to_string).collect();
+            let f = util::digest(&ids.get(root, tree, &ins));
+            p.set(format!("FP_CHECK_{i}"), f.clone());
+            let at = cache.passed(&format!("check:{}", c.name), &f, None);
+            let changed = self.side.checks.get(i).copied().unwrap_or(false);
+            let v = match (self.why_all.is_some() || changed, &at) {
+                (false, _) => "none",
+                (true, Some(_)) => "done",
+                (true, None) => "run",
+            };
+            p.set(format!("CHECK_{i}"), v);
+            if let (Some(at), "done") = (&at, v) {
+                p.notes.push(format!("캐시: {} — 같은 입력으로 {at} 통과", c.name));
+            }
         }
     }
 

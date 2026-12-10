@@ -22,16 +22,12 @@ const HELP: &str = "\
   gate pre-push                                  push 전 관문(stdin: git이 주는 ref 줄)
   gate red [--base R] [--head H]                 push 없이 커밋 종류별 red 증명만
   measure [--all] [--keep] [모듈…]               낡은 · 없는 시험 대상만 지나간 함수를 잰다(영향 범위가 쓴다)
-  selftest                                       검사기 자체 시험
+  selftest [--if-stale]                          검사기 자체 시험(--if-stale: 도장이 낡았을 때만)
 작업
   task <new|check|fill|test|done|add|note|edit-note|remove-note|move|close> …
   cache clear · flaky                            검사 캐시 지우기 · 흔들린 시험 목록
   hook <session-start|prompt|pre-edit|pre-bash|pre-agent|agent-start|agent-stop>   Claude Code 훅(stdin JSON)
-릴리스 · 측정
-  release [--dry-run] [--verified] [--target T]
-  release-all <판> [--dry-run]                   (어느 컴퓨터든 · 짓기 · 올리기는 릴리스 워크플로)
-  release-ci <build <대상>|build mac|build other|publish>   (릴리스 워크플로가 부른다)
-  test-install
+측정
   nightly <audit|mutants|coverage|stress|e2e|all>
 ";
 
@@ -78,10 +74,6 @@ fn run(cmd: &str, repo: &Repo, args: Args) -> i32 {
         "cache" => flow::ledger::cache(repo, args),
         "flaky" => flow::ledger::flaky(repo, args),
         "task" => flow::task::run(repo, args),
-        "release" => flow::release::run(repo, args),
-        "release-all" => flow::release::run_all(repo, args),
-        "release-ci" => flow::release::run_ci(repo, args),
-        "test-install" => flow::install_test::run(repo, args),
         "nightly" => flow::nightly::run(repo, args),
         other => {
             println!("모르는 명령: {other}\n");

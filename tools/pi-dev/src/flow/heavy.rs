@@ -16,7 +16,7 @@ pub const NOTICE_AFTER_SECS: u64 = 30;
 const LOCK: &str = "gate.lock";
 const TIMES: &str = "gate-times.json";
 
-/// 잠금 · 기록 자리: git 공용 폴더의 `pi-dev/`. git이 없으면 `.pipeline/`.
+/// 잠금 · 기록 자리: git 공용 폴더의 `pi-dev/`(worktree끼리 함께 쓴다). git이 없으면 실행기 기록 자리.
 #[must_use]
 pub fn shared_dir(repo: &Repo) -> PathBuf {
     let common = git::out(&repo.root, &["rev-parse", "--git-common-dir"])

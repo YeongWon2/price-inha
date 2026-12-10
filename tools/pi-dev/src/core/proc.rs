@@ -34,13 +34,12 @@ pub struct Cmd {
     args: Vec<String>,
     cwd: Option<PathBuf>,
     env: BTreeMap<String, String>,
-    clear: bool,
 }
 
 impl Cmd {
     #[must_use]
     pub fn new(program: &str) -> Self {
-        Self { program: program_name(program), args: Vec::new(), cwd: None, env: BTreeMap::new(), clear: false }
+        Self { program: program_name(program), args: Vec::new(), cwd: None, env: BTreeMap::new() }
     }
 
     #[must_use]
@@ -71,14 +70,8 @@ impl Cmd {
         self
     }
 
-    /// 물려받은 환경을 모두 비운다(`env -i`). 필요한 것은 `env`로 다시 넣는다.
-    #[must_use]
-    pub fn clear_env(mut self) -> Self {
-        self.clear = true;
-        self
-    }
-
-    /// 사람이 읽는 명령 줄(출력 · 오류 문구용).
+    /// 사람이 읽는 명령 줄(시험에서 견준다).
+    #[cfg(test)]
     #[must_use]
     pub fn display(&self) -> String {
         let mut s = self.program.clone();
@@ -94,9 +87,6 @@ impl Cmd {
         c.args(&self.args);
         if let Some(d) = &self.cwd {
             c.current_dir(d);
-        }
-        if self.clear {
-            c.env_clear();
         }
         for (k, v) in &self.env {
             c.env(k, v);

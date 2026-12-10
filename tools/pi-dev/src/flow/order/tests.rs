@@ -97,6 +97,11 @@ fn progress_and_ledger_only_by_command() {
     assert_eq!(rule(&c, &bash("rm -rf .pipeline/cache")), Some("order-ledger"));
     assert_eq!(rule(&c, &bash("echo '{}' > .pipeline/tasks/x.json")), Some("order-ledger"));
     assert_eq!(rule(&c, &bash("cat .pipeline/agents.json 2>&1 | head")), None, "읽기는 된다");
+    // 새 기록 자리(결정 40): main 체크아웃의 `.git/pi-dev` · worktree의 `.git/worktrees/<이름>/pi-dev`.
+    assert_eq!(rule(&c, &edit(".git/pi-dev/tasks/x.json")), Some("order-ledger"));
+    assert_eq!(rule(&c, &bash("rm -rf .git/pi-dev/cache")), Some("order-ledger"));
+    assert_eq!(rule(&c, &bash("echo x > /r/main/.git/worktrees/w/pi-dev/tasks/x.json")), Some("order-ledger"));
+    assert_eq!(rule(&c, &bash("echo x > tools/pi-dev/x.txt")), None, "실행기 폴더는 기록이 아니다");
     assert_eq!(rule(&c, &bash("cargo pi cache clear")), None);
     assert_eq!(rule(&c, &bash("sed -i '' 's/a/b/' docs/tasks/x/progress.md")), Some("order-progress"));
     assert_eq!(rule(&c, &bash("printf x | tee docs/tasks/x/progress.md")), Some("order-progress"));

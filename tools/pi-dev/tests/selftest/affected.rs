@@ -129,10 +129,10 @@ pub fn cases(fx: &Fx) {
         false,
     );
     fx.case(
-        "영향 범위: 설치 스크립트를 고치면 크레이트 시험 없이 설치 스크립트 시험(11)만",
-        |f| f.append("install.sh", "# 고침"),
+        "영향 범위: 저장소 검사의 입력을 고치면 크레이트 시험 없이 그 검사(11)만",
+        |f| f.append("checks/ok.txt", "# 고침"),
         plan,
-        &["MODE=affected", "ALL_TEST_MODS=''", "INSTALL=run", "PIDEV=none"],
+        &["MODE=affected", "ALL_TEST_MODS=''", "CHECK_0=run", "PIDEV=none"],
         false,
     );
     fx.case(
@@ -684,10 +684,13 @@ fn cache(fx: &Fx) {
         touch(f, "secrets");
         f.pi(&["verify"])
     };
-    let mut want = vec!["✓ 3 테스트: secrets", "✓ 3 테스트: ai", "캐시: 3 테스트 store", "캐시: 2 clippy store"];
-    if !cfg!(windows) {
-        want.push("캐시: 11 설치 스크립트 시험");
-    }
+    let want = vec![
+        "✓ 3 테스트: secrets",
+        "✓ 3 테스트: ai",
+        "캐시: 3 테스트 store",
+        "캐시: 2 clippy store",
+        "캐시: 11 표시 파일 검사",
+    ];
     fx.case("캐시: 파일 하나가 바뀌면 그 크레이트와 역의존만 다시 돈다", dep, one_file, &want, false);
     fx.case(
         "캐시: 실패한 결과는 캐시하지 않는다",
@@ -746,7 +749,7 @@ fn cache(fx: &Fx) {
                 &["affected", "record", "test:market", "abc"],
                 &[("PLAN_TREE", ZERO), ("PI_ROOT", &root)],
             );
-            let n = f.read(".pipeline/cache/passed.json").matches("abc").count();
+            let n = f.read(".git/pi-dev/cache/passed.json").matches("abc").count();
             (0, format!("{out}\n적힘={n}"))
         },
         &["캐시에 적지 않음: test:market", "적힘=0"],
@@ -770,7 +773,7 @@ fn flaky(fx: &Fx) {
         |f| f.append("crates/market/tests/t.rs", &flaky_test("flaky_once", &flag)),
         |f| {
             let (c, out) = f.pi(&["test", "market"]);
-            (c, format!("{out}\n{}", f.read(".pipeline/flaky.json")))
+            (c, format!("{out}\n{}", f.read(".git/pi-dev/flaky.json")))
         },
         &["흔들림: flaky_once — 혼자 다시 돌려 통과", "\"count\": 1"],
         false,

@@ -197,7 +197,7 @@ pub fn run_mods(repo: &Repo, mods: &[(String, Vec<String>)]) -> (bool, Vec<Strin
         if good {
             println!("✓ 3 테스트: {m}{scope} — {msg}");
             for name in &flaky {
-                println!("  흔들림: {name} — 혼자 다시 돌려 통과 (.pipeline/flaky.json 에 쌓음)");
+                println!("  흔들림: {name} — 혼자 다시 돌려 통과 (.git/pi-dev/flaky.json 에 쌓음)");
                 note_flaky(repo, m, name);
             }
             if flaky.is_empty() {

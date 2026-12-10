@@ -1,8 +1,8 @@
 //! 설치 스크립트(install.sh · install.ps1) 시험(옛 `scripts/test-install.sh`, 결정 27). 네트워크를 쓰지 않고 임시 폴더만 쓴다.
 //! 가짜 릴리스 묶음(작은 가짜 실행 파일 + .sha256)을 만들어 install.sh가 깔고 · 거절하고 · 지우는지 본다.
 //!
-//!   cargo pi test-install
-//!   `INSTALL_SH=dash cargo pi test-install`   (install.sh를 다른 POSIX 셸로 돌려 본다)
+//!   cargo rel test-install
+//!   `INSTALL_SH=dash cargo rel test-install`   (install.sh를 다른 POSIX 셸로 돌려 본다)
 //!
 //! install.sh는 POSIX 셸 스크립트라 윈도에서는 그 시험을 건너뛰고 install.ps1 시험만 한다(PD10).
 
@@ -70,13 +70,22 @@ impl T {
     /// install.sh를 깨끗한 환경으로(`env -i`) 돌린다. `extra`는 덮어쓸 환경.
     pub fn inst(&mut self, home: &Path, args: &[&str], extra: &[(&str, &str)], tty: Option<&Path>) {
         let _ = std::fs::create_dir_all(home);
-        let sh = std::env::var("INSTALL_SH").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "sh".into());
-        let lang = std::env::var("LANG").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "C.UTF-8".into());
+        let sh = std::env::var("INSTALL_SH")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "sh".into());
+        let lang = std::env::var("LANG")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "C.UTF-8".into());
         let no_tty = self.p("no-tty");
         let mut c = Cmd::new(&sh)
             .clear_env()
             .env("HOME", &home.to_string_lossy())
-            .env("PATH", &format!("{}:/usr/bin:/bin", self.p("fakebin").display()))
+            .env(
+                "PATH",
+                &format!("{}:/usr/bin:/bin", self.p("fakebin").display()),
+            )
             .env("TMPDIR", &self.t.to_string_lossy())
             .env("LANG", &lang)
             .env("PRICE_INHA_OS", "Linux")
@@ -85,7 +94,10 @@ impl T {
         for (k, v) in extra {
             c = c.env(k, v);
         }
-        let o = c.arg(self.root.join("install.sh").to_string_lossy()).args(args.iter().copied()).run_merged();
+        let o = c
+            .arg(self.root.join("install.sh").to_string_lossy())
+            .args(args.iter().copied())
+            .run_merged();
         self.take(&o);
     }
 }
@@ -111,8 +123,9 @@ pub fn make_release(dir: &Path, ver: &str, body: Option<&str>) -> Result<PathBuf
     let sd = dir.join("stage").join(&name);
     std::fs::create_dir_all(&sd).map_err(|e| e.to_string())?;
     let v = ver.trim_start_matches('v');
-    let fake =
-        format!("#!/bin/sh\ncase \"$1\" in\n  --version) echo \"price-inha {v}\" ;;\n  *) echo \"가짜 $*\" ;;\nesac");
+    let fake = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  --version) echo \"price-inha {v}\" ;;\n  *) echo \"가짜 $*\" ;;\nesac"
+    );
     let exe = sd.join("price-inha");
     util::write(&exe, &format!("{}\n", body.unwrap_or(&fake)))?;
     chmod_x(&exe);
@@ -129,7 +142,10 @@ pub fn make_release(dir: &Path, ver: &str, body: Option<&str>) -> Result<PathBuf
     if !o.ok() {
         return Err(format!("tar: {}", o.combined().trim()));
     }
-    util::write(&dir.join(format!("{name}.tar.gz.sha256")), &util::sha256_line(&tgz)?)?;
+    util::write(
+        &dir.join(format!("{name}.tar.gz.sha256")),
+        &util::sha256_line(&tgz)?,
+    )?;
     Ok(tgz)
 }
 
@@ -137,13 +153,19 @@ pub fn make_release(dir: &Path, ver: &str, body: Option<&str>) -> Result<PathBuf
 fn fake_net(t: &Path) -> Result<(), String> {
     for tool in ["curl", "wget", "git"] {
         let p = t.join("fakebin").join(tool);
-        util::write(&p, &format!("#!/bin/sh\necho \"{tool} $*\" >> \"{}/net.log\"\nexit 1\n", t.display()))?;
+        util::write(
+            &p,
+            &format!(
+                "#!/bin/sh\necho \"{tool} $*\" >> \"{}/net.log\"\nexit 1\n",
+                t.display()
+            ),
+        )?;
         chmod_x(&p);
     }
     Ok(())
 }
 
-/// `cargo pi test-install`.
+/// `cargo rel test-install`.
 pub fn run(repo: &Repo, a: Args) -> i32 {
     if let Err(e) = a.rest() {
         eprintln!("{e}");
@@ -160,7 +182,13 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
             return 1;
         }
     };
-    let mut t = T { root: repo.root.clone(), t: tmp.path().to_path_buf(), fail: false, out: String::new(), code: 0 };
+    let mut t = T {
+        root: repo.root.clone(),
+        t: tmp.path().to_path_buf(),
+        fail: false,
+        out: String::new(),
+        code: 0,
+    };
     if let Err(e) = fake_net(&t.t) {
         t.bad(&format!("가짜 네트워크 도구를 만들지 못했다: {e}"));
     }
@@ -174,24 +202,39 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
     ps1::pwsh_runs(&mut t);
     release_dry(&mut t);
     if util::read(&t.p("net.log")).is_ok_and(|s| !s.is_empty()) {
-        let log = util::read(&t.p("net.log")).unwrap_or_default().replace('\n', " ");
+        let log = util::read(&t.p("net.log"))
+            .unwrap_or_default()
+            .replace('\n', " ");
         t.bad(&format!("받는 도구를 불렀다(네트워크): {log}"));
     } else {
         t.ok("네트워크 도구(curl · wget · git)를 한 번도 부르지 않았다");
     }
     if have("shellcheck") {
-        let o = Cmd::new("shellcheck").cwd(&repo.root).args(["-s", "sh", "install.sh"]).run_merged();
+        let o = Cmd::new("shellcheck")
+            .cwd(&repo.root)
+            .args(["-s", "sh", "install.sh"])
+            .run_merged();
         if o.ok() {
             t.ok("shellcheck");
         } else {
             t.bad("shellcheck");
-            println!("{}", o.stdout.lines().take(40).collect::<Vec<_>>().join("\n"));
+            println!(
+                "{}",
+                o.stdout.lines().take(40).collect::<Vec<_>>().join("\n")
+            );
         }
     } else {
         println!("- 참고: shellcheck 가 없어 건너뛴다");
     }
     println!();
-    println!("{}", if t.fail { "설치 스크립트 시험 실패" } else { "설치 스크립트 시험 통과" });
+    println!(
+        "{}",
+        if t.fail {
+            "설치 스크립트 시험 실패"
+        } else {
+            "설치 스크립트 시험 통과"
+        }
+    );
     i32::from(t.fail)
 }
 
@@ -207,14 +250,18 @@ fn dist_list(root: &Path) -> String {
 }
 
 fn me(root: &Path) -> Cmd {
-    Cmd::new(&self_exe()).cwd(root).env("PI_ROOT", &root.to_string_lossy())
+    Cmd::new(&self_exe())
+        .cwd(root)
+        .env("PI_ROOT", &root.to_string_lossy())
 }
 
 /// 17 · 18 릴리스 명령의 dry-run: 계획과 안내만 보이고 아무것도 바꾸지 않는다.
 fn release_dry(t: &mut T) {
     let root = t.root.clone();
     let before = dist_list(&root);
-    let o = me(&root).args(["release", "--target", "x86_64-pc-windows-gnu", "--dry-run"]).run_merged();
+    let o = me(&root)
+        .args(["release", "--target", "x86_64-pc-windows-gnu", "--dry-run"])
+        .run_merged();
     t.take(&o);
     let pass = t.code == 0
         && [
@@ -229,16 +276,22 @@ fn release_dry(t: &mut T) {
         && before == dist_list(&root);
     t.check(
         pass,
-        "cargo pi release --target x86_64-pc-windows-gnu --dry-run 은 .zip 계획과 올리기 안내만 보인다",
-        "cargo pi release --target 윈도 --dry-run",
+        "cargo rel release --target x86_64-pc-windows-gnu --dry-run 은 .zip 계획과 올리기 안내만 보인다",
+        "cargo rel release --target 윈도 --dry-run",
     );
     let state = || {
         let g = |a: &[&str]| crate::core::git::out(&root, a).unwrap_or_default();
         let toml = std::fs::read(root.join("Cargo.toml")).map_or_default(|b| util::sha256_hex(&b));
-        format!("{}\n{}\n{toml}", g(&["rev-parse", "HEAD"]), g(&["tag", "--list", "v9.9.9"]))
+        format!(
+            "{}\n{}\n{toml}",
+            g(&["rev-parse", "HEAD"]),
+            g(&["tag", "--list", "v9.9.9"])
+        )
     };
     let before = state();
-    let o = me(&root).args(["release-all", "9.9.9", "--dry-run"]).run_merged();
+    let o = me(&root)
+        .args(["release-all", "9.9.9", "--dry-run"])
+        .run_merged();
     t.take(&o);
     let want = [
         "1. 확인",
@@ -254,15 +307,27 @@ fn release_dry(t: &mut T) {
     let pass = t.code == 0 && want.iter().all(|s| t.has(s)) && before == state();
     t.check(
         pass,
-        "cargo pi release-all --dry-run 은 여섯 단계와 다섯 대상 계획만 보이고 아무것도 바꾸지 않는다",
-        "cargo pi release-all --dry-run",
+        "cargo rel release-all --dry-run 은 여섯 단계와 다섯 대상 계획만 보이고 아무것도 바꾸지 않는다",
+        "cargo rel release-all --dry-run",
     );
-    let o = me(&root).args(["release-all", "1.2", "--dry-run"]).run_merged();
+    let o = me(&root)
+        .args(["release-all", "1.2", "--dry-run"])
+        .run_merged();
     t.take(&o);
     let pass = t.code != 0 && t.has("숫자.숫자.숫자");
-    t.check(pass, "cargo pi release-all 은 모양이 틀린 판을 거절한다", "cargo pi release-all 틀린 판");
-    let o = me(&root).args(["release", "--target", "sparc-unknown-none", "--dry-run"]).run_merged();
+    t.check(
+        pass,
+        "cargo rel release-all 은 모양이 틀린 판을 거절한다",
+        "cargo rel release-all 틀린 판",
+    );
+    let o = me(&root)
+        .args(["release", "--target", "sparc-unknown-none", "--dry-run"])
+        .run_merged();
     t.take(&o);
     let pass = t.code != 0 && t.has("모르는 대상");
-    t.check(pass, "cargo pi release 는 모르는 대상을 거절한다", "cargo pi release 모르는 대상");
+    t.check(
+        pass,
+        "cargo rel release 는 모르는 대상을 거절한다",
+        "cargo rel release 모르는 대상",
+    );
 }

@@ -215,13 +215,6 @@ pub fn rel(root: &Path, p: &Path) -> String {
     slash(&p.strip_prefix(root).unwrap_or(p).to_string_lossy())
 }
 
-/// "<해시>  <이름>\n" — sha256sum · shasum -a 256 과 같은 꼴.
-pub fn sha256_line(path: &std::path::Path) -> Result<String, String> {
-    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let n = path.file_name().map_or_default(|s| s.to_string_lossy().into_owned());
-    Ok(format!("{}  {n}\n", sha256_hex(&b)))
-}
-
 /// 파일을 글로 읽는다(없으면 오류 글).
 pub fn read(p: &Path) -> Result<String, String> {
     std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))

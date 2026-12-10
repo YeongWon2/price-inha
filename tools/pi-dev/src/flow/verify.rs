@@ -153,7 +153,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     statics::outside(&mut r, &statics);
     statics::off(&mut r, &picks);
     statics::deny(&mut r);
-    statics::install(&mut r, &p);
+    statics::repo_checks(&mut r, &p);
     println!();
     println!("{} (모두 {})", if r.fail { "G2 실패" } else { "G2 통과" }, util::took(t0.elapsed()));
     turn.finish();
@@ -174,11 +174,15 @@ fn header(p: &mut Plan, picks: &[String]) {
             ("ALL_TEST_MODS", joined.as_str()),
             ("STATIC_MODS", joined.as_str()),
             ("WEB_MODS", wm.as_str()),
-            ("INSTALL", "none"),
             ("PIDEV", "none"),
             ("FMT", "run"),
         ] {
             set(p, k, v);
+        }
+        // 모듈을 골라 부르면 저장소 검사(`[[check]]`)는 돌지 않는다.
+        let checks: Vec<String> = p.vars.iter().map(|(k, _)| k.clone()).filter(|k| k.starts_with("CHECK_")).collect();
+        for k in checks {
+            set(p, &k, "none");
         }
         println!("범위: {joined}");
         let alt: Vec<String> = picks.iter().map(|m| regex::escape(m)).collect();

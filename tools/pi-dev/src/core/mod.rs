@@ -40,10 +40,10 @@ impl Repo {
         self.root.join(rel)
     }
 
-    /// `.pipeline/` 아래 경로.
+    /// 실행기 기록(장부 · 캐시 · 도장) 아래 경로. 자리는 [`state_dir`].
     #[must_use]
     pub fn state(&self, rel: &str) -> PathBuf {
-        self.root.join(".pipeline").join(rel)
+        state_dir(&self.root).join(rel)
     }
 
     /// 저장소 선언 + 감지 결과(루트마다 한 번 읽는다).
@@ -136,4 +136,39 @@ pub fn mparent(root: &Path) -> String {
 pub fn wdir(root: &Path, m: &str) -> String {
     let p = project::of(root);
     p.web_dir(root, m).unwrap_or_else(|| format!("{}/{}", p.module_dir(m), project::DEFAULT_WEB))
+}
+
+/// 옛 기록 자리(작업 트리 안, 결정 40 앞).
+pub const OLD_STATE: &str = ".pipeline";
+
+/// 실행기 기록 자리: 이 체크아웃의 git 폴더 안 `pi-dev/`(작업 트리 밖이라 저장소가 무시 줄을 둘 필요가 없다).
+/// 체크아웃마다 따로다 — worktree는 `.git/worktrees/<이름>/pi-dev`. git이 없으면 옛 자리 `.pipeline/`.
+/// 옛 자리에 기록이 남아 있으면 처음 부를 때 옮긴다(새 자리에 같은 이름이 있으면 그것은 두고 옛 것을 남긴다).
+#[must_use]
+pub fn state_dir(root: &Path) -> PathBuf {
+    let old = root.join(OLD_STATE);
+    let Some(git) = git_dir(root) else { return old };
+    let new = git.join("pi-dev");
+    if old.is_dir() {
+        let _ = std::fs::create_dir_all(&new);
+        for e in std::fs::read_dir(&old).into_iter().flatten().flatten() {
+            let to = new.join(e.file_name());
+            if !to.exists() {
+                let _ = std::fs::rename(e.path(), to);
+            }
+        }
+        let _ = std::fs::remove_dir(&old); // 비었을 때만 지워진다
+    }
+    new
+}
+
+/// 이 체크아웃의 git 폴더: `.git`이 폴더면 그것, 파일(`gitdir: …`, worktree)이면 그 안의 경로.
+fn git_dir(root: &Path) -> Option<PathBuf> {
+    let dot = root.join(".git");
+    if dot.is_dir() {
+        return Some(dot);
+    }
+    let text = std::fs::read_to_string(&dot).ok()?;
+    let p = PathBuf::from(text.lines().find_map(|l| l.strip_prefix("gitdir:"))?.trim());
+    Some(if p.is_relative() { root.join(p) } else { p })
 }

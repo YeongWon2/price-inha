@@ -1,4 +1,4 @@
-//! 실행기 기록(`.pipeline/`)을 보는 작은 명령: 검사 캐시 지우기 · 흔들린 시험 목록.
+//! 실행기 기록(`.git/pi-dev/`)을 보는 작은 명령: 검사 캐시 지우기 · 흔들린 시험 목록.
 
 use serde_json::Value;
 
@@ -12,7 +12,7 @@ pub fn cache(repo: &Repo, mut a: Args) -> i32 {
         return 2;
     }
     let _ = std::fs::remove_dir_all(repo.state("cache"));
-    println!("검사 캐시를 지웠다 (.pipeline/cache)");
+    println!("검사 캐시를 지웠다 (.git/pi-dev/cache)");
     0
 }
 

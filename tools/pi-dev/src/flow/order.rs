@@ -40,7 +40,7 @@ pub struct Ctx {
     pub tests_started: BTreeSet<String>,
     /// 하위 에이전트 안의 호출인가(훅 입력의 `agent_id`).
     pub sub: bool,
-    /// 지금 도는 에이전트 수(`.pipeline/agents.json`).
+    /// 지금 도는 에이전트 수(`.git/pi-dev/agents.json`).
     pub agents: usize,
 }
 
@@ -108,8 +108,17 @@ pub fn code_owner(g: &Graph, tasks: &[TaskView], p: &str) -> Option<Block> {
     ))
 }
 
+/// 실행기 기록 자리를 루트 기준으로 쓴 이름(main 체크아웃). worktree의 기록은 훅이 이 이름으로 바꿔 넘긴다.
+pub const STATE_REL: &str = ".git/pi-dev";
+
 fn ledger(p: &str) -> bool {
-    p == ".pipeline" || p.starts_with(".pipeline/")
+    [crate::core::OLD_STATE, STATE_REL].iter().any(|d| p == *d || p.strip_prefix(d).is_some_and(|r| r.starts_with('/')))
+}
+
+/// 셸이 쓰는 곳이 실행기 기록인가(옛 `.pipeline` · `.git/pi-dev` · `.git/worktrees/<이름>/pi-dev`).
+fn ledger_write(w: &str) -> bool {
+    let w = w.replace('\\', "/");
+    w.contains(crate::core::OLD_STATE) || (w.contains(".git/") && w.contains("/pi-dev"))
 }
 
 fn progress_doc(p: &str) -> bool {
@@ -430,8 +439,8 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
         if let Some((f, _)) = c.locked_files.iter().find(|(f, _)| writes_to(seg, &|w| same_file(w, f))) {
             return edit(c, f);
         }
-        if writes_to(seg, &|w| w.contains(".pipeline")) {
-            return edit(c, ".pipeline/");
+        if writes_to(seg, &ledger_write) {
+            return edit(c, &format!("{STATE_REL}/"));
         }
         // PowerShell 경로(`docs\tasks`)도 같은 경로로 본다.
         if writes_to(seg, &|w| {

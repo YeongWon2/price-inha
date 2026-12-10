@@ -14,7 +14,7 @@ use crate::model::Graph;
 
 pub(super) const COAUTHOR: &str = "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
 
-/// `.pipeline/tasks/<id>.json` — 할 일마다 잠근 시험.
+/// `.git/pi-dev/tasks/<id>.json` — 할 일마다 잠근 시험.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct State {
     #[serde(default)]

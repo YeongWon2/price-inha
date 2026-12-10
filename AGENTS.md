@@ -11,7 +11,7 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 | 원본(Hermes · DeskRPG · OpenClaw)에서 따른 동작 · 다르게 한 까닭 | `docs/domain/origins.md` |
 | 바깥 서비스(토스 · AI · 자료 · 키) | `docs/domain/external.md` |
 | 지금 하는 작업(명세 · 진행 장부) | `docs/tasks/<id>/spec.md` · `progress.md` |
-| 저장소 약속(이름 · 규칙 · 그래프 파일 자리 — 모듈은 실행기가 감지) | `workflow/project.toml` |
+| 저장소 약속(이름 · 규칙 · 그래프 파일 자리 · 저장소 검사 — 모듈은 실행기가 감지) | `workflow/project.toml` |
 | 아키텍처 · 컨벤션 규칙 (기계가 검사) | `workflow/architecture.toml` |
 | 모듈 순서 · 돈 · 안전 모듈 · 에이전트 한도 | `workflow/graph.toml` |
 | 명세 · 도메인 문서 틀 | `tools/pi-dev/templates/` |
@@ -29,7 +29,7 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 1. 구현은 위 작업 흐름의 순서로만 한다: 테스트 먼저(red) → 구현(green) → 기계 검사 → AI 검토 → 사람 확인.
    수정 전 훅(Claude Code `.claude/settings.json` · Codex `.codex/hooks.json`, 둘 다 `tools/pi-dev` 바이너리)이 순서를 어기는 편집 · 명령을 막고 `[순서] 규칙 — 왜 · 풀려면` 한 줄로 알린다. 에이전트는 한 번에 하나(`graph.toml` `max_agents`), 작은 일은 직접 한다.
 2. 끝났다는 기준은 `cargo pi verify`가 0으로 끝나는 것이다. 말로 끝났다고 하지 않는다.
-   G2 · push 전 검사는 영향 범위(바뀐 파일과 import · 실행 · 읽기로 이어진 시험 대상만, 대상마다 근거 한 줄 — 근거를 못 만들면 넓히지 않고 멈춤. 규칙 · 정적 검사는 늘 전부)와 캐시(같은 입력 지문으로 통과한 검사는 다시 돌리지 않음)로 돌고, 건너뛴 것은 출력에 밝힌다. 검사기 자체 시험 도장(`cargo pi selftest`)이 없으면 push 전 검사는 시험 전에 멈춘다. 릴리스 앞에는 직전 릴리스 태그 뒤로 바뀐 것의 영향 범위가 돈다(`cargo pi release` — 직전 태그가 없는 첫 릴리스는 모든 파일이 새로 생긴 것이라 전부). 캐시 없이 전부 보려면 `cargo pi verify --full --no-cache`.
+   G2 · push 전 검사는 영향 범위(바뀐 파일과 import · 실행 · 읽기로 이어진 시험 대상만, 대상마다 근거 한 줄 — 근거를 못 만들면 넓히지 않고 멈춤. 규칙 · 정적 검사는 늘 전부)와 캐시(같은 입력 지문으로 통과한 검사는 다시 돌리지 않음)로 돌고, 건너뛴 것은 출력에 밝힌다. 검사기 자체 시험 도장(`cargo pi selftest`)이 없으면 push 전 검사는 시험 전에 멈춘다. 릴리스 앞에는 직전 릴리스 태그 뒤로 바뀐 것의 영향 범위가 돈다(`cargo rel release` — 직전 태그가 없는 첫 릴리스는 모든 파일이 새로 생긴 것이라 전부). 캐시 없이 전부 보려면 `cargo pi verify --full --no-cache`.
 3. red 뒤에는 `crates/<모듈>/tests/`의 잠긴 시험을 고치지 않는다(셸로 쓰는 것도 막힌다). 테스트가 틀렸으면 `cargo pi task unlock <시험 파일> --why "<까닭>"`로 풀고(남은 일만, 까닭은 장부에 남는다) 고쳐서 `task test`로 다시 잠근다. `--relock`은 사람만 쓴다.
 4. 비밀번호 · 토큰 · API 키 · 계좌번호를 코드 · 테스트 · 문서 · 기록 어디에도 넣지 않는다.
 5. 테스트는 실제 증권사 · AI 서버를 부르지 않는다. 로컬 가짜 서버만 쓴다.

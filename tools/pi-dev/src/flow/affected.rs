@@ -43,8 +43,6 @@ const READS: &str = "읽는 파일이 바뀜(그 시험 대상만)";
 fn is_checker(f: &str) -> bool {
     f.strip_prefix(crate::core::kit_dir()).is_some_and(|r| r.starts_with('/'))
 }
-/// 설치 스크립트. 바뀌면 설치 스크립트 시험(11)만 돈다.
-const INSTALL_FILES: [&str; 2] = ["install.sh", "install.ps1"];
 
 /// 검사 계획: 이름 → 값(옛 셸 대입문과 같은 순서)과 알림 줄.
 #[derive(Debug, Clone, Default)]
@@ -128,8 +126,8 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         if root::classify(repo, &start, o, &mut d, &f)? {
             continue; // 저장소 맨 위 설정 파일(Cargo.toml · Cargo.lock · clippy.toml 등)
         }
-        if is_checker(&f) || INSTALL_FILES.contains(&f.as_str()) {
-            continue; // 크레이트 시험과 상관없다 — 0 · 0b · 11이 본다(`Side`)
+        if is_checker(&f) || repo.project().checks.iter().any(|c| c.reads(&f)) {
+            continue; // 크레이트 시험과 상관없다 — 0 · 0b · 저장소 검사가 본다(`Side`)
         }
         if f.strip_prefix(measured::DIR).is_some_and(|r| r.starts_with('/')) {
             continue; // 실측 기록(결정 26) — 시험을 고르는 데만 쓰고 시험 결과는 바꾸지 않는다
@@ -182,8 +180,8 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
 struct Side {
     /// 바뀐 검사기 파일(0b 검사기 시험).
     checker: Vec<String>,
-    /// 설치 스크립트 시험의 입력(설치 스크립트 · 그 시험이 쓰는 검사기 파일)이 바뀜.
-    install: bool,
+    /// 저장소 검사(`[[check]]`)마다 그 입력이 바뀌었나(선언 순서).
+    checks: Vec<bool>,
 }
 
 fn side_changes(root: &std::path::Path, base: &str) -> Side {
@@ -191,11 +189,8 @@ fn side_changes(root: &std::path::Path, base: &str) -> Side {
         return Side::default();
     }
     let files = changed_files(root, base).1;
-    let install_in = checker::module_files(root, &["flow", "install_test"]);
-    Side {
-        install: files.iter().any(|f| INSTALL_FILES.contains(&f.as_str()) || install_in.contains(f)),
-        checker: files.into_iter().filter(|f| is_checker(&f)).collect(),
-    }
+    let checks = crate::core::project::of(root).checks.iter().map(|c| files.iter().any(|f| c.reads(f))).collect();
+    Side { checks, checker: files.into_iter().filter(|f| is_checker(f)).collect() }
 }
 
 /// 기준 ref: 준 것, 없으면 origin/main, 그것도 없으면 HEAD~1.

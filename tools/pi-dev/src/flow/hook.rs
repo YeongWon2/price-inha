@@ -155,6 +155,14 @@ pub(crate) fn rel_path(root: &Path, file: &str) -> Option<String> {
     canon.strip_prefix(&rc).ok().map(|x| util::slash(&x.to_string_lossy()))
 }
 
+/// 실행기 기록 자리 아래 파일이면 장부 경로(`.git/pi-dev/…`). worktree에서는 그 자리가 작업 트리 밖이라
+/// 루트 기준 경로로는 잡히지 않는다.
+fn state_rel(repo: &Repo, file: &str) -> Option<String> {
+    let dir = crate::core::state_dir(&repo.root);
+    let rest = rel_path(&dir, file)?;
+    Some(if rest.is_empty() { order::STATE_REL.to_string() } else { format!("{}/{rest}", order::STATE_REL) })
+}
+
 /// 고치려는 파일들: Claude Code는 경로 칸 하나, Codex `apply_patch`는 패치 글(`tool_input.command`)의 파일 머리들.
 fn edited_files(input: &Value) -> Vec<String> {
     if let Some(file) =
@@ -179,7 +187,7 @@ fn patch_files(patch: &str) -> Vec<String> {
 fn pre_edit(repo: &Repo, v: &Value) {
     let input = v.get("tool_input").cloned().unwrap_or(Value::Null);
     for file in edited_files(&input) {
-        let Some(rel) = rel_path(&repo.root, &file) else { continue };
+        let Some(rel) = state_rel(repo, &file).or_else(|| rel_path(&repo.root, &file)) else { continue };
         let module = repo.split_module(&rel).map(|(m, _)| m);
         let Some(c) = ctx(repo, v, module.as_deref()) else { return };
         if let Some(b) = order::judge(&c, &Act::Edit(rel)) {
@@ -222,7 +230,7 @@ fn stale(repo: &Repo) -> bool {
     false
 }
 
-/// `.pipeline/agents.json`: 도는 에이전트와 띄우기 직전 기록(유닉스 초).
+/// `.git/pi-dev/agents.json`: 도는 에이전트와 띄우기 직전 기록(유닉스 초).
 #[derive(Default)]
 struct Agents {
     running: BTreeMap<String, i64>,

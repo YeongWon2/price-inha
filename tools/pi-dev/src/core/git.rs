@@ -32,18 +32,6 @@ pub fn is_commit(root: &Path, rev: &str) -> bool {
     run(root, &["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")]).ok()
 }
 
-/// 이름을 커밋 해시로. 없으면 `None`.
-#[must_use]
-pub fn rev(root: &Path, rev: &str) -> Option<String> {
-    out(root, &["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")]).ok()
-}
-
-/// 태그가 있는가(packed refs · worktree에서도 맞게 — PD22).
-#[must_use]
-pub fn tag_exists(root: &Path, tag: &str) -> bool {
-    run(root, &["rev-parse", "-q", "--verify", &format!("refs/tags/{tag}")]).ok()
-}
-
 /// 지금 폴더에서 저장소 루트를 찾는다.
 pub fn toplevel(from: &Path) -> Result<std::path::PathBuf, String> {
     let o = Cmd::new("git").cwd(from).args(["rev-parse", "--show-toplevel"]).run();

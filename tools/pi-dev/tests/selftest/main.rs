@@ -227,7 +227,7 @@ impl Fx {
         self.git(&["checkout", "-q", "--", "."]);
         self.git(&["clean", "-fdq", "-e", "target"]);
         self.git(&["reset", "-q", "--hard", "base"]);
-        let _ = std::fs::remove_dir_all(self.p(".pipeline"));
+        let _ = std::fs::remove_dir_all(self.p(".git/pi-dev"));
         let _ = std::fs::remove_dir_all(self.tmp.join("vendor"));
     }
 
@@ -249,8 +249,8 @@ impl Fx {
         // 처음 전체 검사의 통과 캐시로 시작한다 — 고친 곳(과 그 지문이 바뀐 곳)만 다시 돈다.
         let seed = self.tmp.join("seed-passed.json");
         if seed.exists() {
-            let _ = std::fs::create_dir_all(self.p(".pipeline/cache"));
-            let _ = std::fs::copy(&seed, self.p(".pipeline/cache/passed.json"));
+            let _ = std::fs::create_dir_all(self.p(".git/pi-dev/cache"));
+            let _ = std::fs::copy(&seed, self.p(".git/pi-dev/cache/passed.json"));
         }
         mutate(self);
         let (code, out) = run(self);
@@ -300,8 +300,8 @@ impl Fx {
         self.reset();
         let seed = self.tmp.join("seed-passed.json");
         if seed.exists() {
-            let _ = std::fs::create_dir_all(self.p(".pipeline/cache"));
-            let _ = std::fs::copy(&seed, self.p(".pipeline/cache/passed.json"));
+            let _ = std::fs::create_dir_all(self.p(".git/pi-dev/cache"));
+            let _ = std::fs::copy(&seed, self.p(".git/pi-dev/cache/passed.json"));
         }
         mutate(self);
         let (code, out) = run(self);
@@ -351,16 +351,24 @@ pub fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
+/// 가짜 저장소의 저장소 검사(결정 40): 실행기는 이름 · 명령 · 입력만 안다.
+pub const FX_CHECK: &str = "[[check]]\nname = \"11 표시 파일 검사\"\nrun = [\"git\", \"grep\", \"-q\", \"^ok$\", \"--\", \"checks/ok.txt\"]\ninputs = [\"checks\"]\nfix = \"checks/ok.txt 를 ok 로\"\n";
+
 /// 처음 가짜 저장소: 규칙 파일의 크레이트마다 `add` 하나와 시험 하나, 검사기 소스 자리 하나.
 fn build(fx: &Fx) {
     let r = root();
-    for f in ["Cargo.toml", "clippy.toml", ".gitignore", ".gitattributes", "deny.toml", "install.sh", "install.ps1"] {
+    for f in ["Cargo.toml", "clippy.toml", ".gitignore", ".gitattributes", "deny.toml"] {
         let _ = std::fs::copy(r.join(f), fx.p(f));
     }
     let (rules, graph) = declared();
-    for f in ["workflow/project.toml", rules.as_str(), graph.as_str()] {
+    for f in [rules.as_str(), graph.as_str()] {
         fx.write(f, &std::fs::read_to_string(r.join(f)).unwrap_or_default());
     }
+    // 저장소 검사(`[[check]]`)는 저장소의 일이라 가져오지 않고, 가짜 저장소의 것 하나를 둔다: 표시 파일이 `ok`인가.
+    let project = std::fs::read_to_string(r.join("workflow/project.toml")).unwrap_or_default();
+    let head = project.split("[[check]]").next().unwrap_or_default();
+    fx.write("workflow/project.toml", &format!("{head}{FX_CHECK}"));
+    fx.write("checks/ok.txt", "ok\n");
     copy_dir(&r.join("docs/domain"), &fx.p("docs/domain"));
     // 검사기 자리: 바뀌어도 크레이트 시험 범위 · 캐시는 그대로이고 0b 검사기 시험이 돈다(2026-12-07 결정).
     fx.write("tools/pi-dev/src/main.rs", "// 가짜 검사기.\n");
@@ -436,7 +444,7 @@ fn selftest() {
     let t0 = std::time::Instant::now();
     let (code, out) = fx.pi(&["verify"]);
     let good = code == 0 && out.contains("G2 통과");
-    let _ = std::fs::copy(fx.p(".pipeline/cache/passed.json"), tmp.join("seed-passed.json"));
+    let _ = std::fs::copy(fx.p(".git/pi-dev/cache/passed.json"), tmp.join("seed-passed.json"));
     fx.times.borrow_mut().push((t0.elapsed().as_secs_f64(), "처음 전체 검사(캐시 없이)".into()));
     fx.record(good, "깨끗한 저장소: 캐시 없이 처음 전체 검사(G2) 통과");
     if !good {

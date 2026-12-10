@@ -1,0 +1,60 @@
+# 가격인하 제품 도구(`cargo rel`): 릴리스 · 설치 스크립트 시험. 실행기(tools/pi-dev, 방법론)와 따로 자기 워크스페이스를
+# 가진다 — 서로 몰라도 따로 움직인다(결정 40). 실행기 검사는 `cargo pi …`를 바깥 명령으로 부른다.
+[workspace]
+resolver = "3"
+
+[package]
+name = "price-inha-release"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "가격인하 릴리스 · 설치 스크립트 시험 CLI"
+
+[[bin]]
+name = "rel"
+path = "src/main.rs"
+
+# 판은 실행기(tools/pi-dev)와 같은 것을 쓴다(새 바깥 의존 없음, 결정 8).
+[dependencies]
+hex = "0.4.3"
+regex = { version = "=1.13.1", default-features = false, features = ["std", "unicode-perl", "perf-dfa"] }
+sha2 = "0.11.1"
+toml = { version = "=1.2.2", default-features = false, features = ["parse", "serde", "std"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
+wildcard_imports = "deny"
+print_stdout = "allow"
+print_stderr = "allow"
+missing_errors_doc = "allow"
+module_name_repetitions = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+struct_field_names = "allow"
+case_sensitive_file_extension_comparisons = "allow"
+
+[profile.dev]
+opt-level = 1
+codegen-units = 256
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 1
+codegen-units = 256
+debug = 0
+
+[profile.release.package."*"]
+opt-level = 3

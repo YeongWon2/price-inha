@@ -1,5 +1,5 @@
 //! 검사기 자체 시험(옛 `scripts/selftest.py`). 검사기(`tools/pi-dev`)의 시험을 돌리고,
-//! 통과하면 지금 규칙의 지문을 `.pipeline/selftest.ok`에 남긴다. verify 0번이 이 도장을 본다.
+//! 통과하면 지금 규칙의 지문을 `.git/pi-dev/selftest.ok`에 남긴다. verify 0번이 이 도장을 본다.
 
 use crate::core::Repo;
 use crate::core::args::Args;
@@ -57,11 +57,16 @@ pub fn rules_hash(repo: &Repo) -> String {
     util::sha256_hex(parts.join("\n").as_bytes())
 }
 
-/// `cargo pi selftest`.
-pub fn run(repo: &Repo, a: Args) -> i32 {
+/// `cargo pi selftest [--if-stale]` — `--if-stale`: 지금 규칙의 도장이 있으면 돌지 않는다(저장소 도구가 부른다).
+pub fn run(repo: &Repo, mut a: Args) -> i32 {
+    let if_stale = a.flag("--if-stale");
     if let Err(e) = a.rest() {
         eprintln!("{e}");
         return 2;
+    }
+    if if_stale && crate::flow::verify::selftest_stamped(repo) {
+        println!("✓ 검사기 자체 시험 — 지금 규칙의 도장이 있다");
+        return 0;
     }
     let manifest = crate::core::kit("Cargo.toml");
     println!("검사기 자체 시험: cargo test ({})", crate::core::kit_dir());
@@ -82,6 +87,6 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         println!("✗ 도장을 쓰지 못함: {e}");
         return 2;
     }
-    println!("✓ 검사기 자체 시험 통과 — 지금 규칙으로 도장(.pipeline/selftest.ok)");
+    println!("✓ 검사기 자체 시험 통과 — 지금 규칙으로 도장(.git/pi-dev/selftest.ok)");
     0
 }

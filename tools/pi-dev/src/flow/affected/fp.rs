@@ -1,4 +1,4 @@
-//! 지문과 통과 캐시(`.pipeline/cache/passed.json`).
+//! 지문과 통과 캐시(`.git/pi-dev/cache/passed.json`).
 //! 한 검사 단위가 읽는 파일 · 규칙 · 도구 판이 지난번 통과 때와 같으면 다시 돌리지 않는다.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
