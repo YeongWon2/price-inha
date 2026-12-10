@@ -71,6 +71,9 @@ fn target_file(m_dir: &str, f: &str, exists: impl Fn(&str) -> bool) -> Option<St
     if rest.starts_with("web/") {
         return rest.ends_with(".test.ts").then(|| f.to_string());
     }
+    if let Some(e2e) = rest.strip_prefix("e2e/") {
+        return (!e2e.contains('/') && e2e.ends_with(".spec.ts")).then(|| f.to_string());
+    }
     match rest.split_once('/') {
         None => rest.ends_with(".rs").then(|| f.to_string()),
         Some((d, _)) => {
@@ -145,6 +148,11 @@ pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
             p.no_test.push(m.clone());
         }
         for (file, fmode) in tests {
+            // 브라우저 시험은 잠글 때(`task test`) 웹 · 서버를 지어 red를 증명했다 — 기준 커밋에서 다시 짓지 않는다.
+            if file.contains("/tests/e2e/") {
+                p.notes.push(format!("{file}: 브라우저 시험은 잠글 때 red를 증명했다"));
+                continue;
+            }
             match fmode {
                 Some(mode) => p.targets.push(Target { module: m.clone(), file, mode }),
                 None => p.notes.push(format!(
@@ -347,6 +355,11 @@ mod tests {
             Some("crates/ai/tests/web/a.test.ts")
         );
         assert_eq!(target_file("crates/ai", "crates/ai/src/lib.rs", yes), None);
+        assert_eq!(
+            target_file("crates/ai", "crates/ai/tests/e2e/a.spec.ts", no).as_deref(),
+            Some("crates/ai/tests/e2e/a.spec.ts")
+        );
+        assert_eq!(target_file("crates/ai", "crates/ai/tests/e2e/support/a.ts", no), None, "브라우저 시험 도움 파일");
     }
 
     #[test]
