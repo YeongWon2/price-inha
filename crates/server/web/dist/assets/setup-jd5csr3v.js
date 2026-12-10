@@ -1388,8 +1388,9 @@ function showFeed(payload) {
 		text = "증권사가 요청을 거절함 (종목을 확인해 주세요 · 간격을 늘려 다시 시도 중)";
 		kind = "bad";
 	} else if (state === "demo") {
-		text = "시연 (가짜 시세)";
-		kind = "warn";
+		$feed.hidden = true;
+		$fixBrokerItem.hidden = true;
+		return;
 	} else if (state === "live") {
 		text = "증권사 시세";
 		kind = "ok";

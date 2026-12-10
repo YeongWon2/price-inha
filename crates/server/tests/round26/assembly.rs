@@ -30,9 +30,10 @@ fn 시연_설정의_실행_조립은_시연_달력과_3분마다_가짜_공시�
         Duration::from_secs(180),
         "가짜 공시 기본 간격은 3분이다"
     );
+    // (작업 2026-12-10-demo-live) 체험판 공시 제목에는 "시연"을 쓰지 않고, 담당이 받는 글의 출처 이름으로 가린다.
     assert_eq!(
-        DEMO_DISCLOSURE_MARK, "시연",
-        "가짜 공시에는 '시연'이 적힌다"
+        DEMO_DISCLOSURE_MARK, "출처 demo",
+        "체험판 공시는 출처 이름으로 가린다"
     );
     assert!(
         assembly.launch.team.is_some(),

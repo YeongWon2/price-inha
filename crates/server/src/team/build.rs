@@ -219,6 +219,7 @@ impl Crew {
             proposal_seen: super::proposal_seen::ProposalNotices::default(),
         });
         let _ = crew.tools.crew.set(Arc::downgrade(&crew));
+        watch_demo_desk(&crew);
         Ok(crew)
     }
 
@@ -243,5 +244,17 @@ impl Crew {
         let roles = Role::ALL.into_iter().map(|role| self.role(role)).collect();
         Team::new(self.ports.clone(), roles, TimeLimits::MARKET)
             .unwrap_or_else(|_| self.team.clone())
+    }
+}
+
+/// (작업 2026-12-10-demo-live) 체험판 가짜 AI가 계좌(시세 · 기준가 · 보유)를 읽게 잇는다. 체험판이 아니면 하지 않는다.
+fn watch_demo_desk(crew: &Arc<Crew>) {
+    if let Some(demo) = &crew.demo {
+        demo.watch(Arc::new(super::demo_desk::CrewDesk {
+            trading: Arc::clone(&crew.trading),
+            store: crew.store.clone(),
+            desk: Arc::clone(&crew.desk),
+            clock: Arc::clone(&crew.clock),
+        }));
     }
 }
