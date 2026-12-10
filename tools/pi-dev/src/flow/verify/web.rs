@@ -1,29 +1,43 @@
 //! 3w 화면(Vite): 의존성 · 형 검사 · vitest · 빌드한 dist가 커밋된 것과 같은가 · 3l 린트 · 3e e2e(결정 23).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::Run;
 use crate::core::proc::{Cmd, Output, have};
 use crate::core::util;
 use crate::flow::affected::Plan;
 
-/// Playwright chromium(headless shell)이 받아져 있는가. 받지 않는다(용량 · 네트워크) — 없으면 실패.
-pub(crate) const BROWSER_JS: &str = r#"
-const fs = require("fs"), os = require("os"), path = require("path");
-const list = JSON.parse(fs.readFileSync("node_modules/playwright-core/browsers.json", "utf8")).browsers;
-const shell = list.find((b) => b.name === "chromium-headless-shell");
-const env = process.env.PLAYWRIGHT_BROWSERS_PATH;
-const home = os.homedir();
-const base = env && env !== "0" ? env
-  : env === "0" ? path.join("node_modules", "playwright-core", ".local-browsers")
-  : process.platform === "darwin" ? path.join(home, "Library", "Caches", "ms-playwright")
-  : process.platform === "win32" ? path.join(process.env.LOCALAPPDATA || home, "ms-playwright")
-  : path.join(process.env.XDG_CACHE_HOME || path.join(home, ".cache"), "ms-playwright");
-const dir = path.join(base, `chromium_headless_shell-${shell.revision}`);
-if (!fs.existsSync(path.join(dir, "INSTALLATION_COMPLETE"))) {
-  console.log(`Playwright chromium(headless shell ${shell.revision})이 없다: ${dir}`);
-  process.exit(1);
-}"#;
+/// Playwright chromium(headless shell)이 받아져 있는가. 받지 않는다(용량 · 네트워크) — 없으면 까닭을 돌려준다.
+/// 자리는 Playwright가 정하는 것과 같다: `PLAYWRIGHT_BROWSERS_PATH`(`0`이면 `node_modules` 안) · 없으면 OS 캐시 폴더.
+pub(crate) fn browser_ready(w: &Path) -> Result<(), String> {
+    browser_check(w, |k| std::env::var(k).ok())
+}
+
+fn browser_check(w: &Path, env: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    let env = |k: &str| env(k).filter(|v| !v.is_empty());
+    let json = "node_modules/playwright-core/browsers.json";
+    let text = std::fs::read_to_string(w.join(json)).map_err(|e| format!("{json} 을 읽지 못함: {e}"))?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{json}: {e}"))?;
+    let rev = v["browsers"]
+        .as_array()
+        .and_then(|a| a.iter().find(|b| b["name"] == "chromium-headless-shell"))
+        .and_then(|b| b["revision"].as_str())
+        .ok_or_else(|| format!("{json} 에 chromium-headless-shell 이 없다"))?;
+    let home = PathBuf::from(env(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default());
+    let base = match env("PLAYWRIGHT_BROWSERS_PATH").as_deref() {
+        Some("0") => w.join("node_modules/playwright-core/.local-browsers"),
+        Some(p) => w.join(p),
+        None if cfg!(target_os = "macos") => home.join("Library/Caches/ms-playwright"),
+        None if cfg!(windows) => env("LOCALAPPDATA").map_or(home, PathBuf::from).join("ms-playwright"),
+        None => env("XDG_CACHE_HOME").map_or_else(|| home.join(".cache"), PathBuf::from).join("ms-playwright"),
+    };
+    let dir = base.join(format!("chromium_headless_shell-{rev}"));
+    if dir.join("INSTALLATION_COMPLETE").is_file() {
+        Ok(())
+    } else {
+        Err(format!("Playwright chromium(headless shell {rev})이 없다: {}", dir.display()))
+    }
+}
 
 fn done(code: i32, text: String) -> Output {
     Output { code, stdout: text, stderr: String::new() }
@@ -251,11 +265,9 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
                 if e2e == "specs" { specs.iter().map(|s| format!("e2e/{s}")).collect() } else { Vec::new() };
             let n = if e2e == "specs" { format!(": spec {}개", specs.len()) } else { String::new() };
             let label = format!("3e 브라우저 e2e (playwright{n}): {m}");
-            let b = Cmd::new("node").cwd(w).args(["-e", BROWSER_JS]).run_merged();
-            if !b.ok() {
+            if let Err(why) = browser_ready(w) {
                 r.bad(&format!(
-                    "{label} — 브라우저 없음. {} — 고치기: (cd {wrel} && npx playwright install chromium)",
-                    b.stdout.trim_end()
+                    "{label} — 브라우저 없음. {why} — 고치기: (cd {wrel} && npx playwright install chromium)"
                 ));
                 return;
             }
@@ -279,7 +291,7 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
 
 #[cfg(test)]
 mod tests {
-    use super::{BROWSER_JS, only_errors_in, web_deps};
+    use super::{browser_check, only_errors_in};
 
     #[test]
     fn tsc_errors_only_in_picked_files() {
@@ -300,29 +312,39 @@ mod tests {
         assert!(k.ok());
         assert_eq!(out, 3);
     }
-    use crate::core::proc::Cmd;
 
-    /// 브라우저 e2e: chromium이 없으면 실패로 본다(옛 selftest). 화면 의존이 필요해 `PI_SELFTEST=1`일 때만.
+    /// 브라우저 e2e: chromium이 없으면 실패로 보고, 있으면 통과(옛 node 줄과 같은 판정).
     #[test]
-    fn missing_chromium_fails() {
-        if std::env::var("PI_SELFTEST").as_deref() != Ok("1") {
-            return;
-        }
-        // 실행기를 품은 저장소에서 감지한 첫 화면 프로젝트(저장소 쪽 이름을 박지 않는다, 결정 40).
-        let me = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let root = me.ancestors().find(|d| d.join(".git").exists()).expect("git 저장소 안");
-        let p = crate::core::project::of(root);
-        let Some(w) = p.modules.keys().find_map(|m| p.web_dir(root, m)) else { return };
-        let w = root.join(w);
-        assert!(web_deps(&w).ok(), "화면 의존을 깔지 못함");
-        let empty = std::env::temp_dir().join(format!("pi-no-browsers-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&empty);
-        let o = Cmd::new("node")
-            .cwd(&w)
-            .args(["-e", BROWSER_JS])
-            .env("PLAYWRIGHT_BROWSERS_PATH", &empty.to_string_lossy())
-            .run_merged();
-        let _ = std::fs::remove_dir_all(&empty);
-        assert!(!o.ok() && o.stdout.contains("Playwright chromium"), "{}", o.stdout);
+    fn browser_ready_reads_playwright_layout() {
+        let w = std::env::temp_dir().join(format!("pi-browsers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&w);
+        let pw = w.join("node_modules/playwright-core");
+        std::fs::create_dir_all(&pw).unwrap();
+        std::fs::write(
+            pw.join("browsers.json"),
+            r#"{"browsers":[{"name":"chromium","revision":"1"},{"name":"chromium-headless-shell","revision":"77"}]}"#,
+        )
+        .unwrap();
+        let store = w.join("store");
+        let at = |v: &str| {
+            let v = v.to_string();
+            move |k: &str| (k == "PLAYWRIGHT_BROWSERS_PATH").then(|| v.clone())
+        };
+        let s = store.to_string_lossy().to_string();
+        let e = browser_check(&w, at(&s)).unwrap_err();
+        assert!(e.contains("Playwright chromium(headless shell 77)이 없다"), "{e}");
+        let done = store.join("chromium_headless_shell-77");
+        std::fs::create_dir_all(&done).unwrap();
+        std::fs::write(done.join("INSTALLATION_COMPLETE"), "").unwrap();
+        assert_eq!(browser_check(&w, at(&s)), Ok(()));
+        // `0`이면 node_modules 안의 자리를 본다.
+        assert!(browser_check(&w, at("0")).unwrap_err().contains(".local-browsers"));
+        // 빈 값은 없는 것과 같다(옛 `env && …`).
+        let home = |k: &str| match k {
+            "PLAYWRIGHT_BROWSERS_PATH" => Some(String::new()),
+            _ => Some(s.clone()),
+        };
+        assert!(browser_check(&w, home).unwrap_err().contains("ms-playwright"));
+        std::fs::remove_dir_all(&w).unwrap();
     }
 }

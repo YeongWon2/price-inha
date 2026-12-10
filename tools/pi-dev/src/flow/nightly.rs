@@ -12,7 +12,7 @@ use crate::check::supply;
 use crate::core::args::Args;
 use crate::core::proc::{Cmd, have};
 use crate::core::{Repo, util};
-use crate::flow::verify::web::{BROWSER_JS, web_deps};
+use crate::flow::verify::web::{browser_ready, web_deps};
 use crate::model::{self, Graph};
 
 const MUTANTS_VERSION: &str = "27.1.0";
@@ -221,8 +221,8 @@ fn e2e(repo: &Repo, v: &[String]) -> bool {
         if !web_deps(&w).ok() {
             return false;
         }
-        if !Cmd::new("node").cwd(&w).args(["-e", BROWSER_JS]).run().ok() {
-            println!("✗ 고치기: (cd {wrel} && npx playwright install chromium)");
+        if let Err(why) = browser_ready(&w) {
+            println!("✗ {why} — 고치기: (cd {wrel} && npx playwright install chromium)");
             return false;
         }
         for i in 1..=n {

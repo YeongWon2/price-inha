@@ -315,7 +315,9 @@
    - **판 올림**(공급망 14일 규칙 안의 가장 새 판): `@playwright/test` 1.65.1 · `jsdom` 31.0.1 · `vite` 8.4.0 · `vitest` 5.1.2 · `oxlint` 1.95.0 · `oxlint-tsgolint` 7.0.2008. `typescript` 7.0.2 · `three` 0.187.0은 이미 가장 새 판이에요.
    - **설정 보호(`[[guard]]`)를 옮겼어요**: 경고 0 · 형 정보 규칙은 `package.json`이 아니라 `web/lint.mjs`에 있어 보호 규칙도 그 파일을 봐요(`package.json`의 `lint`는 `node lint.mjs`여야 해요).
    - **린트 시험은 따로 돌아요**: 진짜 린트를 돌리려고 시험용 파일을 `web/src`에 잠깐 쓰므로, 화면 소스 전부를 읽는 시험과 겹치지 않게 vitest 프로젝트 순서(`groupOrder`)로 다른 화면 시험이 끝난 뒤 돌려요.
-   - **Oxfmt(포매터)는 넣지 않았어요**: 화면 코드에 포매터(Prettier)가 없어 바꿀 대상이 없고, Oxfmt는 아직 베타예요.
+   - **Oxfmt(포매터)는 넣지 않았어요**: 화면 코드에 포매터(Prettier)가 없어 바꿀 대상이 없고, Oxfmt는 아직 베타예요(2026-12-11 기준 0.82). 1.0이 나오고 14일이 지나면 다시 봐요.
+   - **실행기의 브라우저 확인도 Rust예요**(2026-12-11, 사용자: "모든 정적툴들 rust전환"): e2e 앞에서 Playwright chromium이 받아져 있는지 보던 `node -e` 줄을 Rust(`browser_ready`)로 바꿨어요. Playwright가 정하는 자리(`PLAYWRIGHT_BROWSERS_PATH` · `0`이면 `node_modules` 안 · 없으면 OS 캐시 폴더)를 그대로 따라 판정은 전과 같아요. 남은 node 호출은 지문에 넣는 `node -v` 하나예요.
+   - **형 검사(TypeScript 7 · Go) · 형 정보 린트(tsgolint · Go) · vitest · jsdom · Playwright · npm은 그대로 둬요**: 쓸 만한 Rust 형 검사기가 없고(stc 중단 · ezno 실험), 나머지는 TS를 JS 엔진에서 실제로 돌리거나 브라우저를 다루는 도구라 Rust로 바꿀 대상이 아니에요.
 
 ## 작업에서 정한 것
 
