@@ -139,18 +139,8 @@ function trendOf(value) {
 	return digits.negative ? "down" : "up";
 }
 /**
-* 낙폭 막대의 비율 = 낙폭 ÷ 한도, 0~1로 자른다(한도를 넘으면 1, 음수면 0). 한도가 없거나 0 이하면 없음.
-*/
-function drawdownRatio(drawdownPct, limitPct) {
-	if (limitPct === null) return null;
-	const limit = Number(limitPct);
-	const drawdown = Number(drawdownPct);
-	if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(drawdown)) return null;
-	return Math.min(1, Math.max(0, drawdown / limit));
-}
-/**
 * 보유 표의 줄(응답 차례): 수량은 글자 그대로, 평균 단가 · 지금 값 · 평가는 [`moneyText`], 평가 손익은
-* [`signedMoneyText`](모두 그 종목의 통화), `trend`는 평가 손익의 [`trendOf`].
+* [`signedMoneyText`](모두 그 종목의 통화), `trend`는 서버가 보낸 평가 손익의 오름내림.
 */
 function holdingRows(account) {
 	return (account.holdings ?? []).map((line) => ({
@@ -160,7 +150,7 @@ function holdingRows(account) {
 		last: moneyText(line.last_price, line.currency),
 		value: moneyText(line.value, line.currency),
 		pnl: signedMoneyText(line.pnl, line.currency),
-		trend: trendOf(line.pnl)
+		trend: line.trend
 	}));
 }
 /** 몸통의 글자 칸 하나(글자가 아니면 없음). */
@@ -353,8 +343,8 @@ function drawdownBlock(line) {
 	value.dataset.role = "drawdown";
 	label.append(el("span", "acc-label", "최고 대비 낙폭"), value);
 	box.append(label);
-	const ratio = drawdownRatio(line.drawdown_pct, limit);
-	if (ratio === null) return box;
+	if (line.drawdown_ratio === null) return box;
+	const ratio = Number(line.drawdown_ratio);
 	const bar = el("div", "acc-bar");
 	bar.dataset.role = "drawdown-bar";
 	bar.dataset.ratio = String(ratio);
@@ -382,7 +372,7 @@ function currencyPanel(line, cash) {
 	const stats = el("dl", "acc-stats");
 	const available = stat("쓸 수 있는 현금", moneyText(cash?.available ?? null, line.currency), "cash");
 	const pnl = stat("오늘 손익", signedMoneyText(line.day_pnl, line.currency), "day-pnl");
-	pnl.value.dataset.trend = trendOf(line.day_pnl) ?? "flat";
+	pnl.value.dataset.trend = line.day_trend;
 	stats.append(available.box, pnl.box);
 	if (cash && trendOf(cash.held) === "up") stats.append(stat("주문에 묶인 돈", moneyText(cash.held, line.currency), "cash-held").box);
 	if (cash && trendOf(cash.unsettled) === "up") stats.append(stat("결제 전 돈", moneyText(cash.unsettled, line.currency), "cash-unsettled").box);

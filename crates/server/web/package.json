@@ -21,5 +21,10 @@
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@rolldown/pluginutils": "1.1.1",
+    "postcss": "8.5.33",
+    "source-map-js": "1.2.4"
   }
 }
