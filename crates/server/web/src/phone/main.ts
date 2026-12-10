@@ -2,6 +2,7 @@
 // 3D 사무실은 단추로 따로 연다(이 묶음은 3D를 불러오지 않는다).
 import { mountMenu } from "../ui/menu";
 import "../ui/parts.css";
+import "../ui/choice.css";
 import "./phone.css";
 import { API, SCREEN_ROOTS, approvalPath, decidePath, type Verb } from "../paths";
 import { renderApprovalExtras } from "../ui/approval-extras";

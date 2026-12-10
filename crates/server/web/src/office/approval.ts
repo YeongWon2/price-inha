@@ -10,7 +10,7 @@
 
 import { approvalPath, decidePath, type Verb } from "../paths";
 import { renderApprovalExtras } from "../ui/approval-extras";
-import { choiceRow } from "../ui/parts";
+import { choiceRow } from "../ui/choice";
 
 /** 사무실 승인 이벤트 종류. */
 export const KIND_OFFICE_APPROVAL = "office.approval";

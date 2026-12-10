@@ -1,38 +1,5 @@
 /* empty css               */
-// src/ui/call.ts
-/** 읽기 실패 글(E57): 상황 · 이유 · 해결 순서의 해요체(작업 2026-12-10-ui-principles). 공통 부품과 같은 글. */
-var LOAD_FAILED = "자료를 불러오지 못했어요. 서버와 연결이 끊겼거나 잠시 답하지 않아요. 다시 시도를 눌러 주세요.";
-/** 같은 출처 경로를 부른다(`GET` · `POST` · (39차) `DELETE`). 몸통을 JSON으로 읽고, 읽을 수 없으면 `null`. */
-async function call(method, url, body) {
-	const init = {
-		method,
-		credentials: "same-origin",
-		cache: "no-store"
-	};
-	if (body !== void 0) {
-		init.headers = { "Content-Type": "application/json" };
-		init.body = JSON.stringify(body);
-	}
-	const reply = await fetch(url, init);
-	let parsed = null;
-	try {
-		parsed = await reply.json();
-	} catch {
-		parsed = null;
-	}
-	return {
-		status: reply.status,
-		ok: reply.ok,
-		body: parsed
-	};
-}
-/** 태그 · 클래스 · 글로 요소 하나. 글은 글자(`textContent`)로 넣는다. */
-function el(tag, className, text) {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
+import { t as LOAD_FAILED } from "./call-brr407to.js";
 // src/ui/parts.ts
 /** 불러오는 중 줄의 기본 글. */
 var LOADING_TEXT = "불러오는 중";
@@ -110,23 +77,7 @@ function errorLine(text) {
 	node.setAttribute("role", "alert");
 	return node;
 }
-/**
-* 둘 중 하나를 고르는 단추 줄(`.ui-choice`, 작업 2026-12-10-ui-principles): 닫는 쪽(테두리 단추)이 왼쪽,
-* 정하는 쪽(강조 단추)이 오른쪽. 두 단추는 폭을 나눠 같게 채운다. 넘긴 단추의 종류(`data-kind`)를 맞춰 준다.
-*/
-function choiceRow(close, decide) {
-	for (const [node, kind] of [[close, "default"], [decide, "accent"]]) {
-		node.classList.add("ui-button");
-		node.dataset.kind = kind;
-	}
-	const row = make("div", "ui-choice");
-	row.append(close, decide);
-	return row;
-}
-/**
-* 불러오기 실패 안내(`[data-role="load-failed"]`): 상황 · 이유 · 해결 문장(`role="alert"`)과
-* `button[data-action="retry"]` "다시 시도". 누르면 `onRetry`를 부른다.
-*/
+/** 불러오기 실패 안내와 "다시 시도"(`onRetry`). */
 function loadFailed(onRetry, text = LOAD_FAILED) {
 	const box = make("div", "ui-load-failed");
 	box.dataset.role = "load-failed";
@@ -136,4 +87,4 @@ function loadFailed(onRetry, text = LOAD_FAILED) {
 	box.append(errorLine(text), retry);
 	return box;
 }
-export { emptyState as a, loadFailed as c, LOAD_FAILED as d, call as f, choiceRow as i, loading as l, button as n, errorLine as o, el as p, card as r, field as s, badge as t, table as u };
+export { errorLine as a, loading as c, emptyState as i, table as l, button as n, field as o, card as r, loadFailed as s, badge as t };

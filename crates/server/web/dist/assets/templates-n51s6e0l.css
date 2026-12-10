@@ -1,7 +1,4 @@
-/*
- * 템플릿 화면 모양(server 27차 3번): 고르기 · 값 표 · 승격 기준 표 · 판 이력 · 실전 운용. 토큰(var(--…))만 쓴다.
- * 폰 폭에서는 값 표가 줄마다 카드처럼 접혀 화면을 가로로 밀지 않는다.
- */
+/* 템플릿 화면 모양(server 27차 3번). 폰 폭에서 값 표는 줄마다 접는다. */
 .tpl-body { display: grid; gap: var(--space-4); min-width: 0; }
 .tpl-body > .ui-card { margin: 0; min-width: 0; }
 .tpl-hint, .ui-card > .tpl-hint { margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--font-size-sm); }

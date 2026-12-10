@@ -1,8 +1,5 @@
-// 화면 안 확인 창(작업 2026-12-10-ui-principles): 되돌리기 어려운 일을 브라우저 기본 창(window.confirm) 대신
-// 이 창으로 묻는다. 버튼은 왼쪽 "닫기", 오른쪽 결과 동사(누른 단추와 같은 글). 닫기 · Esc · 바깥 누르기는
-// 아니오, 결과 동사는 예. 답하면 창을 지운다. 글은 모두 글자(`textContent`)로 넣는다.
+// 화면 안 확인 창(작업 2026-12-10-ui-principles): window.confirm 대신. [닫기][결과 동사], 닫기 · Esc · 바깥은 아니오.
 import { button } from "./parts";
-import "./dialog.css";
 
 /** 확인 창에 보일 것. */
 export interface ConfirmAsk {

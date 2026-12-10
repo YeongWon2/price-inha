@@ -103,11 +103,12 @@ pub const CLI_COMMON_LOCATIONS: [&str; 2] = ["/opt/homebrew/bin/claude", "/usr/l
 pub const CLI_CONCURRENCY: usize = 2;
 
 /// CLI를 고르면 화면이 보여 주는 한 줄 알림.
-pub const CLI_TERMS_NOTICE: &str = "구독 약관은 자동화된 이용과 증권 매매 목적 이용을 제한할 수 있습니다. 판단은 사용자에게 있습니다.";
+pub const CLI_TERMS_NOTICE: &str =
+    "구독 약관은 자동화된 이용과 증권 매매 목적 이용을 제한할 수 있어요. 판단은 사용자에게 있어요.";
 
 /// 옛 [`LEGACY_AUTH_FILE`]이 있으면 화면이 AI 줄 아래에 보여 주는 한 줄 알림.
 pub const LEGACY_AUTH_NOTICE: &str =
-    "예전 구독 토큰 파일(auth.json)은 더 쓰지 않습니다. 필요 없으면 지워도 됩니다.";
+    "예전 구독 토큰 파일(auth.json)은 더 쓰지 않아요. 필요 없으면 지워도 돼요.";
 
 /// 설정 상태 `ai.cli`: 설치돼 있고 구독으로 로그인돼 있다.
 pub const CLI_LOGGED_IN: &str = "logged_in";

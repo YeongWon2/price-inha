@@ -1,8 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/guide-panel-pbz9mvc5.js","assets/menu-0digdtea.js","assets/menu-o8z2fjhz.css","assets/parts-m2b5ee31.js","assets/parts-srxmvyei.css","assets/guide-panel-irkl861i.css","assets/config-panel-j6i1y375.js","assets/config-panel-zb4nzpq2.css"])))=>i.map(i=>d[i]);
-import { n as API, t as mountMenu } from "./menu-0digdtea.js";
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/guide-panel-k7awtp54.js","assets/menu-dso78g6e.js","assets/menu-idr474o7.css","assets/call-brr407to.js","assets/parts-o7o0itbx.js","assets/parts-k93bntcw.css","assets/guide-panel-irkl861i.css","assets/config-panel-fbh8xnrn.js","assets/config-panel-zb4nzpq2.css"])))=>i.map(i=>d[i]);
+import { n as API, t as mountMenu } from "./menu-dso78g6e.js";
 /* empty css               */
-import { a as emptyState, c as loadFailed, f as call, i as choiceRow, l as loading, n as button, p as el, r as card, t as badge, u as table } from "./parts-m2b5ee31.js";
+import { n as call, r as el } from "./call-brr407to.js";
+import { c as loading, i as emptyState, l as table, n as button, r as card, s as loadFailed, t as badge } from "./parts-o7o0itbx.js";
 import { a as isObject, i as formatValue, n as changeRow, r as fieldLabel, t as capText } from "./fields-j3bgfwvj.js";
+import { t as choiceRow } from "./choice-ou9tvi3w.js";
 import { t as __vitePreload } from "./preload-helper-ncxx81pw.js";
 // src/rules/model.ts
 /** 상태 글. */
@@ -289,9 +291,9 @@ var RulesScreen = class {
 			this.guideSlot.replaceChildren(loading());
 			try {
 				const { GuidePanel } = await __vitePreload(async () => {
-					const { GuidePanel } = await import("./guide-panel-pbz9mvc5.js");
+					const { GuidePanel } = await import("./guide-panel-k7awtp54.js");
 					return { GuidePanel };
-				}, __vite__mapDeps([0,1,2,3,4,5]));
+				}, __vite__mapDeps([0,1,2,3,4,5,6]));
 				this.guide ??= new GuidePanel();
 			} catch {
 				this.guideSlot.replaceChildren(el("p", "rul-hint", "팀 지침을 불러오지 못했어요. 화면을 다시 열어 주세요."));
@@ -308,9 +310,9 @@ var RulesScreen = class {
 			this.configSlot.replaceChildren(loading());
 			try {
 				const { ConfigPanel } = await __vitePreload(async () => {
-					const { ConfigPanel } = await import("./config-panel-j6i1y375.js");
+					const { ConfigPanel } = await import("./config-panel-fbh8xnrn.js");
 					return { ConfigPanel };
-				}, __vite__mapDeps([6,1,2,3,4,7]));
+				}, __vite__mapDeps([7,1,2,3,4,5,8]));
 				this.config ??= new ConfigPanel();
 			} catch {
 				this.configSlot.replaceChildren(loadFailed(() => void this.loadConfig()));

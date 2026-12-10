@@ -1,6 +1,4 @@
-/*
- * 관리 화면 틀의 쪽 모양(server 26차 4번): 바탕 · 본문 폭 · 제목 · 이끄는 글. 토큰(var(--…))만 쓴다.
- */
+/* 관리 화면 틀(server 26차 4번). */
 * { box-sizing: border-box; }
 body {
   margin: 0;

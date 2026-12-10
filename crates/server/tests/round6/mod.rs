@@ -1241,7 +1241,10 @@ fn 화면의_ai_줄은_두_고르기와_cli_칸과_확인_단추와_알림이고
     for word in ["\"api_key\"", "\"cli\"", "\"command\"", "\"config_dir\""] {
         assert!(page.contains(word), "화면이 {word}를 알아야 한다");
     }
-    assert!(page.contains("확인</button>"), "CLI를 확인하는 단추가 있다");
+    assert!(
+        page.contains("확인하고 저장</button>"),
+        "CLI를 확인하는 단추가 있다"
+    );
     assert!(
         page.contains(CLI_TERMS_NOTICE),
         "CLI를 고르면 약관 알림을 보여 준다"

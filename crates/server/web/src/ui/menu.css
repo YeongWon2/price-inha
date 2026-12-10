@@ -1,7 +1,4 @@
-/*
- * 공통 메뉴 줄 모양(server 26차 3번 · R18-1). 토큰(var(--…))만 쓴다.
- * 메뉴 자리(#menu)는 화면 맨 위의 한 줄 띠다. 폭이 좁으면 줄을 바꾸지 않고 메뉴 안에서만 가로로 민다.
- */
+/* 공통 메뉴 줄(server 26차 3번 · R18-1): 맨 위 한 줄, 좁으면 메뉴 안에서만 가로로 민다. */
 #menu {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
