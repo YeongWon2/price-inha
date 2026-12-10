@@ -35,11 +35,13 @@ rand.workspace = true
 reqwest.workspace = true
 rusqlite = { workspace = true, features = ["bundled"] }
 rust_decimal.workspace = true
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "time", "sync"] }
 tracing.workspace = true
+ts-rs.workspace = true
 url.workspace = true
 tracing-subscriber.workspace = true
 zeroize.workspace = true

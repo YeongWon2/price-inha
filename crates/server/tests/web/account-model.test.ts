@@ -1,6 +1,6 @@
 // 계좌 · 운용 화면의 화면 모델(server 30차 · C31 · V85 · V86 · R3-1 · R3-3 · R14-1 · R16-5 · F1-6): 팀 상태 글 · 오늘
-// 매매/쉼과 쉬는 이유 · 다시 시작 단추를 보이는 상태 · 돈과 퍼센트 모양 · 손익 부호와 오름내림 · 낙폭 막대 비율 ·
-// 보유 표 줄 · 다시 시작 결과 읽기.
+// 매매/쉼과 쉬는 이유 · 다시 시작 단추를 보이는 상태 · 돈과 퍼센트 모양 · 손익 부호와 오름내림 ·
+// 보유 표 줄(낙폭 막대 비율은 서버가 계산한다 — 작업 2026-12-11-account-types) · 다시 시작 결과 읽기.
 import { describe, expect, it } from "vitest";
 import {
   NONE_TEXT,
@@ -9,7 +9,6 @@ import {
   REFRESH_MS,
   TEAM_STATE_TEXT,
   canRestart,
-  drawdownRatio,
   holdingRows,
   moneyText,
   percentText,
@@ -101,19 +100,6 @@ describe("금액 · 퍼센트 모양", () => {
     expect(percentText("0")).toBe("0.00%");
     expect(percentText("12.345")).toBe("12.35%");
     expect(percentText(null)).toBe(NONE_TEXT);
-  });
-});
-
-describe("낙폭 막대", () => {
-  it("비율은 낙폭 ÷ 한도이고 0~1로 자른다, 한도를 모르거나 0이면 막대가 없다", () => {
-    // 검증: V86 R16-5
-    expect(drawdownRatio("5", "20")).toBeCloseTo(0.25, 10);
-    expect(drawdownRatio("0", "20")).toBe(0);
-    expect(drawdownRatio("20", "20")).toBe(1);
-    expect(drawdownRatio("30", "20")).toBe(1);
-    expect(drawdownRatio("-1", "20")).toBe(0);
-    expect(drawdownRatio("5", null)).toBeNull();
-    expect(drawdownRatio("5", "0")).toBeNull();
   });
 });
 

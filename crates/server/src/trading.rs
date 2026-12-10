@@ -14,6 +14,7 @@
 //! - 시각은 [`crate::Wiring::clock`]에서만 읽는다. 돈은 십진수다.
 
 mod account;
+pub use account::{Trend, drawdown_ratio};
 mod answer;
 mod base;
 #[cfg(test)]

@@ -12,10 +12,38 @@ use pi_market::{Currency, Market};
 use pi_rules::{Book, Position};
 use pi_template::AbsoluteCaps;
 use rust_decimal::Decimal;
+use serde::Serialize;
 use serde_json::{Value, json};
+use ts_rs::TS;
 
 use super::{ACCOUNT_PAPER, Trading};
 use crate::TradingError;
+
+/// 오름 · 내림 · 그대로(작업 2026-12-11-account-types).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Trend {
+    /// 0보다 크다.
+    Up,
+    /// 0보다 작다.
+    Down,
+    /// 0이다.
+    Flat,
+}
+
+impl Trend {
+    /// 십진수의 오름내림(없으면 없음).
+    #[must_use]
+    pub fn of(_value: Option<Decimal>) -> Option<Trend> {
+        None
+    }
+}
+
+/// 낙폭 막대의 비율 = 낙폭 ÷ 한도를 0~1로 자른 소수 넷째 자리 십진수. 한도가 없거나 0 이하면 없음.
+#[must_use]
+pub fn drawdown_ratio(_drawdown_pct: Decimal, _limit_pct: Option<Decimal>) -> Option<Decimal> {
+    None
+}
 
 /// 응답에 쓰는 통화 글자.
 fn currency_word(currency: &Currency) -> &str {

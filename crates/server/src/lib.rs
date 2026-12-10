@@ -36,6 +36,8 @@ mod team;
 mod trading;
 mod unverified;
 mod update_check;
+mod web_types;
+pub use web_types::web_types;
 pub use unverified::{
     UNVERIFIED_HELD, UNVERIFIED_KEYS_FILE, UNVERIFIED_PENDING, UNVERIFIED_REMOVED,
 };
@@ -192,7 +194,7 @@ pub use trading::{
     STOP_NOTICE_TITLE, TEAM_ANOMALY_HALT, TEAM_DAILY_LIMIT_HALT, TEAM_FULL_STOP, TEAM_OPERATING,
     TEAM_PATH, TEAM_RESTART_PATH, TEAM_RESTING, TEAM_STOP_PATH, TEMPLATE_ADJUST_PATH,
     TEMPLATE_NOT_LIVE, TEMPLATE_OVER_CAP, TEMPLATE_PATH, TEMPLATE_STOP_PATH, TEMPLATES_VIEW_PATH,
-    Trading, TradingWiring,
+    Trading, TradingWiring, Trend, drawdown_ratio,
 };
 // (65차) 운영 다듬기 · 새 판 알리기 · 같은 집 다른 기기 Ollama(결정 34).
 pub use cli::service_env_notes;

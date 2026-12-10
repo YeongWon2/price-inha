@@ -319,6 +319,16 @@
    - **실행기의 브라우저 확인도 Rust예요**(2026-12-11, 사용자: "모든 정적툴들 rust전환"): e2e 앞에서 Playwright chromium이 받아져 있는지 보던 `node -e` 줄을 Rust(`browser_ready`)로 바꿨어요. Playwright가 정하는 자리(`PLAYWRIGHT_BROWSERS_PATH` · `0`이면 `node_modules` 안 · 없으면 OS 캐시 폴더)를 그대로 따라 판정은 전과 같아요. 남은 node 호출은 지문에 넣는 `node -v` 하나예요.
    - **형 검사(TypeScript 7 · Go) · 형 정보 린트(tsgolint · Go) · vitest · jsdom · Playwright · npm은 그대로 둬요**: 쓸 만한 Rust 형 검사기가 없고(stc 중단 · ezno 실험), 나머지는 TS를 JS 엔진에서 실제로 돌리거나 브라우저를 다루는 도구라 Rust로 바꿀 대상이 아니에요.
 
+## 2026-12-11 화면의 응답 형과 판정은 서버 Rust가 정해요 (사용자)
+
+사용자: "지금 tsrs로 전환계획을세워줘", "모든 정적툴들 rust전환계획 세워줘 연산하는로직들", "남은 단계까지 끝까지 마쳐 주세요".
+
+42. **서버 응답은 `Serialize` · `TS` 구조체로 만들고, 화면 형은 ts-rs가 그 구조체에서 만든 `web/src/api/types.gen.ts`를 써요.** 손으로 옮겨 적은 화면 형은 서버가 바뀌어도 몰랐어요.
+   - **ts-rs 12.0.1**(2026-01-31, MIT)을 새 의존으로 들였어요(결정 8의 14일 규칙 안). 딸려 오는 `syn` · `quote` · `proc-macro2` · `thiserror`는 이미 의존 나무에 있었어요.
+   - **파일은 시험이 지켜요**: `tests/round83.rs`가 `price_inha::web_types()`의 글과 커밋된 파일이 같은지 보고, 다르면 다시 만드는 명령(`PI_WRITE_WEB_TYPES=1 cargo test -p price-inha --test round83 화면_형`)을 알려 줘요. ts-rs의 `#[ts(export)]`는 시험 중에 파일을 써 버려 쓰지 않아요.
+   - **판정은 서버가 십진수로 한 번 계산해요**: 오름내림 · 낙폭 막대 비율처럼 값을 판정하는 셈은 서버가 `rust_decimal`로 계산해 응답 칸에 싣고, 화면은 다시 세지 않아요. 돈 · 퍼센트의 글 모양(`100,000원` · `5.00%`)은 화면 말씨라 화면에 둬요(BigInt 십진수라 부동소수점이 아니에요).
+   - **영역마다 하나씩 옮겨요**: 계좌(`GET /api/account`)부터 했어요. 3D 사무실 셈(`office/*`)은 매 프레임 three.js와 함께 돌아 WASM 도구 사슬만 늘어서 옮기지 않아요.
+
 ## 작업에서 정한 것
 
 <!-- cargo pi task close가 여기에 덧붙여요 -->

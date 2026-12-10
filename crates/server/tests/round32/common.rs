@@ -47,6 +47,7 @@ const WATCHED: &str = "005930";
 pub const HYNIX: &str = "000660";
 /// 처음 돈(원 · 달러).
 pub const INITIAL_KRW: &str = "10000000";
+/// 처음 달러(모의계좌).
 pub const INITIAL_USD: &str = "10000";
 /// 사는 값 · 손절값 · 목표값 · 주당 기대값(원).
 pub const ENTRY: i64 = 100_000;
@@ -346,10 +347,12 @@ impl Bench {
         self.app.trading()
     }
 
+    /// 서버 주소.
     pub fn addr(&self) -> SocketAddr {
         self.app.local_addr()
     }
 
+    /// 시험 시계의 지금.
     pub fn now(&self) -> DateTime<Utc> {
         self.clock.now()
     }
@@ -496,7 +499,9 @@ fn origin_of(addr: SocketAddr) -> String {
 
 /// HTTP 응답 하나: 상태와 JSON 본문(JSON이 아니면 `Null`).
 pub struct Reply {
+    /// HTTP 상태.
     pub status: u16,
+    /// JSON 몸통.
     pub body: Value,
 }
 
