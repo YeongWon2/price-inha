@@ -18,14 +18,10 @@ impl Repo {
     /// `PI_ROOT`가 있으면 그곳, 없으면 지금 폴더의 git 최상위.
     pub fn find() -> Result<Self, String> {
         if let Ok(r) = std::env::var("PI_ROOT") {
-            return Ok(Self {
-                root: PathBuf::from(r),
-            });
+            return Ok(Self { root: PathBuf::from(r) });
         }
         let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-        Ok(Self {
-            root: git::toplevel(&cwd)?,
-        })
+        Ok(Self { root: git::toplevel(&cwd)? })
     }
 
     /// 루트 기준 경로.

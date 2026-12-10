@@ -7,9 +7,7 @@ use super::proc::{Cmd, Output};
 /// 저장소 루트에서 git을 부른다.
 #[must_use]
 pub fn cmd(root: &Path) -> Cmd {
-    Cmd::new("git")
-        .cwd(root)
-        .args(["-c", "core.quotePath=false"])
+    Cmd::new("git").cwd(root).args(["-c", "core.quotePath=false"])
 }
 
 /// 결과를 받는다.
@@ -31,29 +29,18 @@ pub fn out(root: &Path, args: &[&str]) -> Result<String, String> {
 /// 이름을 커밋 해시로. 없으면 `None`.
 #[must_use]
 pub fn rev(root: &Path, rev: &str) -> Option<String> {
-    out(
-        root,
-        &["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")],
-    )
-    .ok()
+    out(root, &["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")]).ok()
 }
 
 /// 태그가 있는가(packed refs · worktree에서도 맞게 — PD22).
 #[must_use]
 pub fn tag_exists(root: &Path, tag: &str) -> bool {
-    run(
-        root,
-        &["rev-parse", "-q", "--verify", &format!("refs/tags/{tag}")],
-    )
-    .ok()
+    run(root, &["rev-parse", "-q", "--verify", &format!("refs/tags/{tag}")]).ok()
 }
 
 /// 지금 폴더에서 저장소 루트를 찾는다.
 pub fn toplevel(from: &Path) -> Result<std::path::PathBuf, String> {
-    let o = Cmd::new("git")
-        .cwd(from)
-        .args(["rev-parse", "--show-toplevel"])
-        .run();
+    let o = Cmd::new("git").cwd(from).args(["rev-parse", "--show-toplevel"]).run();
     if o.ok() {
         Ok(std::path::PathBuf::from(o.stdout.trim()))
     } else {

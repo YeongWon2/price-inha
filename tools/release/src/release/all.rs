@@ -66,16 +66,11 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
 
 fn is_ver(v: &str) -> bool {
     let p: Vec<&str> = v.split('.').collect();
-    p.len() == 3
-        && p.iter()
-            .all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit()))
+    p.len() == 3 && p.iter().all(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn ver_key(tag: &str) -> Vec<u64> {
-    tag.trim_start_matches('v')
-        .split('.')
-        .map(|x| x.parse().unwrap_or(0))
-        .collect()
+    tag.trim_start_matches('v').split('.').map(|x| x.parse().unwrap_or(0)).collect()
 }
 
 /// 보이는 줄이 옛 명령과 같게 `-c` 없이 부르는 git(바깥으로 나가는 명령 · 커밋 · 태그).
@@ -104,13 +99,7 @@ fn go(repo: &Repo, ver: String, dry: bool) -> Step {
         return Err(die("판은 숫자.숫자.숫자 (예: 0.1.4)"));
     }
     let tag = format!("v{ver}");
-    let mut c = Ctx {
-        repo,
-        dry,
-        ver,
-        tag,
-        prev: None,
-    };
+    let mut c = Ctx { repo, dry, ver, tag, prev: None };
     check(&mut c)?;
     let bumped = bump(&c)?;
     say("3. 릴리스 앞 검사");
@@ -129,11 +118,8 @@ fn go(repo: &Repo, ver: String, dry: bool) -> Step {
 fn check(c: &mut Ctx<'_>) -> Step {
     say("1. 확인");
     let root = &c.repo.root;
-    let on_main =
-        git::out(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default() == "main";
-    let clean = git::out(root, &["status", "--porcelain"])
-        .unwrap_or_default()
-        .is_empty();
+    let on_main = git::out(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default() == "main";
+    let clean = git::out(root, &["status", "--porcelain"]).unwrap_or_default().is_empty();
     if c.dry {
         if !on_main {
             println!("- 참고: main 이 아니다(실제로는 멈춘다)");
@@ -154,10 +140,7 @@ fn check(c: &mut Ctx<'_>) -> Step {
     if let Some(p) = &c.prev
         && (ver_key(p) >= ver_key(&c.tag))
     {
-        return Err(die(format!(
-            "새 판 {} 이 직전 정식 태그 {p} 보다 커야 한다",
-            c.tag
-        )));
+        return Err(die(format!("새 판 {} 이 직전 정식 태그 {p} 보다 커야 한다", c.tag)));
     }
     if git::tag_exists(root, &c.tag) {
         return Err(die(format!("태그 {} 가 이미 있다", c.tag)));
@@ -172,10 +155,7 @@ fn check(c: &mut Ctx<'_>) -> Step {
         return Err(die("gh 로그인이 필요하다(gh auth login)"));
     }
     let prev = c.prev.clone().unwrap_or_else(|| "없음".into());
-    println!(
-        "판: {} · 직전: {prev} · 짓기 · 올리기: 릴리스 워크플로(다섯 대상)",
-        c.tag
-    );
+    println!("판: {} · 직전: {prev} · 짓기 · 올리기: 릴리스 워크플로(다섯 대상)", c.tag);
     Ok(())
 }
 
@@ -187,10 +167,7 @@ fn set_version(text: &str, ver: &str) -> String {
         if l.starts_with('[') {
             p = l.starts_with("[workspace.package]");
         }
-        if p && !done
-            && l.starts_with("version")
-            && l["version".len()..].trim_start().starts_with('=')
-        {
+        if p && !done && l.starts_with("version") && l["version".len()..].trim_start().starts_with('=') {
             let _ = writeln!(out, "version = \"{ver}\"");
             done = true;
             continue;
@@ -212,10 +189,7 @@ fn bump(c: &Ctx<'_>) -> Result<bool, (i32, String)> {
         return Ok(false);
     }
     if c.dry {
-        println!(
-            "[dry-run] Cargo.toml version {cur} → {} · Cargo.lock · 커밋 (push는 릴리스 앞 검사 뒤)",
-            c.ver
-        );
+        println!("[dry-run] Cargo.toml version {cur} → {} · Cargo.lock · 커밋 (push는 릴리스 앞 검사 뒤)", c.ver);
         return Ok(true);
     }
     let p = c.repo.path("Cargo.toml");
@@ -223,18 +197,10 @@ fn bump(c: &Ctx<'_>) -> Result<bool, (i32, String)> {
     let root = &c.repo.root;
     sh(c, &Cmd::new("cargo").cwd(root).args(["update", "-w", "-q"]))?;
     sh(c, &gitc(root).args(["add", "Cargo.toml", "Cargo.lock"]))?;
-    sh(
-        c,
-        &gitc(root).args(["commit", "-q", "-m", &format!("chore: 판 {}", c.ver)]),
-    )?;
+    sh(c, &gitc(root).args(["commit", "-q", "-m", &format!("chore: 판 {}", c.ver)]))?;
     // 루트 Cargo.toml이 바뀌면 검사 규칙 지문이 바뀌어 자체 시험을 다시 돌려야 push 전 관문이 통과한다(pipeline.md 9장).
     // 판 줄은 규칙 지문에 들지 않으므로 보통 도장이 그대로다 — 낡았을 때만 다시 돈다.
-    if Cmd::new("cargo")
-        .cwd(root)
-        .args(["pi", "selftest", "--if-stale"])
-        .status()
-        != 0
-    {
+    if Cmd::new("cargo").cwd(root).args(["pi", "selftest", "--if-stale"]).status() != 0 {
         return Err(die("검사기 자체 시험이 통과하지 않는다"));
     }
     Ok(true)
@@ -243,10 +209,7 @@ fn bump(c: &Ctx<'_>) -> Result<bool, (i32, String)> {
 /// 판 올리기 커밋을 push한다(push 전 관문).
 fn push_main(c: &Ctx<'_>) -> Step {
     say("3b. 판 올리기 push");
-    sh(
-        c,
-        &gitc(c.repo.root.as_path()).args(["push", "-q", "origin", "main"]),
-    )
+    sh(c, &gitc(c.repo.root.as_path()).args(["push", "-q", "origin", "main"]))
 }
 
 /// 4. 태그 v<판> → push. 여기서부터 릴리스 워크플로가 돈다.
@@ -271,10 +234,7 @@ fn wait_workflow(c: &Ctx<'_>) -> Step {
     let sha = if c.dry {
         "<태그 커밋>".to_string()
     } else {
-        let o = Cmd::new("git")
-            .cwd(&c.repo.root)
-            .args(["rev-parse", &format!("{}^{{commit}}", c.tag)])
-            .run();
+        let o = Cmd::new("git").cwd(&c.repo.root).args(["rev-parse", &format!("{}^{{commit}}", c.tag)]).run();
         o.stdout.trim().to_string()
     };
     let list = Cmd::new("gh").cwd(&c.repo.root).args([
@@ -291,28 +251,15 @@ fn wait_workflow(c: &Ctx<'_>) -> Step {
         "--json",
         "databaseId,headBranch,headSha",
         "--jq",
-        &format!(
-            ".[] | select(.headBranch == \"{}\" and .headSha == \"{sha}\") | .databaseId",
-            c.tag
-        ),
+        &format!(".[] | select(.headBranch == \"{}\" and .headSha == \"{sha}\") | .databaseId", c.tag),
     ]);
     if c.dry {
-        println!(
-            "[dry-run] {} → gh run watch <번호> --exit-status",
-            list.display()
-        );
+        println!("[dry-run] {} → gh run watch <번호> --exit-status", list.display());
         return Ok(());
     }
     let mut id = String::new();
     for _ in 0..60 {
-        id = list
-            .run()
-            .stdout
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+        id = list.run().stdout.lines().next().unwrap_or_default().trim().to_string();
         if !id.is_empty() {
             break;
         }
@@ -325,20 +272,10 @@ fn wait_workflow(c: &Ctx<'_>) -> Step {
         )));
     }
     println!("https://github.com/{GH_REPO}/actions/runs/{id}");
-    let watch = Cmd::new("gh").cwd(&c.repo.root).args([
-        "run",
-        "watch",
-        &id,
-        "-R",
-        GH_REPO,
-        "--exit-status",
-    ]);
+    let watch = Cmd::new("gh").cwd(&c.repo.root).args(["run", "watch", &id, "-R", GH_REPO, "--exit-status"]);
     match watch.status() {
         0 => Ok(()),
-        code => Err((
-            code,
-            format!("릴리스 워크플로가 실패했다. {}", retry_hint(&c.tag)),
-        )),
+        code => Err((code, format!("릴리스 워크플로가 실패했다. {}", retry_hint(&c.tag)))),
     }
 }
 
@@ -351,27 +288,15 @@ fn fetch_back(c: &Ctx<'_>) -> Step {
     }
     let dl = util::TempDir::new("price-inha-dl").map_err(die)?;
     let base = format!("https://github.com/{GH_REPO}/releases/latest/download");
-    let latest = Cmd::new("curl")
-        .args(["-fsSL", &format!("{base}/LATEST")])
-        .run()
-        .stdout
-        .trim()
-        .to_string();
+    let latest = Cmd::new("curl").args(["-fsSL", &format!("{base}/LATEST")]).run().stdout.trim().to_string();
     if latest != c.tag {
-        return Err(die(format!(
-            "공개 LATEST 가 {latest} 다({} 이어야 한다)",
-            c.tag
-        )));
+        return Err(die(format!("공개 LATEST 가 {latest} 다({} 이어야 한다)", c.tag)));
     }
     let names = expected(&c.tag);
     for name in &names {
         for f in [name.clone(), format!("{name}.sha256")] {
             let out = dl.path().join(&f);
-            let o = Cmd::new("curl")
-                .args(["-fsSL", "-o"])
-                .arg(out.to_string_lossy())
-                .arg(format!("{base}/{f}"))
-                .run();
+            let o = Cmd::new("curl").args(["-fsSL", "-o"]).arg(out.to_string_lossy()).arg(format!("{base}/{f}")).run();
             if !o.ok() {
                 return Err(die(format!("받지 못했다: {f}")));
             }

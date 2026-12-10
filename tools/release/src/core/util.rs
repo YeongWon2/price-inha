@@ -17,9 +17,7 @@ pub struct TempDir(PathBuf);
 impl TempDir {
     pub fn new(prefix: &str) -> Result<Self, String> {
         let base = std::env::temp_dir();
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         for n in 0..1000u32 {
             let p = base.join(format!("{prefix}-{}-{t}-{n}", std::process::id()));
             if std::fs::create_dir(&p).is_ok() {
@@ -44,9 +42,7 @@ impl Drop for TempDir {
 /// "<해시>  <이름>\n" — sha256sum · shasum -a 256 과 같은 꼴.
 pub fn sha256_line(path: &Path) -> Result<String, String> {
     let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let n = path
-        .file_name()
-        .map_or_default(|s| s.to_string_lossy().into_owned());
+    let n = path.file_name().map_or_default(|s| s.to_string_lossy().into_owned());
     Ok(format!("{}  {n}\n", sha256_hex(&b)))
 }
 

@@ -40,13 +40,7 @@ pub struct Cmd {
 impl Cmd {
     #[must_use]
     pub fn new(program: &str) -> Self {
-        Self {
-            program: program_name(program),
-            args: Vec::new(),
-            cwd: None,
-            env: BTreeMap::new(),
-            clear: false,
-        }
+        Self { program: program_name(program), args: Vec::new(), cwd: None, env: BTreeMap::new(), clear: false }
     }
 
     #[must_use]
@@ -118,9 +112,7 @@ impl Cmd {
         c.stdin(Stdio::null());
         let Ok(child) = c.spawn() else {
             return Output {
-                code: 127,
-                stdout: String::new(),
-                stderr: format!("{}: 실행할 수 없음\n", self.program),
+                code: 127, stdout: String::new(), stderr: format!("{}: 실행할 수 없음\n", self.program)
             };
         };
         match child.wait_with_output() {
@@ -129,11 +121,7 @@ impl Cmd {
                 stdout: lf(&String::from_utf8_lossy(&o.stdout)),
                 stderr: lf(&String::from_utf8_lossy(&o.stderr)),
             },
-            Err(e) => Output {
-                code: 1,
-                stdout: String::new(),
-                stderr: format!("{e}\n"),
-            },
+            Err(e) => Output { code: 1, stdout: String::new(), stderr: format!("{e}\n") },
         }
     }
 
@@ -141,11 +129,7 @@ impl Cmd {
     /// 결과는 `stdout`에, `stderr`는 비어 있다.
     #[must_use]
     pub fn run_merged(&self) -> Output {
-        let fail = |e: String| Output {
-            code: 127,
-            stdout: String::new(),
-            stderr: e,
-        };
+        let fail = |e: String| Output { code: 127, stdout: String::new(), stderr: e };
         let Ok((mut r, w)) = std::io::pipe() else {
             return fail("pipe 실패\n".into());
         };
@@ -161,11 +145,7 @@ impl Cmd {
         let mut buf = Vec::new();
         let _ = std::io::Read::read_to_end(&mut r, &mut buf);
         let code = child.wait().map_or(1, |s| s.code().unwrap_or(1));
-        Output {
-            code,
-            stdout: lf(&String::from_utf8_lossy(&buf)),
-            stderr: String::new(),
-        }
+        Output { code, stdout: lf(&String::from_utf8_lossy(&buf)), stderr: String::new() }
     }
 
     /// 출력을 이 프로세스의 화면으로 그대로 흘린다. 종료 코드만 돌려준다.
@@ -179,11 +159,7 @@ impl Cmd {
 
 /// 윈도에서 `npm` · `npx`는 `.cmd`다(PD10).
 fn program_name(p: &str) -> String {
-    if cfg!(windows) && matches!(p, "npm" | "npx") {
-        format!("{p}.cmd")
-    } else {
-        p.to_string()
-    }
+    if cfg!(windows) && matches!(p, "npm" | "npx") { format!("{p}.cmd") } else { p.to_string() }
 }
 
 /// CRLF를 LF로(PD13).
@@ -210,6 +186,5 @@ pub fn have(program: &str) -> bool {
     } else {
         vec![String::new()]
     };
-    std::env::split_paths(&path)
-        .any(|d| exts.iter().any(|e| d.join(format!("{name}{e}")).is_file()))
+    std::env::split_paths(&path).any(|d| exts.iter().any(|e| d.join(format!("{name}{e}")).is_file()))
 }

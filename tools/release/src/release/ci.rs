@@ -19,8 +19,7 @@ use crate::core::{Repo, git, util};
 
 pub(super) const GH_REPO: &str = "YeongWon2/price-inha";
 
-const HELP: &str =
-    "cargo rel release-ci build <대상>   대상 하나 짓기(릴리스 워크플로는 대상마다 빌더 한 대)
+const HELP: &str = "cargo rel release-ci build <대상>   대상 하나 짓기(릴리스 워크플로는 대상마다 빌더 한 대)
 cargo rel release-ci build mac      맥 빌더: macOS arm64 · x86_64 를 차례로
 cargo rel release-ci build other    리눅스 빌더: 윈도 · Linux x86_64 · arm64 를 차례로
 cargo rel release-ci publish        다섯 묶음 확인 → gh release create
@@ -30,21 +29,12 @@ type Step = Result<(), String>;
 
 /// 맥 빌더에서 짓는 대상 · 리눅스 빌더에서 짓는 대상.
 const MAC: [&str; 2] = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
-const OTHER: [&str; 3] = [
-    "x86_64-pc-windows-gnu",
-    "x86_64-unknown-linux-gnu",
-    "aarch64-unknown-linux-gnu",
-];
+const OTHER: [&str; 3] = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
 
 /// `cargo rel release-ci …`.
 pub fn run(repo: &Repo, a: Args) -> i32 {
     let raw = a.raw();
-    let r = match raw
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .as_slice()
-    {
+    let r = match raw.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["build", "mac"] => MAC.iter().try_for_each(|t| build_target(repo, t)),
         ["build", "other"] => OTHER.iter().try_for_each(|t| build_target(repo, t)),
         ["build", t] if RELEASE_TARGETS.contains(t) => build_target(repo, t),
@@ -69,35 +59,20 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
 
 /// 이 릴리스의 태그. 태그 push면 그 이름이고, Cargo.toml의 판과 같아야 한다.
 fn release_tag(repo: &Repo) -> Result<String, String> {
-    let ver = workspace_version(repo)
-        .ok_or("Cargo.toml 의 [workspace.package] version 을 찾지 못했다")?;
+    let ver = workspace_version(repo).ok_or("Cargo.toml 의 [workspace.package] version 을 찾지 못했다")?;
     let want = format!("v{ver}");
-    match std::env::var("GITHUB_REF_NAME")
-        .ok()
-        .filter(|s| !s.is_empty())
-    {
+    match std::env::var("GITHUB_REF_NAME").ok().filter(|s| !s.is_empty()) {
         Some(t) if t != want => Err(format!("태그 {t} 와 Cargo.toml 판 {want} 이 다르다")),
         _ => Ok(want),
     }
 }
 
 fn build(repo: &Repo, target: Option<&str>, env: Vec<(String, String)>) -> Step {
-    one(
-        repo,
-        &One {
-            verified: true,
-            target: target.map(str::to_string),
-            env,
-            ..One::default()
+    one(repo, &One { verified: true, target: target.map(str::to_string), env, ..One::default() }).map_err(
+        |(code, e)| {
+            if e.is_empty() { format!("짓기 실패(종료 코드 {code})") } else { e }
         },
     )
-    .map_err(|(code, e)| {
-        if e.is_empty() {
-            format!("짓기 실패(종료 코드 {code})")
-        } else {
-            e
-        }
-    })
 }
 
 fn version_of(bin: &Path, wrap: Option<&str>) -> String {
@@ -109,10 +84,7 @@ fn version_of(bin: &Path, wrap: Option<&str>) -> String {
 }
 
 fn target_dir() -> String {
-    std::env::var("CARGO_TARGET_DIR")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "target".into())
+    std::env::var("CARGO_TARGET_DIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "target".into())
 }
 
 /// zig cc 감싸개: rustc의 --target 인자와 zig가 모르는 aarch64 링커 인자를 거른다(glibc 2.17).
@@ -125,10 +97,7 @@ fn zig_wrapper(arch: &str) -> String {
 fn target_env(t: &str, zig: &Path) -> Vec<(String, String)> {
     let w = |a: &str| zig.join(format!("{a}-cc")).to_string_lossy().into_owned();
     let v: Vec<(&str, String)> = match t {
-        "x86_64-pc-windows-gnu" => vec![(
-            "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER",
-            "x86_64-w64-mingw32-gcc".into(),
-        )],
+        "x86_64-pc-windows-gnu" => vec![("CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER", "x86_64-w64-mingw32-gcc".into())],
         "x86_64-unknown-linux-gnu" => vec![
             ("CC_x86_64_unknown_linux_gnu", w("x86_64")),
             ("AR_x86_64_unknown_linux_gnu", "zig ar".into()),
@@ -137,10 +106,7 @@ fn target_env(t: &str, zig: &Path) -> Vec<(String, String)> {
         "aarch64-unknown-linux-gnu" => vec![
             ("CC_aarch64_unknown_linux_gnu", w("aarch64")),
             ("AR_aarch64_unknown_linux_gnu", "zig ar".into()),
-            (
-                "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER",
-                w("aarch64"),
-            ),
+            ("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER", w("aarch64")),
         ],
         _ => Vec::new(),
     };
@@ -163,11 +129,7 @@ fn zig_dir() -> Result<util::TempDir, String> {
 }
 
 fn same_version(got: &str, want: &str, what: &str) -> Step {
-    if got == want {
-        Ok(())
-    } else {
-        Err(format!("{what} 판이 다르다: {got}"))
-    }
+    if got == want { Ok(()) } else { Err(format!("{what} 판이 다르다: {got}")) }
 }
 
 /// 대상 하나를 짓고 묶는다. 이 컴퓨터에서 돌 수 있는 묶음은 돌려 판을 확인한다.
@@ -181,19 +143,11 @@ fn build_target(repo: &Repo, t: &str) -> Step {
     match t {
         "aarch64-apple-darwin" => {
             build(repo, None, Vec::new())?;
-            same_version(
-                &version_of(&repo.path(&format!("{tdir}/release/price-inha")), None),
-                &want,
-                "macOS arm64",
-            )
+            same_version(&version_of(&repo.path(&format!("{tdir}/release/price-inha")), None), &want, "macOS arm64")
         }
         "x86_64-apple-darwin" => {
             build(repo, Some(t), Vec::new())?;
-            if Cmd::new("arch")
-                .args(["-x86_64", "/usr/bin/true"])
-                .run()
-                .ok()
-            {
+            if Cmd::new("arch").args(["-x86_64", "/usr/bin/true"]).run().ok() {
                 let bin = repo.path(&format!("{tdir}/x86_64-apple-darwin/release/price-inha"));
                 return same_version(&version_of(&bin, Some("arch")), &want, "macOS x86_64");
             }
@@ -203,12 +157,8 @@ fn build_target(repo: &Repo, t: &str) -> Step {
         _ => {
             let zig = zig_dir()?;
             build(repo, Some(t), target_env(t, zig.path()))?;
-            if t == "x86_64-unknown-linux-gnu"
-                && cfg!(all(target_os = "linux", target_arch = "x86_64"))
-            {
-                let bin = repo.path(&format!(
-                    "{tdir}/x86_64-unknown-linux-gnu/release/price-inha"
-                ));
+            if t == "x86_64-unknown-linux-gnu" && cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+                let bin = repo.path(&format!("{tdir}/x86_64-unknown-linux-gnu/release/price-inha"));
                 return same_version(&version_of(&bin, None), &want, "Linux x86_64");
             }
             Ok(())
@@ -234,10 +184,7 @@ pub(super) fn check_sums(dir: &Path) -> Result<(), String> {
 
 /// 이 판에 있어야 할 묶음 다섯의 이름.
 pub(super) fn expected(tag: &str) -> Vec<String> {
-    RELEASE_TARGETS
-        .iter()
-        .filter_map(|t| archive_name(tag, Some(t)).ok())
-        .collect()
+    RELEASE_TARGETS.iter().filter_map(|t| archive_name(tag, Some(t)).ok()).collect()
 }
 
 /// 다섯 묶음이 모두 있고, 다른 판 묶음은 없고, SHA-256이 맞는가.
@@ -255,14 +202,9 @@ pub(super) fn check_dist(dist: &Path, tag: &str) -> Step {
 /// 릴리스 설명: 설치 줄 · 직전 태그 뒤로 바뀐 것(docs · test · style · chore 뺌).
 pub(super) fn notes(repo: &Repo, prev: Option<&str>) -> String {
     let range = prev.map_or_else(|| "HEAD".to_string(), |p| format!("{p}..HEAD"));
-    let log =
-        git::out(&repo.root, &["log", "--no-merges", "--format=- %s", &range]).unwrap_or_default();
+    let log = git::out(&repo.root, &["log", "--no-merges", "--format=- %s", &range]).unwrap_or_default();
     let skip = regex::Regex::new(r"^- (docs|test|style|chore)(\(|:)").ok();
-    let changes: Vec<&str> = log
-        .lines()
-        .filter(|l| !skip.as_ref().is_some_and(|r| r.is_match(l)))
-        .take(40)
-        .collect();
+    let changes: Vec<&str> = log.lines().filter(|l| !skip.as_ref().is_some_and(|r| r.is_match(l))).take(40).collect();
     let mut out = String::new();
     let _ = write!(
         out,
@@ -291,14 +233,7 @@ fn publish(repo: &Repo) -> Step {
         .cwd(&repo.root)
         .args(["release", "create", &tag, "--verify-tag", "-R", GH_REPO])
         .args(files)
-        .args([
-            "dist/LATEST",
-            "install.sh",
-            "install.ps1",
-            "--title",
-            &tag,
-            "--notes-file",
-        ])
+        .args(["dist/LATEST", "install.sh", "install.ps1", "--title", &tag, "--notes-file"])
         .arg(nf.to_string_lossy())
         .status();
     if code != 0 {
@@ -322,20 +257,12 @@ mod tests {
             let p = d.path().join(n);
             std::fs::write(&p, n).unwrap();
             if i < 4 {
-                std::fs::write(
-                    d.path().join(format!("{n}.sha256")),
-                    super::sha256_line(&p).unwrap(),
-                )
-                .unwrap();
+                std::fs::write(d.path().join(format!("{n}.sha256")), super::sha256_line(&p).unwrap()).unwrap();
             }
         }
         assert!(check_dist(d.path(), "v1.0.0").is_err_and(|e| e.contains("묶음이 없다")));
         let last = d.path().join(&names[4]);
-        std::fs::write(
-            d.path().join(format!("{}.sha256", names[4])),
-            super::sha256_line(&last).unwrap(),
-        )
-        .unwrap();
+        std::fs::write(d.path().join(format!("{}.sha256", names[4])), super::sha256_line(&last).unwrap()).unwrap();
         assert!(check_dist(d.path(), "v1.0.0").is_ok());
         std::fs::write(&last, "바뀜").unwrap();
         assert!(check_dist(d.path(), "v1.0.0").is_err_and(|e| e.contains("SHA-256")));

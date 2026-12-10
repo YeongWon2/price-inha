@@ -54,15 +54,7 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
         eprintln!("모르는 선택: {x} (--target <대상> · --dry-run · --help)");
         return 2;
     }
-    match one(
-        repo,
-        &One {
-            dry,
-            verified,
-            target,
-            env: Vec::new(),
-        },
-    ) {
+    match one(repo, &One { dry, verified, target, env: Vec::new() }) {
         Ok(()) => 0,
         Err((code, e)) => {
             if !e.is_empty() {
@@ -77,11 +69,7 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
 pub fn workspace_version(repo: &Repo) -> Option<String> {
     let text = util::read(&repo.path("Cargo.toml")).ok()?;
     let v: toml::Value = toml::from_str(&text).ok()?;
-    v.get("workspace")?
-        .get("package")?
-        .get("version")?
-        .as_str()
-        .map(str::to_string)
+    v.get("workspace")?.get("package")?.get("version")?.as_str().map(str::to_string)
 }
 
 /// 릴리스에 오르는 다섯 대상(맥 둘 · 윈도 · 리눅스 둘). 묶음 이름은 [`archive_name`].
@@ -116,9 +104,7 @@ fn os_arch(target: Option<&str>) -> Result<(&'static str, &'static str), String>
             "aarch64" => "arm64",
             "x86_64" => "x86_64",
             c => {
-                return Err(format!(
-                    "이 CPU({c})는 릴리스 대상이 아니다 — 대상: arm64 · x86_64"
-                ));
+                return Err(format!("이 CPU({c})는 릴리스 대상이 아니다 — 대상: arm64 · x86_64"));
             }
         };
         return Ok((os, arch));
@@ -138,19 +124,12 @@ fn missing(target: Option<&str>, os: &str) -> Vec<String> {
     let mut m = Vec::new();
     if let Some(t) = target {
         if have("rustup") {
-            let o = Cmd::new("rustup")
-                .args(["target", "list", "--installed"])
-                .run();
+            let o = Cmd::new("rustup").args(["target", "list", "--installed"]).run();
             if !o.stdout.lines().any(|l| l == t) {
                 m.push(format!("Rust 대상 {t} — rustup target add {t}"));
             }
         } else {
-            let sysroot = Cmd::new("rustc")
-                .args(["--print", "sysroot"])
-                .run()
-                .stdout
-                .trim()
-                .to_string();
+            let sysroot = Cmd::new("rustc").args(["--print", "sysroot"]).run().stdout.trim().to_string();
             if !Path::new(&sysroot).join("lib/rustlib").join(t).is_dir() {
                 m.push(format!("Rust 대상 {t} — rustup(https://rustup.rs)으로 Rust 를 깐 뒤 rustup target add {t} (Homebrew 의 rust 로는 대상을 더할 수 없다)"));
             }
@@ -175,11 +154,7 @@ pub fn prev_tag(repo: &Repo, tag: &str, merged: bool) -> Option<String> {
         args.extend(["--merged", "HEAD"]);
     }
     let rx = regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+$").ok()?;
-    git::out(&repo.root, &args)
-        .ok()?
-        .lines()
-        .find(|t| rx.is_match(t) && *t != tag)
-        .map(str::to_string)
+    git::out(&repo.root, &args).ok()?.lines().find(|t| rx.is_match(t) && *t != tag).map(str::to_string)
 }
 
 fn say_run(dry: bool, line: &str) {
@@ -198,9 +173,7 @@ pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> 
     match prev {
         Some(p) => println!("- 릴리스 앞 검사: {p} 뒤로 바뀐 것과 이어진 것만(통과 캐시 씀)"),
         None => {
-            println!(
-                "- 릴리스 앞 검사: 첫 릴리스 — 직전 태그가 없어 모든 파일이 새로 생긴 것이다(전부, 통과 캐시 씀)"
-            );
+            println!("- 릴리스 앞 검사: 첫 릴리스 — 직전 태그가 없어 모든 파일이 새로 생긴 것이다(전부, 통과 캐시 씀)");
         }
     }
     if dry {
@@ -208,12 +181,7 @@ pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> 
         return Ok(());
     }
     // 검사는 실행기의 일이다 — 바깥 명령으로 부른다(결정 40).
-    match Cmd::new("cargo")
-        .cwd(&repo.root)
-        .args(["pi", "verify"])
-        .args(args.iter().map(String::as_str))
-        .status()
-    {
+    match Cmd::new("cargo").cwd(&repo.root).args(["pi", "verify"]).args(args.iter().map(String::as_str)).status() {
         0 => Ok(()),
         c => Err(c),
     }
@@ -237,15 +205,8 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
     let target = o.target.as_deref();
     let (os, arch) = os_arch(target).map_err(die)?;
     let name = format!("price-inha-{tag}-{os}-{arch}");
-    let exe = if os == "windows" {
-        "price-inha.exe"
-    } else {
-        "price-inha"
-    };
-    let tdir = std::env::var("CARGO_TARGET_DIR")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "target".into());
+    let exe = if os == "windows" { "price-inha.exe" } else { "price-inha" };
+    let tdir = std::env::var("CARGO_TARGET_DIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "target".into());
     let bin = match target {
         Some(t) => format!("{tdir}/{t}/release/{exe}"),
         None => format!("{tdir}/release/{exe}"),
@@ -267,10 +228,7 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
             return Err(die("위의 것을 깐 뒤 다시 돌린다".into()));
         }
     }
-    if !git::out(&repo.root, &["status", "--porcelain"])
-        .unwrap_or_default()
-        .is_empty()
-    {
+    if !git::out(&repo.root, &["status", "--porcelain"]).unwrap_or_default().is_empty() {
         println!("- 참고: 작업 폴더에 커밋하지 않은 변경이 있다(묶음에 들어간다)");
     }
     if !git::tag_exists(&repo.root, &tag) {
@@ -279,14 +237,11 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
     if o.verified {
         println!("- 릴리스 앞 검사: 이미 돌림(--verified — release-all 이 한 번 돌렸다)");
     } else {
-        pre_check(repo, o.dry, prev_tag(repo, &tag, true).as_deref())
-            .map_err(|c| (c, String::new()))?;
+        pre_check(repo, o.dry, prev_tag(repo, &tag, true).as_deref()).map_err(|c| (c, String::new()))?;
     }
     say_run(o.dry, &format!("cargo {}", build.join(" ")));
     if !o.dry {
-        let mut c = Cmd::new("cargo")
-            .cwd(&repo.root)
-            .args(build.iter().copied());
+        let mut c = Cmd::new("cargo").cwd(&repo.root).args(build.iter().copied());
         for (k, v) in &o.env {
             c = c.env(k, v);
         }
@@ -296,19 +251,7 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
         }
         check_bin(repo, target, &bin, &version).map_err(die)?;
     }
-    pack(
-        repo,
-        o.dry,
-        &Pack {
-            name: &name,
-            exe,
-            bin: &bin,
-            os,
-            archive: &archive,
-            tag: &tag,
-        },
-    )
-    .map_err(die)?;
+    pack(repo, o.dry, &Pack { name: &name, exe, bin: &bin, os, archive: &archive, tag: &tag }).map_err(die)?;
     done(o.dry, &tag, &archive);
     Ok(())
 }
@@ -316,12 +259,7 @@ pub fn one(repo: &Repo, o: &One) -> Result<(), (i32, String)> {
 fn check_bin(repo: &Repo, target: Option<&str>, bin: &str, version: &str) -> Result<(), String> {
     let p = repo.path(bin);
     if target.is_none() {
-        let got = Cmd::new(&p.to_string_lossy())
-            .arg("--version")
-            .run()
-            .stdout
-            .trim()
-            .to_string();
+        let got = Cmd::new(&p.to_string_lossy()).arg("--version").run().stdout.trim().to_string();
         if got != format!("price-inha {version}") {
             return Err(format!("빌드한 실행 파일의 판이 다르다: {got}"));
         }
@@ -377,25 +315,13 @@ fn pack(repo: &Repo, dry: bool, k: &Pack<'_>) -> Result<(), String> {
         if lic {
             say_run(true, &format!("cp LICENSE <임시>/{name}/LICENSE"));
         }
-        say_run(
-            true,
-            &format!("README.md 의 제목과 '## 설치' 절을 {name}/README.md 로 뽑는다"),
-        );
+        say_run(true, &format!("README.md 의 제목과 '## 설치' 절을 {name}/README.md 로 뽑는다"));
         if k.os == "windows" {
-            say_run(
-                true,
-                &format!("zip -qr dist/{} {name} ({name}/{exe})", k.archive),
-            );
+            say_run(true, &format!("zip -qr dist/{} {name} ({name}/{exe})", k.archive));
         } else {
-            say_run(
-                true,
-                &format!("tar -czf dist/{} -C <임시> {name}", k.archive),
-            );
+            say_run(true, &format!("tar -czf dist/{} -C <임시> {name}", k.archive));
         }
-        say_run(
-            true,
-            &format!("dist/{}.sha256 · dist/LATEST({}) 를 쓴다", k.archive, k.tag),
-        );
+        say_run(true, &format!("dist/{}.sha256 · dist/LATEST({}) 를 쓴다", k.archive, k.tag));
         return Ok(());
     }
     let stage = util::TempDir::new("price-inha-release")?;
@@ -408,17 +334,11 @@ fn pack(repo: &Repo, dry: bool, k: &Pack<'_>) -> Result<(), String> {
     if lic {
         copy(&repo.path("LICENSE"), &sd.join("LICENSE"))?;
     }
-    util::write(
-        &sd.join("README.md"),
-        &readme_excerpt(&util::read(&repo.path("README.md"))?),
-    )?;
+    util::write(&sd.join("README.md"), &readme_excerpt(&util::read(&repo.path("README.md"))?))?;
     let out = dist.join(k.archive);
     let _ = std::fs::remove_file(&out);
     let o = if k.os == "windows" {
-        Cmd::new("zip")
-            .cwd(stage.path())
-            .args(["-qrX", &out.to_string_lossy(), name])
-            .run()
+        Cmd::new("zip").cwd(stage.path()).args(["-qrX", &out.to_string_lossy(), name]).run()
     } else {
         Cmd::new("tar")
             .env("COPYFILE_DISABLE", "1")
@@ -430,25 +350,16 @@ fn pack(repo: &Repo, dry: bool, k: &Pack<'_>) -> Result<(), String> {
     if !o.ok() {
         return Err(format!("묶지 못했다: {}", o.combined().trim()));
     }
-    util::write(
-        &dist.join(format!("{}.sha256", k.archive)),
-        &sha256_line(&out)?,
-    )?;
+    util::write(&dist.join(format!("{}.sha256", k.archive)), &sha256_line(&out)?)?;
     util::write(&dist.join("LATEST"), &format!("{}\n", k.tag))
 }
 
 fn copy(from: &Path, to: &PathBuf) -> Result<(), String> {
-    std::fs::copy(from, to)
-        .map(|_| ())
-        .map_err(|e| format!("{} → {}: {e}", from.display(), to.display()))
+    std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{} → {}: {e}", from.display(), to.display()))
 }
 
 fn done(dry: bool, tag: &str, archive: &str) {
-    let d = if dry {
-        "(dry-run — 실제로는 만들지 않음)"
-    } else {
-        ""
-    };
+    let d = if dry { "(dry-run — 실제로는 만들지 않음)" } else { "" };
     println!(
         "
 만들었다{d}:
@@ -473,23 +384,13 @@ mod tests {
     #[test]
     fn release_check_compares_with_previous_tag() {
         assert_eq!(pre_args(Some("v0.1.5")), ["--affected", "--base", "v0.1.5"]);
-        assert_eq!(
-            pre_args(None),
-            ["--full"],
-            "첫 릴리스는 모든 파일이 새로 생겼다"
-        );
+        assert_eq!(pre_args(None), ["--full"], "첫 릴리스는 모든 파일이 새로 생겼다");
     }
 
     #[test]
     fn targets() {
-        assert_eq!(
-            os_arch(Some("x86_64-pc-windows-gnu")),
-            Ok(("windows", "x86_64"))
-        );
-        let names: Vec<String> = RELEASE_TARGETS
-            .iter()
-            .map(|t| archive_name("v1.2.3", Some(t)).unwrap())
-            .collect();
+        assert_eq!(os_arch(Some("x86_64-pc-windows-gnu")), Ok(("windows", "x86_64")));
+        let names: Vec<String> = RELEASE_TARGETS.iter().map(|t| archive_name("v1.2.3", Some(t)).unwrap()).collect();
         assert_eq!(
             names,
             [
