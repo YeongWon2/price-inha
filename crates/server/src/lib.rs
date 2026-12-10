@@ -81,7 +81,8 @@ pub use cli::{
 };
 pub use demo::demo_symbols;
 pub use demo::{
-    DEMO_AI_PAUSE, DEMO_DISCLOSURE_EVERY, DEMO_DISCLOSURE_MARK, DemoWiring, demo_calendar,
+    DEMO_AI_PAUSE, DEMO_DISCLOSURE_EVERY, DEMO_DISCLOSURE_MARK, DemoMarket, DemoWiring,
+    demo_calendar, demo_day_path,
 };
 pub use demo_day::{
     DEMO_DAY_MINUTES_DEFAULT, DEMO_DAY_MINUTES_MIN, DEMO_HOME_FILE, DemoDayOrigin, demo_day_origin,

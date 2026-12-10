@@ -152,7 +152,8 @@ pub struct App {
     desk: Arc<Desk>,
     /// 시세 흐름 · 하루 시작/마감을 멈추는 알림.
     stop: watch::Sender<bool>,
-    feed: JoinHandle<()>,
+    /// 시세 흐름 작업과 (체험판으로 띄웠을 때만) 체험 시세 손잡이.
+    feed: (JoinHandle<()>, Option<crate::DemoMarket>),
     /// (7차 11번) 뒤에서 도는 CLI 확인(띄울 때 끝났으면 없다). 끌 때 그만둔다.
     ai_check: Option<JoinHandle<()>>,
     /// 끌 때 닫는다(놓는다).
@@ -352,6 +353,11 @@ impl App {
         })
     }
 
+    /// 체험 시세 손잡이(체험판으로 띄웠을 때만). 시험이 체험 시세를 정한다.
+    pub fn demo_market(&self) -> Option<crate::DemoMarket> {
+        self.feed.1.clone()
+    }
+
     /// (W5 2차) 조립된 투자 팀. 팀을 잇지 않고 띄웠으면 `None`.
     pub fn crew(&self) -> Option<Arc<crate::Crew>> {
         self.crew.clone()
@@ -407,7 +413,7 @@ impl App {
             demo.close();
         }
         self.stop.send_replace(true);
-        let feed = self.feed.await.map_err(|_| AppError::Task);
+        let feed = self.feed.0.await.map_err(|_| AppError::Task);
         let days = self.days.await.map_err(|_| AppError::Task);
         if let Some(trigger) = self.trigger {
             let _ = trigger.await;

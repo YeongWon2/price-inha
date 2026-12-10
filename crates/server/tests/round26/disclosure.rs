@@ -71,7 +71,7 @@ async fn 가짜_공시_간격을_줄이면_종목_논의가_열리고_담당_글
         prompts
             .iter()
             .any(|prompt| prompt.contains(DEMO_DISCLOSURE_MARK) && prompt.contains(WATCHED)),
-        "논의는 지켜보는 종목의 '시연' 가짜 공시로 열렸다(담당이 받은 글에 보인다)"
+        "논의는 지켜보는 종목의 체험판 공시(출처 demo)로 열렸다(담당이 받은 글에 보인다)"
     );
     bench.close().await;
 }

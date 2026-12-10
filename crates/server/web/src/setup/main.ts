@@ -160,7 +160,8 @@ function byId(id: string): HTMLInputElement {
     if (state === "no_broker_key") { text = "증권사 키가 없음 (시세를 받지 않아요)"; kind = "bad"; }
     else if (state === "setup_required") { text = "필수 설정이 필요함 (시작하지 않았어요)"; kind = "bad"; }
     else if (state === "request_rejected") { text = "증권사가 요청을 거절함 (종목을 확인해 주세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }
-    else if (state === "demo") { text = "시연 (가짜 시세)"; kind = "warn"; }
+    // (작업 2026-12-10-demo-live) 체험 시세는 위 체험판 배지 하나로 알린다(같은 말을 두 번 띄우지 않는다).
+    else if (state === "demo") { $feed.hidden = true; $fixBrokerItem.hidden = true; return; }
     else if (state === "live") { text = "증권사 시세"; kind = "ok"; }
     else if (state === "connecting") { text = "증권사에 연결 중 (아직 받은 시세가 없어요)"; kind = "warn"; }
     else if (state === "broker_rejected") { text = "증권사가 키를 받지 않음 (키나 허용 IP를 확인해 주세요 · 간격을 늘려 다시 시도 중)"; kind = "bad"; }

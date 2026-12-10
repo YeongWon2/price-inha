@@ -1,4 +1,9 @@
-//! 시연 모드의 가짜 AI 공급자. 바깥으로 아무것도 보내지 않는다.
+//! 시연 모드(체험판)의 가짜 AI 공급자. 바깥으로 아무것도 보내지 않는다.
+//!
+//! (작업 2026-12-10-demo-live) 체험판으로 만든 팀은 가짜 AI에 체험판 계좌([`DemoDesk`])를 잇는다
+//! ([`DemoAi::watch`]). 그러면 기본 답이 요청 글의 종목 · 현재가 · 공시 · 뉴스 제목과 계좌의 시세 · 기준가 · 보유를
+//! 읽어 고른 문장 틀로 채워진다([`super::demo_words`]). 잇지 않은 가짜 AI([`DemoAi::new`])는 계좌를 모르는 채로
+//! 같은 틀을 쓴다(보유 · 기준가 없음).
 //!
 //! 요청이 어느 턴인지는 요청 글로 안다: 시스템 글의 `담당 id: <id>`로 담당을, 마지막 사용자 글의 머리로 턴을
 //! 고른다(`[점수]` → 점수, `판단을 JSON 객체 하나로` → 팀장 판단, `[주문 안]` → 주문 안, `[하루 판단]` → 하루 운용 판단,
@@ -6,7 +11,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -16,6 +21,8 @@ use pi_ai::{
 };
 use serde_json::json;
 use tokio::sync::Notify;
+
+use super::demo_words::{self, DemoDesk, Seen};
 
 /// 하루 운용 판단 턴의 머리.
 pub(crate) const DAY_PLAN_HEAD: &str = "[하루 판단]";
@@ -63,6 +70,22 @@ pub struct DemoAi {
     closing: Notify,
     /// (51차) 턴 → 앞으로 공급자 장애로 답할 남은 횟수.
     failing: Mutex<HashMap<DemoTurn, u32>>,
+    /// (작업 2026-12-10-demo-live) 체험판 계좌(체험판으로 만든 팀만 잇는다).
+    desk: DeskSlot,
+}
+
+/// 체험판 계좌 자리(한 번만 잇는다).
+#[derive(Default)]
+struct DeskSlot(OnceLock<Arc<dyn DemoDesk>>);
+
+impl std::fmt::Debug for DeskSlot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.get().is_some() {
+            "DeskSlot(이음)"
+        } else {
+            "DeskSlot(없음)"
+        })
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -88,6 +111,11 @@ impl DemoAi {
     /// (25차 3번) 답마다 두는 뜸. [`DemoAi::new`]는 `Duration::ZERO`.
     pub fn pause(&self) -> Duration {
         self.pause
+    }
+
+    /// (작업 2026-12-10-demo-live) 체험판 계좌를 잇는다(한 번만, 다시 부르면 처음 것 그대로).
+    pub(crate) fn watch(&self, desk: Arc<dyn DemoDesk>) {
+        let _ = self.desk.0.set(desk);
     }
 
     /// 서버를 끈다: 기다리던 뜸을 바로 끝내고 이 뒤로는 뜸 없이 답한다(끄기가 뜸을 기다리지 않게).
@@ -174,7 +202,11 @@ impl DemoAi {
         if let Some(script) = lock(&self.scripts).get(&turn) {
             return script.clone();
         }
-        default_reply(turn, conversation)
+        let seen = Seen {
+            conversation,
+            desk: self.desk.0.get(),
+        };
+        default_reply(turn, &seen)
     }
 }
 
@@ -204,42 +236,45 @@ fn turn_of(request: &CompletionRequest, last: &str) -> DemoTurn {
     }
 }
 
-/// 대화에서 `현재가 <정수>`를 찾는다(마지막 것).
-fn price_in(conversation: &str) -> Option<i64> {
-    conversation
-        .rsplit("현재가 ")
-        .next()
-        .filter(|_| conversation.contains("현재가 "))
-        .and_then(|rest| {
-            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            digits.parse().ok()
-        })
+fn default_reply(turn: DemoTurn, seen: &Seen) -> String {
+    match turn {
+        DemoTurn::Talk(Role::Scout) => demo_words::scout_talk(seen),
+        DemoTurn::Talk(Role::Strategy) => demo_words::strategy_talk(seen),
+        DemoTurn::Talk(Role::Risk) => demo_words::risk_talk(seen),
+        DemoTurn::Talk(_) => "(pass)".into(),
+        DemoTurn::Score(_) => {
+            json!({"score": 70, "reason": demo_words::score_reason(seen)}).to_string()
+        }
+        DemoTurn::Verdict => demo_words::verdict(seen).to_string(),
+        DemoTurn::Draft => {
+            let sell = last_turn(seen.conversation).contains("[팔기 주문 안]");
+            demo_words::draft(seen, sell).to_string()
+        }
+        DemoTurn::DayPlan => json!({"plan": "trade"}).to_string(),
+        DemoTurn::Review => {
+            let note = if last_turn(seen.conversation).contains(super::memo::LESSON_HEAD) {
+                demo_words::lesson_note(seen)
+            } else {
+                demo_words::review_note(seen)
+            };
+            json!({"mistakes": [], "note": note}).to_string()
+        }
+        DemoTurn::Chat(role) => chat_reply(role, seen),
+    }
 }
 
-fn default_reply(turn: DemoTurn, conversation: &str) -> String {
-    match turn {
-        DemoTurn::Talk(Role::Scout) => "새 자료를 확인했다. @strategy @risk 의견을 부탁한다".into(),
-        DemoTurn::Talk(Role::Strategy) => "전략상 진입할 만하다.".into(),
-        DemoTurn::Talk(Role::Risk) => "손절 기준을 지키면 감당할 만하다.".into(),
-        DemoTurn::Talk(_) => "(pass)".into(),
-        DemoTurn::Score(_) => json!({"score": 70, "reason": "시연 점수"}).to_string(),
-        DemoTurn::Verdict => match price_in(conversation) {
-            Some(price) => json!({
-                "decision": "buy", "hypothesis": "시연 가설", "trigger": "시연 계기",
-                "entry": price, "stop": price * 95 / 100, "target": price * 110 / 100,
-                "expected_value": price * 5 / 100
-            })
-            .to_string(),
-            None => {
-                json!({"decision": "watch", "reason": "현재가를 모른다", "revisit": "시세가 오면"})
-                    .to_string()
-            }
-        },
-        DemoTurn::Draft => json!({"side": "buy", "note": "시연 주문 안"}).to_string(),
-        DemoTurn::DayPlan => json!({"plan": "trade"}).to_string(),
-        DemoTurn::Review => json!({"mistakes": [], "note": "시연 복기"}).to_string(),
-        DemoTurn::Chat(role) => chat_reply(role, conversation),
-    }
+/// 대화의 마지막 글(지금 턴의 입력). 대화는 글들을 줄바꿈으로 이은 것이라 마지막 턴 머리부터 본다.
+fn last_turn(conversation: &str) -> &str {
+    [
+        "[팔기 주문 안]",
+        "[주문 안]",
+        super::memo::LESSON_HEAD,
+        REVIEW_HEAD,
+    ]
+    .iter()
+    .filter_map(|head| conversation.rfind(head))
+    .max()
+    .map_or(conversation, |at| &conversation[at..])
 }
 
 /// (다듬기 E 4번) 되받는 물음의 가장 긴 글자 수(넘으면 줄이고 "…").
@@ -257,9 +292,10 @@ fn display_name(role: Role) -> &'static str {
     }
 }
 
-/// (다듬기 E 4번) 사무실 채팅의 시연 답: 표시 이름 · 물음 한 줄 되받기 · "(시연)". 한 줄이다.
-fn chat_reply(role: Role, conversation: &str) -> String {
-    let name = display_name(role);
+/// (다듬기 E 4번 · 작업 2026-12-10-demo-live) 사무실 채팅의 답: 표시 이름 · 물음 한 줄 되받기 · 지금 보유와
+/// 손익(없으면 지켜보는 종목의 시세). 한 줄이다.
+fn chat_reply(role: Role, seen: &Seen) -> String {
+    let conversation = seen.conversation;
     let asked = conversation
         .rsplit(CHAT_HEAD)
         .next()
@@ -271,15 +307,7 @@ fn chat_reply(role: Role, conversation: &str) -> String {
     if asked.chars().count() > ECHO_MAX_CHARS {
         echo.push('…');
     }
-    if echo.is_empty() {
-        format!(
-            "{name}입니다. 시연이라 실제 자료를 보지 않고 답합니다 — 키를 등록하면 실제로 살펴봅니다. (시연)"
-        )
-    } else {
-        format!(
-            "{name}입니다. '{echo}'에 대해서는 시연이라 실제 자료를 보지 않았습니다 — 키를 등록하면 실제로 살펴보고 답합니다. (시연)"
-        )
-    }
+    super::demo_desk::chat_reply(display_name(role), &echo, seen.desk)
 }
 
 #[async_trait]

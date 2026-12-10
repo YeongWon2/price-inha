@@ -373,7 +373,7 @@ impl Poller {
         }
     }
 
-    /// (24차 3번) 간격이 지났으면 시연용 가짜 공시 하나를 넘긴다. 본 것 기억(처음 보는 종목 · 출처는 그때 것을
+    /// (24차 3번) 간격이 지났으면 체험판 공시 · 뉴스 하나를 넘긴다. 본 것 기억(처음 보는 종목 · 출처는 그때 것을
     /// 이미 본 것으로만 적는다)은 거치지 않는다 — 번호가 늘 새것이고 첫 건을 삼키지 않게.
     fn demo_disclosure(&mut self, now: DateTime<Utc>) {
         let Some(change) = self
@@ -384,7 +384,7 @@ impl Poller {
             return;
         };
         let pushed = self.trigger.push_data(change);
-        tracing::debug!(?pushed, "시연용 가짜 공시를 넣었다");
+        tracing::debug!(?pushed, "체험판 공시 · 뉴스를 넣었다");
     }
 
     /// (round64) `rebase`면 처음 보는 것을 본 것으로만 적고 넘기지 않는다(다시 켠 뒤 첫 가져오기). 아니면 [`Poller::push`].

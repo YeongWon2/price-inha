@@ -245,11 +245,13 @@ pub(super) fn spawn_feed(
     desk: &Arc<Desk>,
     feeding: (&Arc<Trading>, Option<StaleHook>, bool),
     mut stopping: watch::Receiver<bool>,
-) -> JoinHandle<()> {
+) -> (JoinHandle<()>, Option<crate::DemoMarket>) {
     let (trading, stale, demo_calendar) = feeding;
+    let mut handle = None;
     let source = if settings.demo {
         let demo = DemoAdapter::new(settings.market, Arc::clone(&wiring.clock))
             .with_calendar(demo_calendar);
+        handle = Some(demo.handle());
         Source::Demo(Arc::new(demo))
     } else {
         let keys: Arc<dyn CredentialSource> = Arc::new(BrokerKeys::new(secrets));
@@ -274,11 +276,12 @@ pub(super) fn spawn_feed(
     )
     .feeding(Arc::clone(trading))
     .watching(stale);
-    tokio::spawn(async move {
+    let task = tokio::spawn(async move {
         tokio::select! {
             // 알리는 쪽이 사라져도 멈춘다.
             _ = stopping.wait_for(|stop| *stop) => {}
             () = feed.run(source) => {}
         }
-    })
+    });
+    (task, handle)
 }

@@ -12,6 +12,7 @@ use pi_market::{
     Session, SessionKind, Symbol, TradingDay,
 };
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 
 /// 시연용 어댑터. 기본은 달력을 정하지 않으므로(휴장) 시세 늦음을 알리지 않는다. (24차) 시연 달력을 켜면
 /// ([`DemoAdapter::with_calendar`]) [`demo_calendar`]를 낸다.
@@ -19,13 +20,54 @@ pub(crate) struct DemoAdapter {
     fake: FakeAdapter,
     market: Market,
     clock: Arc<dyn Clock>,
-    /// 종목마다 지금 값(통화의 가장 작은 단위).
-    minor: Mutex<HashMap<Symbol, i64>>,
+    /// 종목마다 그날의 흐름(날짜 · 시작값 · 받은 수 · 지금 값, 통화의 가장 작은 단위).
+    minor: Mutex<HashMap<Symbol, DayWalk>>,
     ticks: AtomicU64,
     /// (24차) 시연 달력을 내는가.
     calendar: bool,
     /// (V32) 종목마다 그날(시장 날짜)과 그날 가짜 체결 수량의 합.
     traded: Mutex<HashMap<Symbol, (NaiveDate, i64)>>,
+    /// 시험이 정한 값(종목 → 값). 정해 두면 그 값을 그대로 낸다([`DemoMarket::set_price`]).
+    pins: Arc<Mutex<HashMap<Symbol, Decimal>>>,
+}
+
+/// 체험 시세 손잡이: 시험이 그 종목의 체험 시세를 정한다(가짜 AI의 [`crate::DemoAi::script`]와 같은 시험용 길).
+/// 체험판으로 띄운 앱만 가진다([`crate::App::demo_market`]). 바깥으로 아무것도 보내지 않는다.
+#[derive(Clone)]
+pub struct DemoMarket {
+    pins: Arc<Mutex<HashMap<Symbol, Decimal>>>,
+}
+
+impl DemoMarket {
+    /// 그 종목의 체험 시세를 그 값으로 정한다. 이 뒤로 받는 시세는 그 값이다(다시 정하면 바뀐다).
+    pub fn set_price(&self, symbol: &str, price: Decimal) {
+        self.pins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(Symbol::new(symbol), price);
+    }
+}
+
+/// 체험 시세의 하루 흐름: 그 종목 · 그 날(시장 날짜)에 시작값 `open`에서 `ticks`번 받은 값들.
+pub fn demo_day_path(
+    market: Market,
+    symbol: &str,
+    date: NaiveDate,
+    open: Decimal,
+    ticks: usize,
+) -> Vec<Decimal> {
+    let adapter = DemoAdapter::new(market, Arc::new(pi_market::SystemClock));
+    let shape = adapter.shape();
+    let factor = Decimal::from(10_i64.pow(shape.scale));
+    let open = (open * factor).trunc().to_i64().unwrap_or(0);
+    let seed = day_seed(symbol, date);
+    let mut last = open;
+    (1..=u64::try_from(ticks).unwrap_or(0))
+        .map(|tick| {
+            last = day_price(&shape, seed, open, tick, last);
+            Decimal::new(last, shape.scale)
+        })
+        .collect()
 }
 
 /// 가격 모양: 한 걸음의 크기 · 처음 값의 범위(걸음 수) · 소수 자리.
@@ -47,7 +89,24 @@ impl DemoAdapter {
             ticks: AtomicU64::new(0),
             calendar: false,
             traded: Mutex::new(HashMap::new()),
+            pins: Arc::default(),
         }
+    }
+
+    /// 시험이 체험 시세를 정하는 손잡이([`DemoMarket`]).
+    pub(crate) fn handle(&self) -> DemoMarket {
+        DemoMarket {
+            pins: Arc::clone(&self.pins),
+        }
+    }
+
+    /// 시험이 정해 둔 그 종목의 값.
+    fn pinned(&self, symbol: &Symbol) -> Option<Decimal> {
+        self.pins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(symbol)
+            .copied()
     }
 
     /// (24차 1번) `on`이면 시연 달력([`demo_calendar`])을 낸다.
@@ -77,30 +136,86 @@ impl DemoAdapter {
         }
     }
 
-    /// 그 종목의 다음 값. 받을 때마다 반드시 바뀐다.
-    fn next_price(&self, symbol: &Symbol, tick: u64, shape: &Shape) -> Decimal {
+    /// 그 종목의 다음 값(통화의 가장 작은 단위 → 값). 받을 때마다 반드시 바뀐다. 날(시장 날짜)이 바뀌면 전날
+    /// 마지막 값에서 그날의 흐름([`day_price`])을 새로 시작한다.
+    fn next_price(&self, symbol: &Symbol, now: DateTime<Utc>, shape: &Shape) -> Decimal {
         let seed = fnv1a(symbol.as_str().as_bytes());
+        let date = crate::feed::market_date(self.market, now);
         let mut minor = self.minor.lock().unwrap_or_else(PoisonError::into_inner);
         let floor = shape.floor_steps * shape.step;
         let start = floor + i64::try_from(seed % shape.span_steps).unwrap_or(0) * shape.step;
-        let value = minor.entry(symbol.clone()).or_insert(start);
-        // -3 ~ +3 걸음. 0이면 (결정 36) 한쪽으로 쏠리지 않게 섞은 값의 다른 자리로 한 걸음 올리거나 내린다.
-        let mixed = mix(seed ^ tick);
-        let roll = i64::try_from(mixed % 7).unwrap_or(0) - 3;
-        let steps = match roll {
-            0 if (mixed >> 32) & 1 == 0 => 1,
-            0 => -1,
-            _ => roll,
-        };
-        let moved = value.saturating_add(steps * shape.step);
-        // 바닥 아래로 내려가려 하면 반대로 움직인다(값은 늘 바뀐다).
-        *value = if moved < floor {
-            value.saturating_add(steps.abs() * shape.step)
-        } else {
-            moved
-        };
-        Decimal::new(*value, shape.scale)
+        let walk = minor.entry(symbol.clone()).or_insert(DayWalk {
+            date,
+            open: start,
+            ticks: 0,
+            last: start,
+        });
+        if walk.date != date {
+            *walk = DayWalk {
+                date,
+                open: walk.last,
+                ticks: 0,
+                last: walk.last,
+            };
+        }
+        walk.ticks += 1;
+        walk.last = day_price(
+            shape,
+            day_seed(symbol.as_str(), date),
+            walk.open,
+            walk.ticks,
+            walk.last,
+        );
+        Decimal::new(walk.last, shape.scale)
     }
+}
+
+/// 한 종목의 그날 흐름.
+#[derive(Debug, Clone, Copy)]
+struct DayWalk {
+    date: NaiveDate,
+    open: i64,
+    ticks: u64,
+    last: i64,
+}
+
+/// (작업 2026-12-10-demo-live) 그날 다가갈 폭(만분율) 가운데 하나를 종목 · 날짜로 고른다. 손절(-5%)에 닿는 날 ·
+/// 목표가(+10%)에 닿는 날이 생기고, 조금 오르는 쪽으로 기운다(평균 +0.75%).
+const DAY_MOVES_BP: [i64; 8] = [-900, -600, -300, -100, 100, 400, 800, 1_200];
+/// 그날 폭까지 다가가는 받기 수(체험판 하루의 0.25초 간격이면 10분). 그 뒤로는 그 근처에서 흔들린다 — 오래 돌려도
+/// 하루 폭이 끝없이 커지지 않는다.
+const RAMP_TICKS: u64 = 2_400;
+/// 받을 때마다의 흔들림(만분율, ±).
+const NOISE_BP: i64 = 30;
+
+/// 그 종목 · 날짜의 씨앗.
+fn day_seed(symbol: &str, date: NaiveDate) -> u64 {
+    let day = u64::try_from(date.num_days_from_ce()).unwrap_or(0);
+    mix(fnv1a(symbol.as_bytes()) ^ day.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+}
+
+/// 그날 `tick`번째(1부터) 값: 시작값에서 그날 폭 쪽으로 [`RAMP_TICKS`]에 걸쳐 다가가고 ±[`NOISE_BP`] 흔들린다.
+/// 걸음(원 100 · 센트 1)에 맞추고, 바로 앞 값과 같으면 한 걸음 옮기며, 바닥 아래로 내려가지 않는다.
+fn day_price(shape: &Shape, seed: u64, open: i64, tick: u64, prev: i64) -> i64 {
+    let step = shape.step;
+    let floor = shape.floor_steps * step;
+    let index = usize::try_from(seed % 8).unwrap_or(0);
+    let goal_bp = i128::from(DAY_MOVES_BP[index]);
+    let progress = i128::from(tick.min(RAMP_TICKS));
+    let drift = i128::from(open) * goal_bp * progress / (10_000 * i128::from(RAMP_TICKS));
+    let roll = mix(seed ^ tick.wrapping_mul(0x2545_f491_4f6c_dd1d));
+    let width = u64::try_from(NOISE_BP * 2 + 1).unwrap_or(1);
+    let noise_bp = i128::from(i64::try_from(roll % width).unwrap_or(0) - NOISE_BP);
+    let noise = i128::from(open) * noise_bp / 10_000;
+    let raw = i64::try_from(i128::from(open) + drift + noise).unwrap_or(open);
+    let mut value = raw.div_euclid(step) * step;
+    if value == prev {
+        value += if (roll >> 33) & 1 == 0 { step } else { -step };
+    }
+    if value < floor {
+        value = if prev == floor { floor + step } else { floor };
+    }
+    value
 }
 
 impl DemoAdapter {
@@ -132,6 +247,19 @@ pub(crate) fn demo_symbol(market: Market) -> Symbol {
     }
 }
 
+/// (작업 2026-12-10-demo-live) 체험판 글에 쓰는 종목 이름(체험 기본 종목). 모르는 종목은 기호 그대로다.
+pub(crate) fn demo_name(symbol: &str) -> &str {
+    match symbol {
+        "005930" => "삼성전자",
+        "000660" => "SK하이닉스",
+        "035420" => "NAVER",
+        "AAPL" => "애플",
+        "MSFT" => "마이크로소프트",
+        "NVDA" => "엔비디아",
+        other => other,
+    }
+}
+
 /// (다듬기 E 1번) 키도 종목도 없는 시연(실행 파일의 `--demo` 조립)이 지켜보는 시연용 기본 종목. 첫째는
 /// [`demo_symbol`]이다. 조립 값일 뿐 보관 폴더에 쓰지 않는다(E56). 설정 상태의 출처는 `"demo"`.
 pub fn demo_symbols(market: Market) -> Vec<Symbol> {
@@ -151,8 +279,9 @@ pub const DEMO_DISCLOSURE_EVERY: Duration = Duration::from_secs(180);
 /// [`crate::RunAssembly::demo_ai_pause`]가 이 값으로 시작하고 시험은 그 칸을 줄인다.
 pub const DEMO_AI_PAUSE: Duration = Duration::from_millis(2_500);
 
-/// (24차 3번) 시연용 가짜 공시의 제목 · 본문에 반드시 들어가는 말. 실제 출처 주소는 쓰지 않는다.
-pub const DEMO_DISCLOSURE_MARK: &str = "시연";
+/// (24차 3번 · 작업 2026-12-10-demo-live) 체험판 공시를 담당이 받는 글에서 가리는 말: 출처 이름(`[출처 demo · …]`).
+/// 제목에는 "시연"을 쓰지 않는다(체험판인 줄은 화면 배지로만 알린다). 실제 출처 주소는 쓰지 않는다.
+pub const DEMO_DISCLOSURE_MARK: &str = "출처 demo";
 
 /// (24차, D14 · N19 · E56) 시연 모드의 조립 값. 기본(`Default`)은 모두 꺼짐이다 — 시연 어댑터의 지금 동작
 /// (달력 없음 · 가짜 공시 없음)이고, 기존 시험이 쓰는 시연 조립([`crate::App::launch_with`] 등)은 이것을 쓴다.
@@ -266,7 +395,9 @@ impl MarketAdapter for DemoAdapter {
         for symbol in symbols {
             self.fake.set_quote(Quote {
                 symbol: symbol.clone(),
-                price: self.next_price(symbol, tick, &shape),
+                price: self
+                    .pinned(symbol)
+                    .unwrap_or_else(|| self.next_price(symbol, now, &shape)),
                 currency: shape.currency.clone(),
                 exchange_time: Some(now),
                 received_at: now,
