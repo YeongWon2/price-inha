@@ -4,6 +4,9 @@
 // 같은 소스에서 늘 같은 결과(이름의 해시는 내용 해시)가 나와야 한다(verify.sh 3w가 다시 빌드해 대조한다).
 import { defineConfig, type Plugin } from "vitest/config";
 
+/** 진짜 린트를 돌리는 시험(결정 41) — 다른 화면 시험과 겹치지 않게 따로 돈다(아래 test.projects). */
+const LINT_TEST = "../tests/web/lint-tools.test.ts";
+
 /** three(MIT)의 라이선스 글을 묶음과 함께 dist에 둔다(server 11차 2번). npm 판의 LICENSE 그대로. */
 function threeLicense(): Plugin {
   let root = ".";
@@ -53,11 +56,24 @@ export default defineConfig({
   // 화면 시험이 이 폴더 밖(../tests/web)에 있다.
   server: { fs: { allow: [".."] } },
   test: {
-    // 화면 시험은 잠금이 덮는 crates/server/tests/web/ 에 둔다.
-    include: ["../tests/web/**/*.test.ts"],
     environment: "jsdom",
     // (32차) 시험이 사무실 CSS를 `?raw`로 읽는다(내 이름표 색). vitest는 CSS 처리를 끄면 `?raw`도 빈 글로 바꾸므로
     // 사무실 CSS만 처리해 글이 그대로 오게 한다(다른 CSS는 지금처럼 끈다).
     css: { include: [/\/office\/office\.css(\?|$)/] },
+    // (결정 41) 린트 시험은 진짜 린트를 돌리려고 시험용 파일을 web/src · tests/web 에 잠깐 쓴다. 화면 소스 전부를 읽는
+    // 시험과 겹치면 사라진 파일을 읽어 실패하므로, 린트 시험만 다른 시험이 모두 끝난 뒤 따로 돈다(groupOrder).
+    projects: [
+      {
+        extends: true,
+        // 화면 시험은 잠금이 덮는 crates/server/tests/web/ 에 둔다.
+        test: {
+          name: "screen",
+          include: ["../tests/web/**/*.test.ts"],
+          exclude: ["**/node_modules/**", LINT_TEST],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      { extends: true, test: { name: "lint", include: [LINT_TEST], sequence: { groupOrder: 1 } } },
+    ],
   },
 });

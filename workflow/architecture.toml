@@ -306,7 +306,13 @@ file = "crates/server/web/tsconfig.json"
 must = ['"strict":\s*true']
 why = "화면 형 검사의 strict 가 꺼졌다"
 
+# 결정 41: 린트 설정은 package.json 이 아니라 web/lint.mjs(Oxlint 실행)에 있다.
 [[guard]]
 file = "crates/server/web/package.json"
-must = ['"lint": "[^"]*--max-warnings 0']
-why = "화면 린트가 경고를 허용한다"
+must = ['"lint": "node lint.mjs"']
+why = "화면 린트가 정한 실행(web/lint.mjs)을 거치지 않는다"
+
+[[guard]]
+file = "crates/server/web/lint.mjs"
+must = ['"--max-warnings",\s*"0"', '"--type-aware"']
+why = "화면 린트가 경고를 허용하거나 형 정보 규칙을 끈다"

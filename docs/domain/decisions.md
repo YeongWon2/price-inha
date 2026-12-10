@@ -309,6 +309,8 @@
    - **`typescript-6` 별칭 · `registerHooks` 돌림을 지웠어요**: tsgolint가 TypeScript 7을 그대로 읽어요.
    - **실행기는 린트 도구를 몰라요(결정 40)**: 실행기는 화면 폴더의 `npm run lint`를 파일 없이(전부) 또는 `-- <파일…>`(크레이트 기준 경로)로 부를 뿐이고, 도구 이름 · 설정 자리는 저장소의 `lint` 스크립트가 정해요. 전에는 실행기가 ESLint 실행 파일 경로를 알았어요.
    - **판 올림**(공급망 14일 규칙 안의 가장 새 판): `@playwright/test` 1.65.1 · `jsdom` 31.0.1 · `vite` 8.4.0 · `vitest` 5.1.2 · `oxlint` 1.95.0 · `oxlint-tsgolint` 7.0.2008. `typescript` 7.0.2 · `three` 0.187.0은 이미 가장 새 판이에요.
+   - **설정 보호(`[[guard]]`)를 옮겼어요**: 경고 0 · 형 정보 규칙은 `package.json`이 아니라 `web/lint.mjs`에 있어 보호 규칙도 그 파일을 봐요(`package.json`의 `lint`는 `node lint.mjs`여야 해요).
+   - **린트 시험은 따로 돌아요**: 진짜 린트를 돌리려고 시험용 파일을 `web/src`에 잠깐 쓰므로, 화면 소스 전부를 읽는 시험과 겹치지 않게 vitest 프로젝트 순서(`groupOrder`)로 다른 화면 시험이 끝난 뒤 돌려요.
    - **Oxfmt(포매터)는 넣지 않았어요**: 화면 코드에 포매터(Prettier)가 없어 바꿀 대상이 없고, Oxfmt는 아직 베타예요.
 
 ## 작업에서 정한 것
