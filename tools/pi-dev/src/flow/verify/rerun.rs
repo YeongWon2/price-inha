@@ -137,7 +137,11 @@ fn after_failure(r: &Run<'_>, m: &str, f: &Failed, sel: &[String], npm: &dyn Fn(
 /// 실패 뒤 바뀐 파일로 다시 돌 spec(`None`은 돌 것 없음, 빈 목록은 전체).
 /// 화면 · 화면 시험 · e2e 폴더 밖이 바뀌었으면(문서 빼고) 고른 시험 전부를 돈다(빠뜨리지 않는 쪽).
 fn rest_after(root: &Path, m: &str, files: &[String], sel: &[String]) -> Option<Vec<String>> {
-    let dirs = [format!("crates/{m}/web/"), format!("crates/{m}/tests/web/"), format!("crates/{m}/tests/e2e/")];
+    let dirs = [
+        format!("{}/", crate::core::wdir(root, m)),
+        format!("{}/tests/web/", crate::core::mdir(root, m)),
+        format!("{}/tests/e2e/", crate::core::mdir(root, m)),
+    ];
     let doc = |f: &str| f.starts_with("docs/") || (!f.contains('/') && f.ends_with(".md"));
     if files.iter().any(|f| !doc(f) && !dirs.iter().any(|d| f.starts_with(d.as_str()))) {
         return Some(sel.to_vec());

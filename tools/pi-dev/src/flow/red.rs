@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use crate::core::proc::Cmd;
 use crate::core::{Repo, git, util};
 use crate::flow::affected::runtime;
-use crate::model::{self, Graph};
+use crate::model::Graph;
 
 /// 모듈 하나를 증명하는 방식.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -112,7 +112,7 @@ pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
             *e = (*e).max(mode);
         }
         for m in &graph.order {
-            let dir = model::module_dir(m);
+            let dir = graph.dir(m);
             if files.lines().any(|f| f.starts_with(&format!("{dir}/"))) {
                 let e = modes.entry(m.clone()).or_insert(mode);
                 *e = (*e).max(mode);
@@ -123,7 +123,7 @@ pub fn plan(repo: &Repo, base: &str, head: &str) -> Result<Plan, String> {
     let at_head = |f: &str| git::run(&repo.root, &["cat-file", "-e", &format!("{head}:{f}")]).ok();
     let mut p = Plan::default();
     for (m, mode) in modes {
-        let dir = model::module_dir(&m);
+        let dir = repo.module_dir(&m);
         if !git::run(&repo.root, &["cat-file", "-e", &format!("{base}:{dir}/Cargo.toml")]).ok() {
             p.notes.push(format!("{m}: 기준 커밋에 없던 모듈이라 증명하지 않는다"));
             continue;
@@ -230,10 +230,10 @@ pub fn tree(repo: &Repo, base: &str) -> Result<Tree, String> {
 
 /// 작업 트리에서 시험 하나를 돌리는 명령.
 fn test_cmd(dir: &Path, t: &Target) -> Option<Cmd> {
-    let m_dir = model::module_dir(&t.module);
+    let m_dir = crate::core::project::of(dir).module_dir(&t.module);
     let rest = t.file.strip_prefix(&format!("{m_dir}/tests/"))?;
     if let Some(web) = rest.strip_prefix("web/") {
-        let w = dir.join(format!("{m_dir}/web"));
+        let w = dir.join(crate::core::wdir(dir, &t.module));
         return Some(Cmd::new("npm").cwd(&w).args(["exec", "--", "vitest", "run"]).arg(format!("../tests/web/{web}")));
     }
     let target = rest.strip_suffix("/main.rs").or_else(|| rest.strip_suffix(".rs"))?;
@@ -241,7 +241,7 @@ fn test_cmd(dir: &Path, t: &Target) -> Option<Cmd> {
     Some(
         Cmd::new("cargo")
             .cwd(dir)
-            .args(["test", "-q", "-p", &model::package(&t.module), "--test", target])
+            .args(["test", "-q", "-p", &crate::core::project::of(dir).package(&t.module), "--test", target])
             .env("CARGO_TARGET_DIR", &target_dir),
     )
 }
@@ -302,7 +302,8 @@ pub fn prove(repo: &Repo, base: &str, head: &str) -> bool {
     let webs: BTreeSet<&str> =
         p.targets.iter().filter(|x| x.file.contains("/tests/web/")).map(|x| x.module.as_str()).collect();
     for m in webs {
-        let o = crate::flow::verify::web::web_deps(&t.dir.join(format!("{}/web", model::module_dir(m))));
+        let Some(wd) = crate::core::project::of(&t.dir).web_dir(&t.dir, m) else { continue };
+        let o = crate::flow::verify::web::web_deps(&t.dir.join(wd));
         if !o.ok() {
             println!("✗ red 증명: {m} 화면 의존을 기준 커밋 작업 트리에 깔지 못했다");
             return true;
@@ -326,8 +327,9 @@ pub fn prove(repo: &Repo, base: &str, head: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{Mode, Target, commit_type, judge, mode_of, plan, target_file};
+    use crate::core::project::DEFAULT_GRAPH as GRAPH_TOML;
     use crate::core::util::{self, TempDir};
-    use crate::core::{GRAPH_TOML, Repo, git};
+    use crate::core::{Repo, git};
 
     #[test]
     fn commit_types_pick_the_proof() {

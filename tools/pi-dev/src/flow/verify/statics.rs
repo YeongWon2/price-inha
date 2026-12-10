@@ -122,14 +122,14 @@ fn module_section(doc: &str, m: &str) -> Vec<String> {
 /// 모듈 시험에서 실제 바깥 주소를 쓰는 줄(`경로:줄:글`).
 #[must_use]
 pub fn outside_hits(repo: &Repo, m: &str) -> Vec<String> {
-    grep(&repo.root, &files_under(&repo.path(&test_dir(m)), &[]), rx(OUTSIDE_RX).as_ref())
+    grep(&repo.root, &files_under(&repo.path(&test_dir(repo, m)), &[]), rx(OUTSIDE_RX).as_ref())
 }
 
 /// 5b 원본 동작 근거: `docs/domain/origins.md`의 `### <모듈>` 절에 조사 문서나 "원본에 없음"이 있는가(AGENTS 8).
 pub fn origins(r: &mut Run<'_>, mods: &[String]) {
     let path = format!("{DOMAIN}/origins.md");
     let Ok(doc) = crate::core::util::read(&r.repo.path(&path)) else {
-        r.bad(&format!("5b {path} 없음 — 고치기: tools/pi-dev/templates/domain/origins.md 틀로 만든다"));
+        r.bad(&format!("5b {path} 없음 — 고치기: {} 틀로 만든다", crate::core::kit("templates/domain/origins.md")));
         return;
     };
     let origin = rx(ORIGIN_RX);
@@ -144,7 +144,7 @@ pub fn origins(r: &mut Run<'_>, mods: &[String]) {
 
 /// 6 아키텍처 · 컨벤션(`cargo pi arch`를 같은 실행 파일로 부른다).
 pub fn arch(r: &mut Run<'_>, picks: &[String]) {
-    let only: String = picks.iter().flat_map(|m| [",crates/", m.as_str()]).collect();
+    let only: String = picks.iter().map(|m| format!(",{}", r.repo.module_dir(m))).collect();
     let exe = self_exe();
     let o = Cmd::new(&exe)
         .cwd(&r.repo.root)
@@ -198,8 +198,11 @@ pub fn outside(r: &mut Run<'_>, mods: &[String]) {
 
 /// 9 검사 끄기(Rust의 #[ignore] · #[allow], 화면 · 시험 TS의 eslint-disable · @ts-ignore · .skip · .only).
 pub fn off(r: &mut Run<'_>, picks: &[String]) {
-    let dirs: Vec<String> =
-        if picks.is_empty() { vec!["crates".into()] } else { picks.iter().map(|m| format!("crates/{m}")).collect() };
+    let dirs: Vec<String> = if picks.is_empty() {
+        vec![r.repo.modules_parent()]
+    } else {
+        picks.iter().map(|m| r.repo.module_dir(m)).collect()
+    };
     let (mut rs, mut web) = (Vec::new(), Vec::new());
     for d in &dirs {
         for f in files_under(&r.repo.path(d), &[]) {

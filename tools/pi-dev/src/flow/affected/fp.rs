@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::core::proc::Cmd;
-use crate::core::{Repo, git, util};
+use crate::core::{Repo, git, kit, util};
 
 /// `.cargo/`는 cargo가 읽는 설정만(`audit.toml`은 공급망 검사만 읽는다).
 pub const ROOT_INPUTS: [&str; 7] = [
@@ -19,20 +19,24 @@ pub const ROOT_INPUTS: [&str; 7] = [
     ".cargo/config.toml",
     ".cargo/config",
 ];
-pub const RULE_INPUTS: [&str; 5] = [
-    "tools/pi-dev/src",
-    "tools/pi-dev/Cargo.lock",
-    "tools/pi-dev/architecture.toml",
-    "tools/pi-dev/graph.toml",
-    "deny.toml",
-];
+/// 규칙 지문에 드는 것: 실행기 소스 · 잠금, 저장소가 선언한 규칙 · 그래프 파일, 공급망 규칙.
+#[must_use]
+pub fn rule_inputs(repo: &crate::core::Repo) -> Vec<String> {
+    vec![kit("src"), kit("Cargo.lock"), repo.rules_toml(), repo.graph_toml(), "deny.toml".into()]
+}
 const KEEP: usize = 40;
 
 /// 크레이트 검사(1 모양 · 2 clippy · 3 테스트)의 지문에 드는 검사기 파일: 그 명령을 만드는 곳만.
 /// 검사기의 다른 파일은 크레이트 시험의 결과를 바꾸지 않는다 — 그 동작은 자체 시험(0)과 검사기 시험(0b)이 본다.
-pub const RUST_RUN: [&str; 2] = ["tools/pi-dev/src/check/cargo_tests.rs", "tools/pi-dev/src/flow/verify/rust.rs"];
+#[must_use]
+pub fn rust_run() -> Vec<String> {
+    vec![kit("src/check/cargo_tests.rs"), kit("src/flow/verify/rust.rs")]
+}
 /// 화면 검사(3w · 3l · 3e)의 지문에 드는 검사기 파일.
-pub const WEB_RUN: [&str; 1] = ["tools/pi-dev/src/flow/verify/web.rs"];
+#[must_use]
+pub fn web_run() -> Vec<String> {
+    vec![kit("src/flow/verify/web.rs")]
+}
 
 /// 작업 트리(커밋 안 된 것 · 새 파일 포함, .gitignore 밖)를 git 트리로 적는다. 진짜 색인은 건드리지 않는다.
 #[must_use]

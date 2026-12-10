@@ -168,7 +168,7 @@ fn quiet_crates(root: &Path, existing: &[String]) -> BTreeSet<String> {
         .filter(|m| !read_by_others.contains(*m))
         .filter(|m| {
             ["src", "tests", "build.rs"].iter().all(|sub| {
-                let base = root.join(format!("crates/{m}/{sub}"));
+                let base = root.join(format!("{}/{sub}", crate::core::mdir(root, m)));
                 let files = if base.is_file() { vec![base] } else { graph::rs_files(&base) };
                 files.iter().all(|p| std::fs::read_to_string(p).is_ok_and(|t| !reads_own_source(&t)))
             })

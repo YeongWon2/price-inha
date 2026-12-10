@@ -11,10 +11,14 @@ mod verify;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// 저장소 루트(이 크레이트는 `tools/pi-dev`).
+/// 실행기를 품은 저장소의 루트(실행기 폴더에서 위로 `.git`이 있는 곳).
 #[must_use]
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap_or_default()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .find(|d| d.join(".git").exists())
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
 }
 
 #[must_use]
@@ -22,11 +26,25 @@ pub fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_pi-dev")
 }
 
-/// architecture.toml.
+/// 저장소가 선언한 규칙 파일(`workflow/project.toml`의 `rules`).
 #[must_use]
 pub fn rules() -> toml::Table {
-    let text = std::fs::read_to_string(root().join("tools/pi-dev/architecture.toml")).unwrap_or_default();
+    let text = std::fs::read_to_string(root().join(rules_path())).unwrap_or_default();
     toml::from_str(&text).unwrap_or_default()
+}
+
+/// 약속 파일에서 읽은 (규칙, 그래프) 파일 자리.
+fn declared() -> (String, String) {
+    let text = std::fs::read_to_string(root().join("workflow/project.toml")).unwrap_or_default();
+    let t: toml::Table = toml::from_str(&text).unwrap_or_default();
+    let p = t.get("project").and_then(toml::Value::as_table);
+    let get = |k: &str, d: &str| p.and_then(|p| p.get(k)?.as_str()).unwrap_or(d).to_string();
+    (get("rules", "workflow/architecture.toml"), get("graph", "workflow/graph.toml"))
+}
+
+#[must_use]
+pub fn rules_path() -> String {
+    declared().0
 }
 
 /// 규칙 파일의 크레이트들: (패키지 이름, 폴더).
@@ -339,7 +357,8 @@ fn build(fx: &Fx) {
     for f in ["Cargo.toml", "clippy.toml", ".gitignore", ".gitattributes", "deny.toml", "install.sh", "install.ps1"] {
         let _ = std::fs::copy(r.join(f), fx.p(f));
     }
-    for f in ["tools/pi-dev/architecture.toml", "tools/pi-dev/graph.toml"] {
+    let (rules, graph) = declared();
+    for f in ["workflow/project.toml", rules.as_str(), graph.as_str()] {
         fx.write(f, &std::fs::read_to_string(r.join(f)).unwrap_or_default());
     }
     copy_dir(&r.join("docs/domain"), &fx.p("docs/domain"));

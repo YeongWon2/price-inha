@@ -105,15 +105,16 @@ fn has_code(ctx: &Ctx, src: &std::path::Path) -> Result<bool, String> {
 pub fn structure(ctx: &mut Ctx) -> Result<(), String> {
     let st = ctx.rules.get("structure").cloned().unwrap_or(V::Tab(Vec::new()));
     let flag = |k: &str| st.get(k).is_some_and(V::truthy);
+    let bin = st.get("binary").map(V::py_str);
     let crates = ctx.rules.need("crates")?.clone();
     for (name, rule) in crates.entries() {
         let d = rule.need("dir")?.py_str();
-        let is_bin = name == "price-inha";
+        let is_bin = bin.as_deref() == Some(name.as_str());
         if flag("lib_crates_have_no_main") && !is_bin && ctx.root.join(&d).join("src/main.rs").exists() {
             ctx.report(
                 "ARCH-ONE-BIN",
                 &format!("{d}/src/main.rs"),
-                "실행 파일은 price-inha 하나다",
+                &format!("실행 파일은 {} 하나다", bin.as_deref().unwrap_or("[structure] binary")),
                 "main.rs 를 지우고 필요한 것은 lib 의 공개 함수로 둔다",
             );
         }

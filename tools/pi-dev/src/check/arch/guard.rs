@@ -29,7 +29,7 @@ pub fn config(ctx: &mut Ctx) -> Result<(), String> {
                         "CONFIG-GUARD",
                         &rel,
                         &format!("{why} — 꼭 있어야 할 설정이 없다: {m}"),
-                        "설정을 되돌린다. 규칙을 바꾸려면 사람이 tools/pi-dev/architecture.toml 의 [[guard]] 를 고친다",
+                        &format!("설정을 되돌린다. 규칙을 바꾸려면 사람이 {} 의 [[guard]] 를 고친다", ctx.rules_file()),
                     );
                 }
             }

@@ -96,7 +96,7 @@ fn file_pages(s: &Scope<'_>, pages: &mut Pages) {
 
 /// 서버 Rust 코드의 바뀐 줄(새 파일이면 전부).
 fn changed_lines(s: &Scope<'_>, f: &str) -> Vec<String> {
-    let path = format!("crates/{}/{f}", s.m);
+    let path = format!("{}/{f}", crate::core::mdir(s.root, s.m));
     let d = git::run(s.root, &["diff", "-U0", "--no-color", s.start, "--", &path]);
     if d.ok() && !d.stdout.trim().is_empty() {
         d.stdout
@@ -114,7 +114,7 @@ fn server_pages(s: &Scope<'_>, pages: &mut Pages) {
     let web_src: Vec<PathBuf> = walk(&s.cdir.join("web/src"));
     let rev = reverse(&s.im.graph);
     for f in s.mine.iter().filter(|f| f.starts_with("src/") && f.ends_with(".rs")) {
-        let path = format!("crates/{}/{f}", s.m);
+        let path = format!("{}/{f}", crate::core::mdir(s.root, s.m));
         let urls: BTreeSet<String> =
             changed_lines(s, f).iter().flat_map(|l| quoted(l)).filter(|l| l.starts_with('/') && l.len() > 1).collect();
         for u in &urls {
@@ -172,8 +172,8 @@ fn pick_specs(s: &Scope<'_>, pages: &Pages) -> Result<BTreeMap<String, String>, 
         let opened = spec_pages(cdir, x, s.im);
         if opened.is_empty() {
             return Err(format!(
-                "crates/{}/{x} 가 여는 화면 주소를 글로 찾지 못해 바뀐 화면과 이어지는지 알 수 없다 — 고치기: goto 에 주소 글을 쓰거나 도움 함수에 주소 글을 둔다",
-                s.m
+                "{}/{x} 가 여는 화면 주소를 글로 찾지 못해 바뀐 화면과 이어지는지 알 수 없다 — 고치기: goto 에 주소 글을 쓰거나 도움 함수에 주소 글을 둔다",
+                crate::core::mdir(s.root, s.m)
             ));
         }
         if let Some(pg) = opened.iter().find(|pg| pages.contains_key(*pg)) {

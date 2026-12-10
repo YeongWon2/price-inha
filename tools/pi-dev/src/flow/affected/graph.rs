@@ -7,7 +7,6 @@ use regex::Regex;
 
 use crate::core::proc::Cmd;
 use crate::core::util;
-use crate::model;
 
 pub type Graph = BTreeMap<String, BTreeSet<String>>;
 
@@ -40,11 +39,12 @@ fn dir_name(p: &str, parent: bool) -> Option<String> {
 /// 모듈 → 기대는 내부 모듈들. cargo metadata와 따로, 각 Cargo.toml을 직접 읽는다(돈 · 안전 규칙의 근거).
 /// 읽지 못하는 Cargo.toml이 있으면 None.
 pub fn forward(root: &Path, mods: &[String]) -> Option<Graph> {
-    let names: BTreeMap<String, &String> = mods.iter().map(|m| (model::package(m), m)).collect();
+    let names: BTreeMap<String, &String> =
+        mods.iter().map(|m| (crate::core::project::of(root).package(m), m)).collect();
     let kinds = ["dependencies", "dev-dependencies", "build-dependencies"];
     let mut fwd = Graph::new();
     for m in mods {
-        let text = util::read(&root.join(format!("crates/{m}/Cargo.toml"))).ok()?;
+        let text = util::read(&root.join(format!("{}/Cargo.toml", crate::core::mdir(root, m)))).ok()?;
         let t: toml::Table = toml::from_str(&text).ok()?;
         let mut tables: Vec<&toml::Table> = kinds.iter().filter_map(|k| t.get(*k)?.as_table()).collect();
         if let Some(targets) = t.get("target").and_then(toml::Value::as_table) {
@@ -87,7 +87,7 @@ pub fn file_refs(root: &Path, mods: &[String]) -> Graph {
     let mut refs = Graph::new();
     for m in mods {
         for sub in ["src", "tests", "build.rs"] {
-            let base = root.join(format!("crates/{m}/{sub}"));
+            let base = root.join(format!("{}/{sub}", crate::core::mdir(root, m)));
             let files = if base.is_file() { vec![base] } else { rs_files(&base) };
             for f in files {
                 let Ok(bytes) = std::fs::read(&f) else { continue };

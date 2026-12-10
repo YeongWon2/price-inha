@@ -50,7 +50,7 @@ pub fn toplevel(from: &Path) -> Result<std::path::PathBuf, String> {
     if o.ok() {
         Ok(std::path::PathBuf::from(o.stdout.trim()))
     } else {
-        Err("git 저장소 안에서 부른다 — 고치기: 가격인하 저장소 폴더에서 `cargo pi …`".into())
+        Err("git 저장소 안에서 부른다 — 고치기: 저장소 폴더에서 `cargo pi …`".into())
     }
 }
 

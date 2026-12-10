@@ -147,7 +147,7 @@ impl Spec {
 }
 
 /// 명세 쓰는 규칙 문서(좋은 예 · 나쁜 예). 판정 글 끝에 붙인다.
-pub const RULES_DOC: &str = "tools/pi-dev/templates/spec-rules.md";
+pub const RULES_DOC_REL: &str = "templates/spec-rules.md";
 
 static COUNT: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*가지").ok());
@@ -280,13 +280,14 @@ fn check_head(spec: &Spec, out: &mut Vec<String>) {
 }
 
 fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
+    let rules_doc = crate::core::kit(RULES_DOC_REL);
     let work = spec.work();
     if work.iter().all(|(_, items)| items.is_empty()) {
         out.push("[spec-work] 작업내용에 '### <모듈>' 아래 글머리가 하나도 없어요".into());
     }
     for (m, _) in &work {
         if !modules.contains(m) {
-            out.push(format!("[spec-module] 작업내용의 '### {m}'는 모르는 모듈이에요(graph.toml)"));
+            out.push(format!("[spec-module] 작업내용의 '### {m}'는 모르는 모듈이에요(모듈 그래프 파일)"));
         }
     }
     for n in &spec.outline().1 {
@@ -296,13 +297,13 @@ fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
         }
         if !n.indent_ok {
             out.push(format!(
-                "[spec-indent] 글머리는 윗 글머리보다 두 칸씩 들여써요(탭 없이) — {} · 보기: {RULES_DOC}",
+                "[spec-indent] 글머리는 윗 글머리보다 두 칸씩 들여써요(탭 없이) — {} · 보기: {rules_doc}",
                 n.text
             ));
         }
         if n.children == 0 && !n.text.ends_with("요.") {
             out.push(format!(
-                "[spec-leaf] 맨 끝 글머리는 결과를 \"~요.\"로 써요(상황만 있고 결과가 없어요) — {} · 보기: {RULES_DOC}",
+                "[spec-leaf] 맨 끝 글머리는 결과를 \"~요.\"로 써요(상황만 있고 결과가 없어요) — {} · 보기: {rules_doc}",
                 n.text
             ));
         }
@@ -311,7 +312,7 @@ fn check_work(spec: &Spec, modules: &[String], out: &mut Vec<String>) {
             && k != n.children
         {
             out.push(format!(
-                "[spec-count] \"{k}가지\"라 했는데 바로 아래 글머리는 {}개예요 — {} · 보기: {RULES_DOC}",
+                "[spec-count] \"{k}가지\"라 했는데 바로 아래 글머리는 {}개예요 — {} · 보기: {rules_doc}",
                 n.children, n.text
             ));
         }

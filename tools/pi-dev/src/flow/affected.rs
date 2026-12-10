@@ -27,7 +27,7 @@ use std::fmt::Write as _;
 
 use crate::core::args::Args;
 use crate::core::{Repo, git, util};
-use crate::model::{self, Graph as Rules, RISK};
+use crate::model::{self, Graph as Rules};
 use fp::{Ids, Tools};
 use graph::{Graph, closure};
 use web::is_web_source;
@@ -40,7 +40,9 @@ const REV_DEP: &str = "기댐(";
 /// 바뀐 파일을 실제로 읽거나(실측 기록의 지나간 줄) 실행 파일에 넣은 코드를 지나간 시험 대상만 도는 까닭 글.
 const READS: &str = "읽는 파일이 바뀜(그 시험 대상만)";
 /// 검사기. 바뀌어도 크레이트 시험 범위는 그대로다 — 자체 시험(0, 쓰는 파일이 바뀌었을 때) · 검사기 시험(0b)이 본다.
-const CHECKER: &str = "tools/pi-dev/";
+fn is_checker(f: &str) -> bool {
+    f.strip_prefix(crate::core::kit_dir()).is_some_and(|r| r.starts_with('/'))
+}
 /// 설치 스크립트. 바뀌면 설치 스크립트 시험(11)만 돈다.
 const INSTALL_FILES: [&str; 2] = ["install.sh", "install.ps1"];
 
@@ -126,13 +128,14 @@ fn classify(repo: &Repo, rules: &Rules, base: &str, o: &Opts) -> Result<Data, St
         if root::classify(repo, &start, o, &mut d, &f)? {
             continue; // 저장소 맨 위 설정 파일(Cargo.toml · Cargo.lock · clippy.toml 등)
         }
-        if f.starts_with(CHECKER) || INSTALL_FILES.contains(&f.as_str()) {
+        if is_checker(&f) || INSTALL_FILES.contains(&f.as_str()) {
             continue; // 크레이트 시험과 상관없다 — 0 · 0b · 11이 본다(`Side`)
         }
         if f.strip_prefix(measured::DIR).is_some_and(|r| r.starts_with('/')) {
             continue; // 실측 기록(결정 26) — 시험을 고르는 데만 쓰고 시험 결과는 바꾸지 않는다
         }
-        if let Some((c, rest)) = f.strip_prefix("crates/").and_then(|r| r.split_once('/')) {
+        if let Some((c, rest)) = repo.split_module(&f) {
+            let (c, rest) = (c.as_str(), rest.as_str());
             if !d.existing.iter().any(|e| e == c) {
                 d.loose.push(f); // 크레이트가 아닌 곳 · 지운 크레이트 — 읽는 시험만(구조 검사는 늘 돈다)
                 continue;
@@ -191,7 +194,7 @@ fn side_changes(root: &std::path::Path, base: &str) -> Side {
     let install_in = checker::module_files(root, &["flow", "install_test"]);
     Side {
         install: files.iter().any(|f| INSTALL_FILES.contains(&f.as_str()) || install_in.contains(f)),
-        checker: files.into_iter().filter(|f| f.starts_with(CHECKER)).collect(),
+        checker: files.into_iter().filter(|f| is_checker(&f)).collect(),
     }
 }
 
@@ -287,7 +290,7 @@ impl Ctx<'_> {
         let d = self.data;
         let mut why = BTreeMap::new();
         for c in &d.code {
-            let own_files = d.files.iter().any(|f| f.starts_with(&format!("crates/{c}/")));
+            let own_files = d.files.iter().any(|f| f.starts_with(&format!("{}/", self.repo.module_dir(c))));
             let r = match () {
                 () if self.why_all.is_some() => "전체",
                 () if d.deps.contains(c) && !own_files => "쓰는 의존이 바뀜(Cargo.toml · Cargo.lock)",
@@ -310,8 +313,7 @@ impl Ctx<'_> {
         for m in self.found.by_target.keys().map(|(m, _)| m) {
             why.entry(m.clone()).or_insert_with(|| READS.into());
         }
-        for r in RISK {
-            let r = r.to_string();
+        for r in model::Graph::load(self.repo).map(|g| g.risk).unwrap_or_default() {
             if d.existing.contains(&r) && !self.o.wip.contains(&r) && !d.code.contains(&r) {
                 let hit: Vec<String> = closure(&[&r], self.fwd).intersection(&d.code).cloned().collect();
                 if !hit.is_empty() {
@@ -330,19 +332,19 @@ impl Ctx<'_> {
 
     fn rust_fp(&self, ids: &mut Ids, tools: &mut Tools, tree: &str, m: &str, refs: &Graph) -> String {
         let mut deps = closure(&[m], self.fwd);
-        let manifests: Vec<String> = deps.iter().map(|x| format!("crates/{x}/Cargo.toml")).collect();
+        let manifests: Vec<String> = deps.iter().map(|x| format!("{}/Cargo.toml", self.repo.module_dir(x))).collect();
         deps.extend(refs.get(m).into_iter().flatten().cloned());
-        let mut paths: Vec<String> = deps.iter().map(|x| format!("crates/{x}")).collect();
+        let mut paths: Vec<String> = deps.iter().map(|x| self.repo.module_dir(x)).collect();
         paths.extend(self.outside.get(m).into_iter().flatten().cloned());
         // Cargo.lock은 이 크레이트가 닿는 부분만(lock_of) — 다른 크레이트의 의존 판만 바뀌면 지문이 같다.
         // 루트 Cargo.toml은 공통 설정 + 이 크레이트(와 기대는 크레이트)가 쓰는 공통 의존 항목만(manifest_of).
         // clippy.toml은 clippy 지문에만(fill의 FPC_).
         let whole = ["Cargo.lock", "Cargo.toml", "clippy.toml"];
         paths.extend(fp::ROOT_INPUTS.iter().filter(|s| !whole.contains(*s)).map(|s| (*s).to_string()));
-        paths.extend(fp::RUST_RUN.iter().map(|s| (*s).to_string()));
+        paths.extend(fp::rust_run());
         let root = &self.repo.root;
         let mut parts = ids.get(root, tree, &paths);
-        parts.push(ids.lock_of(root, tree, &model::package(m)));
+        parts.push(ids.lock_of(root, tree, &self.repo.package(m)));
         parts.push(ids.manifest_of(root, tree, &manifests));
         parts.push(tools.version(root, &["rustc", "-vV"]));
         parts.push(tools.version(root, &["cargo", "-V"]));
@@ -423,7 +425,7 @@ fn cmd(repo: &Repo, sub: &str, mut a: Args) -> Result<String, String> {
             let inside = checker::selftest_files(&repo.root);
             let all = checker::Src::load(&repo.root).all();
             Ok(all.into_iter().fold(String::new(), |mut out, f| {
-                let f = format!("{}/{f}", checker::SRC);
+                let f = format!("{}/{f}", checker::src_dir());
                 let _ = writeln!(out, "{} {f}", if inside.contains(&f) { "+" } else { "-" });
                 out
             }))
@@ -470,7 +472,7 @@ pub fn tree_fp(repo: &Repo, paths: &[String]) -> String {
     let tree = fp::work_tree(&repo.root);
     let mut ids = Ids::default();
     let mut parts = ids.get(&repo.root, &tree, paths);
-    parts.extend(ids.get(&repo.root, &tree, &fp::RULE_INPUTS));
+    parts.extend(ids.get(&repo.root, &tree, &fp::rule_inputs(repo)));
     util::digest(&parts)
 }
 

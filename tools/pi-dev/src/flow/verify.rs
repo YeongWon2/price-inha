@@ -20,7 +20,7 @@ use crate::core::args::Args;
 use crate::core::proc::{Cmd, Output, tail};
 use crate::core::util;
 use crate::flow::affected::{self, Plan, fp};
-use crate::model::{self, Graph};
+use crate::model::Graph;
 
 /// 검사 하나하나의 결과를 찍고 실패를 모은다.
 pub struct Run<'a> {
@@ -243,8 +243,10 @@ fn pidev_unit(r: &mut Run<'_>, p: &Plan) {
     }
     match p.get("PIDEV") {
         "run" => {
-            let c =
-                r.cargo().args(["test", "-q", "--manifest-path", "tools/pi-dev/Cargo.toml"]).env("PI_SELFTEST", "0");
+            let c = r
+                .cargo()
+                .args(["test", "-q", "--manifest-path", &crate::core::kit("Cargo.toml")])
+                .env("PI_SELFTEST", "0");
             if r.run_fix("0b 검사기 시험 (검사기 파일이 바뀜)", Some("아래 실패한 검사기 시험을 본다"), &c)
             {
                 r.rec("pidev", p.get("FP_PIDEV"), &[]);
@@ -257,8 +259,8 @@ fn pidev_unit(r: &mut Run<'_>, p: &Plan) {
 
 /// 모듈 → 시험 폴더.
 #[must_use]
-pub fn test_dir(m: &str) -> String {
-    format!("{}/tests", model::module_dir(m))
+pub fn test_dir(repo: &Repo, m: &str) -> String {
+    format!("{}/tests", repo.module_dir(m))
 }
 
 #[cfg(test)]

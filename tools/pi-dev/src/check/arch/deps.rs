@@ -68,7 +68,7 @@ pub fn direction(ctx: &mut Ctx, local: &[Pkg<'_>]) -> Result<(), String> {
                 "ARCH-CRATE",
                 &p.manifest,
                 "규칙 표에 없는 크레이트다",
-                "tools/pi-dev/architecture.toml 의 [crates]에 더할지 사용자에게 묻는다",
+                &format!("{} 의 [crates]에 더할지 사용자에게 묻는다", ctx.rules_file()),
             );
             continue;
         };
@@ -101,7 +101,7 @@ fn one_dep(ctx: &mut Ctx, local: &[Pkg<'_>], name: &str, manifest: &str, rule: &
                 "ARCH-DEP-DIR",
                 manifest,
                 &format!("{name} → {d} 는 허용되지 않은 방향이다 ({name}: {})", rule.need("component")?.py_str()),
-                &format!("{d} 를 쓰지 말고 이 모듈 안의 trait으로 받거나, 조립은 price-inha에서 한다. 허용: {allowed}"),
+                &format!("{d} 를 쓰지 말고 이 모듈 안의 trait으로 받거나, 조립은 실행 파일 크레이트({})에서 한다. 허용: {allowed}", ctx.rules.get("structure").and_then(|s| s.get("binary")).map_or_else(String::new, rules::V::py_str)),
             );
         }
         return Ok(());

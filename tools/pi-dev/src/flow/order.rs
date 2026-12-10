@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::model::{self, Graph};
+use crate::model::Graph;
 
 /// 판정할 동작.
 #[derive(Debug, Clone)]
@@ -74,12 +74,9 @@ pub fn judge(c: &Ctx, act: &Act) -> Option<Block> {
     }
 }
 
-/// `crates/<모듈>/…`의 모듈과 나머지 경로.
+/// 모듈 폴더 아래 경로의 모듈과 나머지 경로(모듈 폴더는 그래프가 감지해 들고 있다, 결정 40).
 fn module_of<'a>(g: &Graph, p: &'a str) -> Option<(String, &'a str)> {
-    let rest = p.strip_prefix("crates/")?;
-    let (dir, tail) = rest.split_once('/')?;
-    let m = g.order.iter().find(|m| model::module_dir(m) == format!("crates/{dir}"))?;
-    Some((m.clone(), tail))
+    g.split(p)
 }
 
 /// 진행 문서가 다루는 모듈(남은 일 · 끝낸 일).
@@ -157,7 +154,7 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
             return Some(Block::new(
                 "order-test-first",
                 format!("{m} 의 할 일 {} 의 시험이 아직 잠기지 않았다 — 시험 먼저", open.join(", ")),
-                format!("crates/{m}/tests/ 에 시험을 쓰고 cargo pi task test {first} <시험 파일>"),
+                format!("{}/tests/ 에 시험을 쓰고 cargo pi task test {first} <시험 파일>", c.graph.dir(&m)),
             ));
         }
     }

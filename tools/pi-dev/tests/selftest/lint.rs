@@ -16,7 +16,9 @@ fn link_dir(link: &Path, target: &Path) -> bool {
     }
     #[cfg(not(unix))]
     {
-        let (l, t) = (link.to_string_lossy().into_owned(), target.to_string_lossy().into_owned());
+        // mklink는 `/`가 섞인 경로(`…\crates/server/web`)의 `/server`를 스위치로 읽는다.
+        let win = |p: &Path| p.to_string_lossy().replace('/', "\\");
+        let (l, t) = (win(link), win(target));
         sh(Path::new("."), "cmd", &["/C", "mklink", "/J", &l, &t], &[]).0 == 0
     }
 }

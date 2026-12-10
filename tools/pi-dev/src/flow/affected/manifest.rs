@@ -71,8 +71,8 @@ pub fn touched(repo: &Repo, start: &str, existing: &[String]) -> Result<(BTreeSe
     let (changed, common) = changed_deps(&old.stdout, &now)?;
     let mut out = BTreeSet::new();
     for m in existing {
-        let text = util::read(&repo.root.join(format!("crates/{m}/Cargo.toml"))).unwrap_or_default();
-        let names = dep_names(&text).ok_or_else(|| format!("crates/{m}/Cargo.toml 을 읽지 못함"))?;
+        let text = util::read(&repo.root.join(format!("{}/Cargo.toml", repo.module_dir(m)))).unwrap_or_default();
+        let names = dep_names(&text).ok_or_else(|| format!("{}/Cargo.toml 을 읽지 못함", repo.module_dir(m)))?;
         if names.iter().any(|n| changed.contains(n)) {
             out.insert(m.clone());
         }

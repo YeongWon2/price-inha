@@ -13,7 +13,7 @@ use crate::core::args::Args;
 use crate::core::proc::{Cmd, have};
 use crate::core::{Repo, util};
 use crate::flow::verify::web::{BROWSER_JS, web_deps};
-use crate::model::{self, Graph, package};
+use crate::model::{self, Graph};
 
 const MUTANTS_VERSION: &str = "27.1.0";
 const LLVM_COV_VERSION: &str = "0.9.1";
@@ -216,7 +216,7 @@ fn e2e(repo: &Repo, v: &[String]) -> bool {
     let Ok(g) = Graph::load(repo) else { return false };
     let mut fails = 0;
     for m in model::existing(repo, &g) {
-        let Some(wrel) = model::web_dir(repo, &m) else { continue };
+        let Some(wrel) = repo.web_dir(&m) else { continue };
         let w = repo.path(&wrel);
         if !web_deps(&w).ok() {
             return false;
@@ -244,7 +244,7 @@ fn e2e(repo: &Repo, v: &[String]) -> bool {
 }
 
 fn e2e_once(repo: &Repo, m: &str, w: &Path) -> crate::core::proc::Output {
-    let b = cargo(repo).args(["build", "-q", "-p", &package(m), "--bins"]).run_merged();
+    let b = cargo(repo).args(["build", "-q", "-p", &repo.package(m), "--bins"]).run_merged();
     if !b.ok() {
         return b;
     }

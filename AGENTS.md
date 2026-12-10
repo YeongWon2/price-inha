@@ -11,8 +11,9 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 | 원본(Hermes · DeskRPG · OpenClaw)에서 따른 동작 · 다르게 한 까닭 | `docs/domain/origins.md` |
 | 바깥 서비스(토스 · AI · 자료 · 키) | `docs/domain/external.md` |
 | 지금 하는 작업(명세 · 진행 장부) | `docs/tasks/<id>/spec.md` · `progress.md` |
-| 아키텍처 · 컨벤션 규칙 (기계가 검사) | `tools/pi-dev/architecture.toml` |
-| 모듈 순서 · 에이전트 한도 | `tools/pi-dev/graph.toml` |
+| 저장소 약속(이름 · 규칙 · 그래프 파일 자리 — 모듈은 실행기가 감지) | `workflow/project.toml` |
+| 아키텍처 · 컨벤션 규칙 (기계가 검사) | `workflow/architecture.toml` |
+| 모듈 순서 · 돈 · 안전 모듈 · 에이전트 한도 | `workflow/graph.toml` |
 | 명세 · 도메인 문서 틀 | `tools/pi-dev/templates/` |
 | 명세 작업내용 쓰는 법(좋은 예 · 나쁜 예) | `tools/pi-dev/templates/spec-rules.md` |
 
@@ -33,7 +34,7 @@ AI 에이전트 기반 자율 주식 투자 시스템. 서버는 Rust 한 프로
 4. 비밀번호 · 토큰 · API 키 · 계좌번호를 코드 · 테스트 · 문서 · 기록 어디에도 넣지 않는다.
 5. 테스트는 실제 증권사 · AI 서버를 부르지 않는다. 로컬 가짜 서버만 쓴다.
 6. 계좌는 직접 만든 모의계좌(`pi-paper`)뿐이다. 실제 증권사로 주문을 보내는 코드를 만들거나 실행하지 않는다.
-7. 모듈은 자기 폴더(`crates/<모듈>/`)만 고친다. 구조와 컨벤션은 `tools/pi-dev/architecture.toml`을 따른다.
+7. 모듈은 자기 폴더(`crates/<모듈>/`)만 고친다. 구조와 컨벤션은 `workflow/architecture.toml`을 따른다.
    `cargo pi verify`가 어긴 곳을 `[규칙 번호] 파일:줄 · 왜 · 고치기`로 알려 주면 그대로 고친다. 규칙과 검사 실행기(`tools/pi-dev`)는 사람이 허락할 때만 고친다.
 8. 원본에서 가져오는 기능은 **원본과 같은 동작**으로 만든다. 원본 동작 근거는 `docs/domain/origins.md`에 있다. 원본과 다르게 만들려면 까닭(사용자 결정 · 결정 번호)이 있어야 한다. 원본의 코드는 옮기지 않는다(동작만 같게).
 9. 명세와 다르게 만들어야 하면 임의로 바꾸지 말고 멈추고 묻는다.

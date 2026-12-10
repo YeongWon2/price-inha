@@ -9,22 +9,26 @@ use crate::core::util;
 /// 규칙 지문에 넣는 것: 규칙 파일, 자체 시험(`tools/pi-dev/tests/selftest`), 자체 시험이 판정에 쓰는 검사기 파일
 /// (`checker::selftest_files` — 자체 시험이 부르는 명령에서 참조로 닿는 파일). 이것이 바뀌면 자체 시험을 다시 돌린다.
 /// 검사기의 다른 파일(훅 · 작업 흐름 · 릴리스 등)이 바뀌면 G2가 검사기 시험(0b, `cargo test`)으로 본다.
-const RULE_FILES: [&str; 7] = [
-    "tools/pi-dev/Cargo.toml",
-    "tools/pi-dev/Cargo.lock",
-    "tools/pi-dev/architecture.toml",
-    "tools/pi-dev/graph.toml",
-    "Cargo.toml",
-    "clippy.toml",
-    "deny.toml",
-];
+fn rule_files(repo: &Repo) -> Vec<String> {
+    let kit = crate::core::kit;
+    vec![
+        kit("Cargo.toml"),
+        kit("Cargo.lock"),
+        repo.rules_toml(),
+        repo.graph_toml(),
+        crate::core::project::PROJECT_TOML.into(),
+        "Cargo.toml".into(),
+        "clippy.toml".into(),
+        "deny.toml".into(),
+    ]
+}
 
 /// 검사 규칙의 지문(경로 + 내용, 경로 순).
 #[must_use]
 pub fn rules_hash(repo: &Repo) -> String {
-    let mut files: Vec<String> = RULE_FILES.iter().map(|s| (*s).to_string()).collect();
+    let mut files = rule_files(repo);
     files.extend(crate::flow::affected::checker::selftest_files(&repo.root));
-    let mut stack = vec![repo.path(crate::flow::affected::checker::SELFTEST)];
+    let mut stack = vec![repo.path(&crate::flow::affected::checker::selftest())];
     while let Some(x) = stack.pop() {
         for e in std::fs::read_dir(&x).into_iter().flatten().flatten() {
             let p = e.path();
@@ -59,11 +63,12 @@ pub fn run(repo: &Repo, a: Args) -> i32 {
         eprintln!("{e}");
         return 2;
     }
-    println!("검사기 자체 시험: cargo test (tools/pi-dev)");
+    let manifest = crate::core::kit("Cargo.toml");
+    println!("검사기 자체 시험: cargo test ({})", crate::core::kit_dir());
     let code = Cmd::new("cargo")
         .cwd(&repo.root)
         // dev 판: 돌고 있는 release 실행 파일을 덮지 않는다(윈도). --nocapture: 경우마다 걸린 시간을 바로 보인다.
-        .args(["test", "-q", "--manifest-path", "tools/pi-dev/Cargo.toml", "--", "--nocapture"])
+        .args(["test", "-q", "--manifest-path", &manifest, "--", "--nocapture"])
         .env("PI_SELFTEST", "1")
         .status();
     if code != 0 {

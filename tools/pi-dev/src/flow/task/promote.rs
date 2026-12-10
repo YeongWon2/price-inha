@@ -39,9 +39,10 @@ pub fn move_out(repo: &Repo, mut a: Args) -> R {
     save_state(&t, &st)?;
     Ok(format!(
         "✓ {id}: 결정 {}개 · 원본 근거 {}개를 {DOMAIN}/에 올렸어요. 바깥 서비스의 새 사실이 있으면 {DOMAIN}/external.md 에 \
-         쉬운 말로 더해요(틀: tools/pi-dev/templates/domain/) — 다음: `cargo pi task close {id}`",
+         쉬운 말로 더해요(틀: {}/templates/domain/) — 다음: `cargo pi task close {id}`",
         decisions.len(),
-        origins.len()
+        origins.len(),
+        crate::core::kit_dir()
     ))
 }
 

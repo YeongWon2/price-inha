@@ -63,10 +63,11 @@ pub fn resolve(root: &Path, m: &str, lit: &str) -> Vec<String> {
     let Some(first) = comps.first() else { return Vec::new() };
     let joined = comps.join("/");
     let mut out = Vec::new();
-    let own = format!("crates/{m}");
+    let own = crate::core::mdir(root, m);
+    let parent = crate::core::mparent(root);
     let mut bases = vec![own.as_str()];
     if comps.len() >= 2 {
-        bases.extend(["", "crates"]);
+        bases.extend(["", parent.as_str()]);
     }
     for b in bases {
         let at = if b.is_empty() { root.join(first) } else { root.join(b).join(first) };

@@ -1,20 +1,24 @@
-# 모듈 순서와 에이전트 한도. `cargo pi`가 읽는다(영향 범위 · 훅 · 작업 문서의 모듈 이름).
+# 모듈 순서 · 에이전트 한도 · 돈 · 안전 모듈(risk). 실행기가 읽는다(영향 범위 · 훅 · 작업 문서의 모듈 이름). 모듈 폴더 · 패키지 이름은 실행기가 루트 Cargo.toml에서 감지한다(결정 40).
 
 max_agents = 1         # 동시에 도는 에이전트 수. 차례로 돈다(2026-12-06 사용자 "컴퓨터 부하가 생기지않게 … 순차적으로")
 
 # 모듈과 순서. needs: 이 모듈이 기대는 모듈.
 [modules.store]
 needs = []
+risk = true
 [modules.secrets]
 needs = []
+risk = true
 [modules.ai]
 needs = []
 [modules.market]
 needs = []
 [modules.paper]
 needs = ["market"]
+risk = true
 [modules.gate]
 needs = ["store", "secrets", "ai", "market"]
+risk = true
 [modules.server]
 needs = ["gate", "paper", "template", "rules", "approval", "exec", "data", "trigger", "agent", "journal", "knowledge", "backup", "office", "notify", "channel"]
 [modules.template]
@@ -25,12 +29,15 @@ needs = ["secrets"]
 needs = ["market"]
 [modules.rules]
 needs = ["template", "paper", "market"]
+risk = true
 [modules.approval]
 needs = ["store"]
+risk = true
 [modules.office]
 needs = ["store"]
 [modules.exec]
 needs = ["paper", "store", "rules", "approval"]
+risk = true
 [modules.journal]
 needs = ["store", "template"]
 [modules.agent]

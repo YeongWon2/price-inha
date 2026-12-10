@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::core::{Repo, git, util};
-use crate::model;
 
 /// lock의 패키지 하나.
 struct Pkg {
@@ -113,7 +112,7 @@ pub fn changed_modules(old: &str, new: &str, modules: &[(String, String)]) -> Op
 pub fn touched(repo: &Repo, start: &str, existing: &[String]) -> Result<BTreeSet<String>, String> {
     let old = git::run(&repo.root, &["show", &format!("{start}:Cargo.lock")]);
     let now = util::read(&repo.root.join("Cargo.lock")).unwrap_or_default();
-    let mods: Vec<(String, String)> = existing.iter().map(|m| (m.clone(), model::package(m))).collect();
+    let mods: Vec<(String, String)> = existing.iter().map(|m| (m.clone(), repo.package(m))).collect();
     let changed = old.ok().then(|| changed_modules(&old.stdout, &now, &mods)).flatten();
     changed.ok_or_else(|| "Cargo.lock 을 읽지 못함".into())
 }

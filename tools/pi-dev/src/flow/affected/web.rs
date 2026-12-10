@@ -268,10 +268,10 @@ fn dep_users(
     im: &Imports,
     notes: &mut Vec<String>,
 ) -> Result<BTreeSet<String>, String> {
-    let web = root.join(format!("crates/{m}/web"));
+    let web = root.join(crate::core::wdir(root, m));
     let mut out = BTreeSet::new();
     for f in wf.iter().filter(|f| !f.contains('/') && !f.ends_with(".html")) {
-        let path = format!("crates/{m}/web/{f}");
+        let path = format!("{}/{f}", crate::core::wdir(root, m));
         let pkgs = if *f == "package.json" || *f == "package-lock.json" {
             let old = git::run(root, &["show", &format!("{start}:{path}")]);
             let now = read(&web.join(f));
@@ -331,8 +331,8 @@ fn reading_tests(cdir: &Path, mine: &[String]) -> BTreeSet<String> {
 
 /// 화면 모듈 `m`의 계획. `start`는 기준 커밋(옛 글을 읽는다). 근거를 못 만들면 `Err`.
 pub fn plan(root: &Path, start: &str, m: &str, files: &[String], notes: &mut Vec<String>) -> Result<WebPlan, String> {
-    let cdir = root.join(format!("crates/{m}"));
-    let pre = format!("crates/{m}/");
+    let cdir = root.join(crate::core::mdir(root, m));
+    let pre = format!("{}/", crate::core::mdir(root, m));
     let mine: Vec<String> = files.iter().filter_map(|f| f.strip_prefix(&pre)).map(str::to_string).collect();
     let wf: Vec<&str> =
         mine.iter().filter_map(|f| f.strip_prefix("web/")).filter(|f| !f.starts_with("dist/")).collect();
@@ -356,7 +356,8 @@ pub fn plan(root: &Path, start: &str, m: &str, files: &[String], notes: &mut Vec
         && !changed.is_empty()
     {
         return Err(format!(
-            "crates/{m}/{d} 에 글자 그대로가 아닌 import가 있어 import로 이어진 파일을 알 수 없다 — 고치기: import 경로를 글자 그대로 쓴다"
+            "{}/{d} 에 글자 그대로가 아닌 import가 있어 import로 이어진 파일을 알 수 없다 — 고치기: import 경로를 글자 그대로 쓴다",
+            crate::core::mdir(root, m)
         ));
     }
     let rev = reverse(&im.graph);

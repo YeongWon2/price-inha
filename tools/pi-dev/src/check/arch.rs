@@ -1,4 +1,4 @@
-//! 아키텍처 · 컨벤션 기계 검사(옛 `scripts/check_arch.py`). 규칙은 `tools/pi-dev/architecture.toml`에 있다.
+//! 아키텍처 · 컨벤션 기계 검사(옛 `scripts/check_arch.py`). 규칙 파일 자리는 저장소 약속(`workflow/project.toml`)이 정한다.
 //!
 //! 어긴 곳마다 `✗ [규칙 번호] 파일:줄` · `왜:` · `고치기:`를 찍는다(PD16, 바이트 단위로 옛 출력과 같다).
 //! 종료 코드: 0 통과, 1 어김, 2 도구 오류.
@@ -20,6 +20,14 @@ pub struct Ctx {
     pub root: PathBuf,
     pub rules: rules::V,
     pub problems: Vec<String>,
+}
+
+impl Ctx {
+    /// 저장소가 선언한 규칙 파일(루트 기준).
+    #[must_use]
+    pub fn rules_file(&self) -> String {
+        crate::core::project::of(&self.root).rules.clone()
+    }
 }
 
 impl Ctx {
@@ -45,8 +53,9 @@ fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
     let root = args.value("--root")?.map_or_else(|| repo.root.clone(), PathBuf::from);
     std::mem::take(args).rest()?;
     let root = py::resolve(&root)?;
-    let text = py::read(&root.join(crate::core::ARCH_TOML))?;
-    let rules = rules::parse(&text).map_err(|e| format!("{}: {e}", crate::core::ARCH_TOML))?;
+    let arch = crate::core::project::of(&root).rules.clone();
+    let text = py::read(&root.join(&arch))?;
+    let rules = rules::parse(&text).map_err(|e| format!("{arch}: {e}"))?;
     let mut ctx = Ctx { root, rules, problems: Vec::new() };
 
     // 1. 의존 방향과 바깥 의존
@@ -75,7 +84,7 @@ fn check(repo: &Repo, args: &mut Args) -> Result<i32, String> {
         println!("{p}");
     }
     if !problems.is_empty() {
-        println!("\n어긴 곳 {}개. 규칙: tools/pi-dev/architecture.toml", problems.len());
+        println!("\n어긴 곳 {}개. 규칙: {arch}", problems.len());
     }
     Ok(i32::from(!problems.is_empty()))
 }

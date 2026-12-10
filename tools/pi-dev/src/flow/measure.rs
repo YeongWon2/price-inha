@@ -19,7 +19,6 @@ use crate::core::proc::Cmd;
 use crate::core::{Repo, git, util};
 use crate::flow::affected::{fp, measured};
 use crate::flow::heavy;
-use crate::model;
 
 const USAGE: &str =
     "쓰는 법: cargo pi measure [--all] [--keep] <모듈…>   (시험 대상마다 지나간 함수를 잰다 — 영향 범위 검사가 쓴다)";
@@ -92,13 +91,13 @@ fn one(repo: &Repo, m: &str, tools: &Tools, all: bool) -> bool {
     // 잴 때의 글(blob)을 남긴다 — 작업 트리를 git 트리로 적으면 blob이 객체 저장소에 든다.
     let blobs = tree_blobs(root, &fp::work_tree(root));
     let out_dir = measured::dir(repo).join(m);
-    let want = |n: &str| all || !fresh(&out_dir.join(format!("{n}.json")), &blobs, m, n);
+    let want = |n: &str| all || !fresh(&repo.root, &out_dir.join(format!("{n}.json")), &blobs, m, n);
     if !fs_targets(root, m).iter().any(|n| want(n)) {
         println!("- 실측 {m}: 기록이 모두 지금 글과 같다 — 건너뜀(전부 다시 재려면 --all)");
         return true;
     }
     let Ok(scratch) = util::TempDir::new("pi-measure") else { return false };
-    let run = Instr { root, pkg: model::package(m), target_dir: root.join("target").join("measure") };
+    let run = Instr { root, pkg: repo.package(m), target_dir: root.join("target").join("measure") };
     println!("실측 {m}: 빌드(-C instrument-coverage, target/measure)");
     let built = run
         .cmd(&["--tests", "--no-run", "--message-format=json"])
@@ -123,7 +122,7 @@ fn one(repo: &Repo, m: &str, tools: &Tools, all: bool) -> bool {
         };
         let rec = if ran_none(&stdout) {
             println!("- 실측 {m} {name}: 이 컴퓨터에서 도는 시험이 없음 — 자기 시험 파일만 남긴다");
-            Some(none_record(&blobs, m, name))
+            Some(none_record(&repo.root, &blobs, m, name))
         } else {
             record_of(root, tools, &prof_dir, exe, &blobs)
         };
@@ -166,7 +165,7 @@ impl Instr<'_> {
                 .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
                 .run();
             // 환경을 비우고 띄운 자식 프로세스는 기본 이름으로 작업 폴더에 남긴다 — 이 대상의 것으로 옮긴다.
-            adopt_default_profiles(&self.root.join(model::module_dir(m)), prof_dir);
+            adopt_default_profiles(&self.root.join(crate::core::project::of(&self.root).module_dir(m)), prof_dir);
             if ran.ok() {
                 return Some(ran.stdout);
             }
@@ -179,20 +178,20 @@ impl Instr<'_> {
 }
 
 /// 기록 `path`가 있고, 기록한 파일이 모두 지금 글과 같다(도는 시험이 없는 대상은 자기 시험 파일도 늘지 않았다).
-fn fresh(path: &Path, blobs: &BTreeMap<String, String>, m: &str, t: &str) -> bool {
+fn fresh(root: &Path, path: &Path, blobs: &BTreeMap<String, String>, m: &str, t: &str) -> bool {
     let Some(rec) = util::read(path).ok().and_then(|x| serde_json::from_str::<measured::Record>(&x).ok()) else {
         return false;
     };
     let same = rec.files.iter().all(|(f, fr)| blobs.get(f) == Some(&fr.blob));
-    let grown = rec.none && blobs.keys().any(|f| measured::own_test_file(f, m, t) && !rec.files.contains_key(f));
+    let grown = rec.none && blobs.keys().any(|f| measured::own_test_file(root, f, m, t) && !rec.files.contains_key(f));
     same && !grown
 }
 
 /// 도는 시험이 없는 대상의 기록: 자기 시험 파일들(범위 없음 — 바뀌면 고른다).
-fn none_record(blobs: &BTreeMap<String, String>, m: &str, t: &str) -> measured::Record {
+fn none_record(root: &Path, blobs: &BTreeMap<String, String>, m: &str, t: &str) -> measured::Record {
     let files = blobs
         .iter()
-        .filter(|(f, _)| measured::own_test_file(f, m, t))
+        .filter(|(f, _)| measured::own_test_file(root, f, m, t))
         .map(|(f, b)| (f.clone(), measured::FileRec { blob: b.clone(), hit: Vec::new(), all: Vec::new() }))
         .collect();
     measured::Record { at: util::now_iso(), files, none: true }
@@ -200,7 +199,7 @@ fn none_record(blobs: &BTreeMap<String, String>, m: &str, t: &str) -> measured::
 
 /// 시험 폴더의 대상 이름: `tests/<x>.rs` · `tests/<x>/main.rs`.
 fn fs_targets(root: &Path, m: &str) -> Vec<String> {
-    let dir = root.join(model::module_dir(m)).join("tests");
+    let dir = root.join(crate::core::project::of(root).module_dir(m)).join("tests");
     let mut out: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -249,7 +248,7 @@ fn test_exes(json_lines: &str) -> BTreeMap<String, String> {
 }
 
 fn tree_blobs(root: &Path, tree: &str) -> BTreeMap<String, String> {
-    git::run(root, &["ls-tree", "-r", "--full-tree", tree, "--", "crates"])
+    git::run(root, &["ls-tree", "-r", "--full-tree", tree, "--", &crate::core::mparent(root)])
         .stdout
         .lines()
         .filter_map(|l| {
@@ -317,7 +316,7 @@ fn functions(json: &str, root: &Path) -> Option<BTreeMap<String, (Spans, Spans)>
             let Some(rel) = norm.to_lowercase().starts_with(&prefix).then(|| norm[prefix.len()..].to_string()) else {
                 continue;
             };
-            if !rel.starts_with("crates/") {
+            if crate::core::project::of(root).split(&rel).is_none() {
                 continue;
             }
             let regions = f["regions"].as_array().into_iter().flatten().filter_map(Value::as_array);

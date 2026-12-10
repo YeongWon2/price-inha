@@ -111,7 +111,7 @@ struct Crate {
 
 impl Crate {
     fn load(root: &Path, m: &str) -> Self {
-        let dir = root.join(format!("crates/{m}"));
+        let dir = root.join(crate::core::mdir(root, m));
         let mut src = BTreeMap::new();
         for p in rs_files(&dir.join("src")) {
             if let Ok(t) = util::read(&p) {
@@ -173,7 +173,7 @@ fn one(root: &Path, m: &str, c: &Crate, seeds: &BTreeSet<String>, i: &Input<'_>)
     if i.whole.contains(m) {
         return whole();
     }
-    let pre = format!("crates/{m}/");
+    let pre = format!("{}/", crate::core::mdir(root, m));
     let mut n = seeds.clone();
     let mut reached: BTreeSet<String> = BTreeSet::new();
     for f in i.files.iter().filter(|f| f.starts_with(&pre)) {

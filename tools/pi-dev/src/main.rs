@@ -1,4 +1,4 @@
-//! 가격인하 개발 도구 CLI(`cargo pi`). 쓰는 법은 `cargo pi --help`와 AGENTS.md.
+//! 실행기(방법론 도구) CLI(`cargo pi`). 쓰는 법은 `cargo pi --help`와 AGENTS.md.
 //!
 //! 층: `core` → `model` → `check` → `flow` → 여기(PD8). 아래 층이 위 층을 쓰면 `tests/layers.rs`가 막는다.
 
@@ -11,7 +11,7 @@ use crate::core::Repo;
 use crate::core::args::Args;
 
 const HELP: &str = "\
-가격인하 개발 도구 — 저장소 루트에서 `cargo pi <명령>` (흐름: AGENTS.md)
+실행기(방법론 도구) — 저장소 루트에서 `cargo pi <명령>` (흐름: AGENTS.md)
 
 검사 · 관문
   verify [--full|--affected] [--no-cache] [--base R] [--focus M] [--wip M] [모듈…]   G2 기계 검사

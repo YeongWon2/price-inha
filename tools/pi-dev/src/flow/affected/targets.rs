@@ -13,8 +13,8 @@ use std::path::Path;
 /// 크레이트 `m`의 바뀐 시험 대상 파일들(`crates/<m>/tests/…`)로 돌릴 시험 대상.
 #[must_use]
 pub fn for_tests(root: &Path, m: &str, files: &[String]) -> Vec<String> {
-    let pre = format!("crates/{m}/tests/");
-    let tdir = root.join(format!("crates/{m}/tests"));
+    let pre = format!("{}/tests/", crate::core::mdir(root, m));
+    let tdir = root.join(format!("{}/tests", crate::core::mdir(root, m)));
     let mut out = BTreeSet::new();
     for f in files {
         let Some(rest) = f.strip_prefix(&pre) else { continue };
@@ -42,7 +42,7 @@ fn target_in(tdir: &Path, rest: &str) -> Option<String> {
 /// 크레이트 `m`의 경로 `rest`(크레이트 기준, `tests/…`)가 시험 대상의 Rust 파일이면 그 대상.
 #[must_use]
 pub fn target_of(root: &Path, m: &str, rest: &str) -> Option<String> {
-    target_in(&root.join(format!("crates/{m}/tests")), rest.strip_prefix("tests/")?)
+    target_in(&root.join(format!("{}/tests", crate::core::mdir(root, m))), rest.strip_prefix("tests/")?)
 }
 
 /// 파일 이름(경로 끝).
@@ -74,7 +74,7 @@ pub fn outside_reads(root: &Path, mods: &[String], dirs: &[&str]) -> super::Grap
         return out;
     }
     for m in mods {
-        let texts: Vec<String> = all_targets(&root.join(format!("crates/{m}/tests")))
+        let texts: Vec<String> = all_targets(&root.join(format!("{}/tests", crate::core::mdir(root, m))))
             .into_iter()
             .flat_map(|(_, fs)| fs)
             .filter_map(|f| std::fs::read(f).ok().map(|b| String::from_utf8_lossy(&b).into_owned()))

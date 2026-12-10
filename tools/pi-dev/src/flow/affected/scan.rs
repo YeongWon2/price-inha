@@ -60,7 +60,7 @@ pub(super) fn readers(repo: &Repo, tree: &str, d: &Data, o: &Opts) -> Result<Fou
         if o.wip.contains(m) || !(o.focus.is_empty() || o.focus.contains(m)) {
             continue;
         }
-        for (t, own) in targets::all_targets(&root.join(format!("crates/{m}/tests"))) {
+        for (t, own) in targets::all_targets(&root.join(format!("{}/tests", crate::core::mdir(root, m)))) {
             let changed_own = own.iter().any(|p| d.files.contains(&util::rel(root, p)));
             let Some(r) = store.reads(m, &t) else {
                 if !changed_own {
@@ -139,7 +139,8 @@ fn prepare(root: &Path, start: &str, f: &str) -> Loose {
         None
     };
     let mut l = Loose { path: f.to_string(), keys, embedders: Vec::new(), helper: None };
-    let Some((c, rest)) = f.strip_prefix("crates/").and_then(|r| r.split_once('/')) else { return l };
+    let Some((c, rest)) = crate::core::project::of(root).split(f) else { return l };
+    let (c, rest) = (c.as_str(), rest.as_str());
     if rest.starts_with("tests/") && rest.ends_with(".rs") {
         l.helper = Some((c.to_string(), name.trim_end_matches(".rs").to_string()));
         return l;
@@ -152,7 +153,7 @@ fn prepare(root: &Path, start: &str, f: &str) -> Loose {
 
 /// 크레이트 `c`의 파일 `rest`(크레이트 기준)를 실행 파일에 넣는 Rust 파일들(저장소 기준).
 fn embedders(root: &Path, c: &str, rest: &str) -> Vec<String> {
-    let cdir = root.join(format!("crates/{c}"));
+    let cdir = root.join(crate::core::mdir(root, c));
     let norm = |lit: &str| -> String {
         lit.replace('\\', "/")
             .split('/')

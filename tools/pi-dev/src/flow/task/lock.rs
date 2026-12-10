@@ -2,7 +2,6 @@
 
 use crate::core::proc::{Cmd, tail};
 use crate::core::{Repo, util};
-use crate::model;
 
 /// 모양(공백 · 줄바꿈 · 들여쓰기)을 빼고 잰 지문, 앞에 `ws:`. 모양 맞추기(`cargo fmt` 등)는 잠긴 시험을
 /// 바꾼 것으로 보지 않는다(사용자 "앞으로 이런 잠그는건 안했으면" — 모양 때문에 다시 잠그기를 사람에게 묻지 않는다).
@@ -66,17 +65,18 @@ pub(super) fn lint_test(repo: &Repo, package: &str) -> Result<(), String> {
 /// 시험 파일 → 돌리는 명령. Rust(`tests/x.rs`, `tests/d/main.rs`) · 화면(`tests/web/*.test.ts`) ·
 /// 브라우저(`tests/e2e/*.spec.ts`, Playwright — 체험판 서버를 띄워 실제 화면 크기로 잰다).
 pub(super) fn test_cmd(root: &std::path::Path, file: &str, module: &str) -> Result<Cmd, String> {
-    let base = format!("{}/tests/", model::module_dir(module));
+    let proj = crate::core::project::of(root);
+    let base = format!("{}/tests/", proj.module_dir(module));
     let rest = file.strip_prefix(&base).ok_or_else(|| format!("시험 파일은 {base} 아래여야 해요 — {file}"))?;
     if rest.starts_with("e2e/") && rest.ends_with(".spec.ts") {
-        let web = format!("{}/web", model::module_dir(module));
+        let web = web_of(root, module)?;
         return Ok(Cmd::new("npm")
             .cwd(&root.join(&web))
             .args(["exec", "--", "playwright", "test", "-c", "playwright.config.mjs"])
             .arg(rest));
     }
     if rest.starts_with("web/") && rest.ends_with(".test.ts") {
-        let web = format!("{}/web", model::module_dir(module));
+        let web = web_of(root, module)?;
         return Ok(Cmd::new("npm")
             .cwd(&root.join(&web))
             .args(["exec", "--", "vitest", "run"])
@@ -87,7 +87,14 @@ pub(super) fn test_cmd(root: &std::path::Path, file: &str, module: &str) -> Resu
         .filter(|r| !r.contains('/'))
         .or_else(|| rest.strip_suffix("/main.rs"))
         .ok_or_else(|| format!("시험 대상 모양: tests/<이름>.rs 또는 tests/<폴더>/main.rs — {file}"))?;
-    Ok(Cmd::new("cargo").cwd(root).args(["test", "-q", "-p", &model::package(module), "--test", target]))
+    Ok(Cmd::new("cargo").cwd(root).args([
+        "test",
+        "-q",
+        "-p",
+        &crate::core::project::of(root).package(module),
+        "--test",
+        target,
+    ]))
 }
 
 /// 브라우저 시험은 서버에 묶인 화면(dist)과 서버 실행 파일을 지금 코드로 만든 뒤에 돈다(검사의 3e와 같은 순서).
@@ -95,7 +102,7 @@ pub(super) fn prepare_e2e(root: &std::path::Path, file: &str, module: &str) -> R
     if !file.ends_with(".spec.ts") {
         return Ok(());
     }
-    let web = root.join(format!("{}/web", model::module_dir(module)));
+    let web = root.join(web_of(root, module)?);
     let ui = Cmd::new("npm").cwd(&web).args(["run", "build"]).run();
     if !ui.ok() {
         return Err(format!(
@@ -104,7 +111,8 @@ pub(super) fn prepare_e2e(root: &std::path::Path, file: &str, module: &str) -> R
             tail(&ui.combined(), 30)
         ));
     }
-    let bin = Cmd::new("cargo").cwd(root).args(["build", "-q", "-p", &model::package(module)]).run();
+    let bin =
+        Cmd::new("cargo").cwd(root).args(["build", "-q", "-p", &crate::core::project::of(root).package(module)]).run();
     if !bin.ok() {
         return Err(format!(
             "서버 빌드가 실패해요
@@ -144,4 +152,9 @@ mod tests {
         assert!(shape_hash(one).starts_with("ws:"));
         assert_ne!(shape_hash(one), shape_hash("assert!(text.contains(\"b\"), \"msg\");\n"));
     }
+}
+
+/// 모듈의 화면 프로젝트 폴더(감지, 결정 40). 못 찾으면 실행기 기본값 `<모듈>/web`.
+fn web_of(root: &std::path::Path, module: &str) -> Result<String, String> {
+    Ok(crate::core::wdir(root, module))
 }

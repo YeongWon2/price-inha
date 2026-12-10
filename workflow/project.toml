@@ -1,0 +1,7 @@
+# 이 저장소가 실행기(tools/pi-dev, `cargo pi`)에 알려 주는 것 — 감지할 수 없는 사람 판단만(결정 40).
+# 실행기는 이 파일 한 곳만 안다. 모듈 · 패키지 이름 · 화면 폴더는 실행기가 루트 Cargo.toml에서 감지한다.
+
+[project]
+name = "가격인하"                    # 알림 머리말
+rules = "workflow/architecture.toml"  # 아키텍처 · 컨벤션 규칙(기계가 검사)
+graph = "workflow/graph.toml"         # 모듈 순서 · 에이전트 한도 · 돈 · 안전 모듈

@@ -89,10 +89,8 @@ fn order_check(repo: &Repo, base: &str, lsha: &str) -> bool {
 
 /// lock 파일이 바뀐 push에서만: 공급망 발행일(결정 8)과 보안 공지(RustSec). 네트워크가 없으면 경고만. 실패면 true.
 fn lock_checks(repo: &Repo, base: &str, lsha: &str) -> bool {
-    let changed = git::run(
-        &repo.root,
-        &["diff", "--name-only", base, lsha, "--", "Cargo.lock", "crates/*/web/package-lock.json"],
-    );
+    let npm = format!("{}/*/package-lock.json", repo.modules_parent());
+    let changed = git::run(&repo.root, &["diff", "--name-only", base, lsha, "--", "Cargo.lock", &npm]);
     if changed.stdout.trim().is_empty() {
         return false;
     }

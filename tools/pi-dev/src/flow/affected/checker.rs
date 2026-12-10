@@ -15,9 +15,15 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 /// 검사기 소스 폴더.
-pub const SRC: &str = "tools/pi-dev/src";
+#[must_use]
+pub fn src_dir() -> String {
+    crate::core::kit("src")
+}
 /// 자체 시험(통합 시험) 폴더.
-pub const SELFTEST: &str = "tools/pi-dev/tests/selftest";
+#[must_use]
+pub fn selftest() -> String {
+    crate::core::kit("tests/selftest")
+}
 
 static MOD_RX: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*(pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;").ok());
@@ -39,7 +45,7 @@ pub struct Src {
 impl Src {
     #[must_use]
     pub fn load(root: &Path) -> Self {
-        let base = root.join(SRC);
+        let base = root.join(src_dir());
         let mut code = BTreeMap::new();
         for p in rs_files(&base) {
             let rel = crate::core::util::rel(&base, &p);
@@ -172,14 +178,14 @@ impl Src {
 pub fn selftest_files(root: &Path) -> BTreeSet<String> {
     let src = Src::load(root);
     let mut cmds = BTreeSet::new();
-    for p in rs_files(&root.join(SELFTEST)) {
+    for p in rs_files(&root.join(selftest())) {
         let text = std::fs::read_to_string(&p).unwrap_or_default();
         if let Some(r) = rx(&CMD_RX) {
             cmds.extend(r.captures_iter(&text).filter_map(|c| c.get(1)).map(|c| c.as_str().to_string()));
         }
     }
     let files = src.for_commands(&cmds).unwrap_or_else(|| src.all());
-    files.into_iter().map(|f| format!("{SRC}/{f}")).collect()
+    files.into_iter().map(|f| format!("{}/{f}", src_dir())).collect()
 }
 
 /// 모듈(예: `["flow", "install_test"]`)의 파일에서 닿는 검사기 파일들(저장소 기준 경로).
@@ -188,7 +194,7 @@ pub fn module_files(root: &Path, m: &[&str]) -> Vec<String> {
     let src = Src::load(root);
     let m: Vec<String> = m.iter().map(|s| (*s).to_string()).collect();
     let Some(start) = src.file_of(&m) else { return Vec::new() };
-    src.closure(&[start]).into_iter().map(|f| format!("{SRC}/{f}")).collect()
+    src.closure(&[start]).into_iter().map(|f| format!("{}/{f}", src_dir())).collect()
 }
 
 /// 파일 → 모듈 경로(`main.rs` → 뿌리, `a/mod.rs` · `a.rs` → `a`).
@@ -343,7 +349,7 @@ mod tests {
             ("flow/release/ci.rs", "use super::r;"),
         ];
         for (f, text) in files {
-            let p = root.join("tools/pi-dev/src").join(f);
+            let p = root.join(crate::core::kit("src")).join(f);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
         }
@@ -357,7 +363,7 @@ mod tests {
             src.for_commands(&cmds),
             Some(set(&["main.rs", "flow/verify.rs", "flow/verify/web.rs", "core/mod.rs"]))
         );
-        let main = root.join("tools/pi-dev/src/main.rs");
+        let main = root.join(crate::core::kit("src/main.rs"));
         let text = std::fs::read_to_string(&main).unwrap();
         std::fs::write(&main, text.replace("_ => {}", "\"test-install\" => flow::install::run(), _ => {}")).unwrap();
         let got = Src::load(&root).for_commands(&cmds).unwrap();

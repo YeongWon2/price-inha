@@ -13,7 +13,7 @@ use crate::core::{Repo, git, util};
 
 const CRATES_IO: [&str; 2] =
     ["registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/"];
-const UA: &str = "price-inha-supply-check"; // 일반 이름만 둔다(개인 정보 금지)
+const UA: &str = "workflow-kit-supply-check"; // 일반 이름만 둔다(개인 정보 금지)
 const PAUSE: Duration = Duration::from_millis(250);
 
 type Pkg = (String, String, String);
@@ -30,18 +30,27 @@ fn read(repo: &Repo, rf: Option<&str>, rel: &str) -> Result<Option<String>, Stri
 
 fn npm_locks(repo: &Repo, rf: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = match rf {
-        None => std::fs::read_dir(repo.path("crates")).map_or_default(|rd| {
-            rd.flatten()
-                .map(|e| format!("crates/{}/web/package-lock.json", e.file_name().to_string_lossy()))
+        None => {
+            let proj = repo.project();
+            proj.modules
+                .keys()
+                .filter_map(|m| proj.web_dir(&repo.root, m))
+                .map(|w| format!("{w}/package-lock.json"))
                 .filter(|p| repo.path(p).is_file())
                 .collect()
-        }),
-        Some(r) => git::run(&repo.root, &["ls-tree", "-r", "--name-only", r, "--", "crates"])
-            .stdout
-            .lines()
-            .filter(|f| f.ends_with("/web/package-lock.json") && f.matches('/').count() == 3)
-            .map(str::to_string)
-            .collect(),
+        }
+        Some(r) => {
+            // 그 커밋의 모듈 폴더 바로 아래 화면 프로젝트(<모듈>/<화면>/package-lock.json)
+            let parent = repo.modules_parent();
+            let depth = parent.matches('/').count() + 3;
+            git::run(&repo.root, &["ls-tree", "-r", "--name-only", r, "--", &parent])
+                .stdout
+                .lines()
+                .filter(|f| f.ends_with("/package-lock.json") && f.matches('/').count() == depth)
+                .filter(|f| !f.contains("/node_modules/"))
+                .map(str::to_string)
+                .collect()
+        }
     };
     v.sort();
     v
@@ -153,7 +162,7 @@ struct Rules {
 
 fn rules(repo: &Repo) -> Rules {
     let t: toml::Table =
-        util::read(&repo.path(crate::core::ARCH_TOML)).ok().and_then(|s| toml::from_str(&s).ok()).unwrap_or_default();
+        util::read(&repo.path(&repo.rules_toml())).ok().and_then(|s| toml::from_str(&s).ok()).unwrap_or_default();
     let sup = t.get("supply").and_then(toml::Value::as_table);
     let days = sup.and_then(|s| s.get("min_age_days")?.as_integer()).unwrap_or(14);
     let mut fixes = BTreeMap::new();

@@ -84,8 +84,9 @@ pub fn check(repo: &Repo, base: &str, head: &str) -> Result<Vec<String>, String>
 #[cfg(test)]
 mod tests {
     use super::{check, is_source};
+    use crate::core::project::DEFAULT_GRAPH as GRAPH_TOML;
     use crate::core::util::{self, TempDir};
-    use crate::core::{GRAPH_TOML, Repo, git};
+    use crate::core::{Repo, git};
     use crate::flow::task::progress::{Done, from_work};
 
     const GRAPH: &str = "max_agents = 1\n\n[modules.store]\nneeds = []\n[modules.ai]\nneeds = []\n";

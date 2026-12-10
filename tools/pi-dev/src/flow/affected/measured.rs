@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::core::{Repo, git, util};
-use crate::model;
 
 mod consts;
 
@@ -198,7 +197,7 @@ impl Store {
         let got = self.record(m, t).map(|rec| {
             let mut texts = Vec::new();
             for (f, fr) in &rec.files {
-                if !own_test_file(f, m, t) {
+                if !own_test_file(&self.root, f, m, t) {
                     continue;
                 }
                 let hit = if rec.none { vec![(1, u32::MAX)] } else { fr.hit.clone() };
@@ -270,12 +269,18 @@ impl Store {
     /// 기록 파일에서는 지나간 함수 안 · 함수 밖, 기록에 없는 파일(이 대상에 들 수 있는 것)에서는 어디든 나오면 닿는다고 본다.
     fn name_used(&mut self, rec: &Record, (m, t): (&str, &str), decl: &str, span: (u32, u32), name: &str) -> bool {
         let [now, start] = self.trees.clone();
-        let o = git::run(&self.root, &["grep", "-l", "-w", "-F", "-e", name, &now, &start, "--", "crates"]);
+        let o = git::run(
+            &self.root,
+            &["grep", "-l", "-w", "-F", "-e", name, &now, &start, "--", &crate::core::mparent(&self.root)],
+        );
         if !(o.ok() || o.code == 1 && o.stderr.trim().is_empty()) {
             return true; // 찾지 못함 = 모름
         }
         let found: BTreeSet<String> = o.stdout.lines().filter_map(|l| Some(l.split_once(':')?.1.to_string())).collect();
-        if found.iter().any(|p| !rec.files.contains_key(p) && !other_target_root(p, t) && self.linkable(p, m)) {
+        if found
+            .iter()
+            .any(|p| !rec.files.contains_key(p) && !other_target_root(&self.root, p, t) && self.linkable(p, m))
+        {
             return true;
         }
         for (f, fr) in &rec.files {
@@ -313,10 +318,10 @@ impl Store {
         let Some(rec) = self.record(m, t) else { return false };
         // ① 이번 변경 중 측정 전에 들어간 것: 기준 → 기록(새 쪽 = 기록의 줄 번호).
         for f in changed {
-            if !rec.files.contains_key(f) && other_target_root(f, t) {
+            if !rec.files.contains_key(f) && other_target_root(&self.root, f, t) {
                 continue; // 다른 시험 대상의 뿌리 파일은 이 바이너리에 들지 않는다
             }
-            if rec.none && !own_test_file(f, m, t) {
+            if rec.none && !own_test_file(&self.root, f, m, t) {
                 continue; // 도는 시험이 없는 대상은 자기 시험 파일만 본다
             }
             // 이 대상의 바이너리에 함수가 없는 파일(형 · 상수만 있을 수 있음) · 새 파일은 이름 도달에 맡긴다.
@@ -344,25 +349,27 @@ impl Store {
     }
 }
 
-/// `crates/<c>/tests/<x>.rs` · `crates/<c>/tests/<x>/main.rs`이고 `x`가 대상 `t`가 아니다.
-fn other_target_root(f: &str, t: &str) -> bool {
-    let parts: Vec<&str> = f.split('/').collect();
+/// `<모듈>/tests/<x>.rs` · `<모듈>/tests/<x>/main.rs`이고 `x`가 대상 `t`가 아니다.
+fn other_target_root(root: &Path, f: &str, t: &str) -> bool {
+    let Some((_, rest)) = crate::core::project::of(root).split(f) else { return false };
+    let parts: Vec<&str> = rest.split('/').collect();
     match parts.as_slice() {
-        ["crates", _, "tests", x] => x.strip_suffix(".rs").is_some_and(|x| x != t),
-        ["crates", _, "tests", x, "main.rs"] => *x != t,
+        ["tests", x] => x.strip_suffix(".rs").is_some_and(|x| x != t),
+        ["tests", x, "main.rs"] => *x != t,
         _ => false,
     }
 }
 
 /// 모듈 `m`의 시험 폴더 파일 중 다른 대상의 뿌리가 아닌 것(대상 `t` 자기 파일 · 함께 쓰는 도우미).
 #[must_use]
-pub fn own_test_file(f: &str, m: &str, t: &str) -> bool {
-    f.strip_prefix(&format!("{}/tests/", model::module_dir(m))).is_some() && !other_target_root(f, t)
+pub fn own_test_file(root: &Path, f: &str, m: &str, t: &str) -> bool {
+    f.strip_prefix(&format!("{}/tests/", crate::core::project::of(root).module_dir(m))).is_some()
+        && !other_target_root(root, f, t)
 }
 
 /// 작업 트리의 `crates/` 아래 파일 → blob.
 fn blobs(root: &Path, tree: &str) -> BTreeMap<String, String> {
-    let o = git::run(root, &["ls-tree", "-r", "--full-tree", tree, "--", "crates"]);
+    let o = git::run(root, &["ls-tree", "-r", "--full-tree", tree, "--", &crate::core::mparent(root)]);
     o.stdout
         .lines()
         .filter_map(|l| {

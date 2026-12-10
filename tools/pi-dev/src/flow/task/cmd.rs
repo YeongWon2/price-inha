@@ -10,7 +10,7 @@ use super::{TaskPaths, active};
 use crate::core::args::Args;
 use crate::core::proc::{Cmd, tail};
 use crate::core::{Repo, util};
-use crate::model::{self, Graph};
+use crate::model::Graph;
 
 pub(super) const COAUTHOR: &str = "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>";
 
@@ -125,7 +125,7 @@ fn valid_id(id: &str) -> bool {
 
 /// `--module a,b`의 모듈들(순서 · 겹침 정리). 없거나 모르는 이름이면 막는다.
 fn new_modules(picked: Option<&str>, known: &[String]) -> Result<Vec<String>, String> {
-    let why = "작업 문서는 모듈 코드(crates/<모듈>/)를 고칠 때만 연다 — 검사기(tools/pi-dev) · 루트 설정은 작업 문서 없이 고친다";
+    let why = "작업 문서는 모듈 코드를 고칠 때만 연다 — 실행기 · 루트 설정은 작업 문서 없이 고친다";
     let Some(p) = picked else {
         return Err(format!("--module <모듈>[,<모듈>…]을 줘요. {why}"));
     };
@@ -311,14 +311,14 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
     let cmd = super::lock::test_cmd(&repo.root, &file, &module)?;
     if std::path::Path::new(&file).extension().is_some_and(|e| e.eq_ignore_ascii_case("rs")) {
         let build =
-            Cmd::new("cargo").cwd(&repo.root).args(["test", "-q", "--no-run", "-p", &model::package(&module)]).run();
+            Cmd::new("cargo").cwd(&repo.root).args(["test", "-q", "--no-run", "-p", &repo.package(&module)]).run();
         if !build.ok() {
             return Err(format!(
                 "{id}: 시험이 컴파일되지 않아요 — 뼈대(todo!())를 두고 다시\n{}",
                 tail(&build.combined(), 30)
             ));
         }
-        super::lock::lint_test(repo, &model::package(&module)).map_err(|e| format!("{id}: {e}"))?;
+        super::lock::lint_test(repo, &repo.package(&module)).map_err(|e| format!("{id}: {e}"))?;
     }
     super::lock::prepare_e2e(&repo.root, &file, &module).map_err(|e| format!("{id}: {e}"))?;
     let o = cmd.run();

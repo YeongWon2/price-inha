@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use crate::core::args::Args;
 use crate::core::proc::{Cmd, Output};
 use crate::core::{Repo, util};
-use crate::model::{RISK, package};
 
 const FLAKY_MAX: usize = 5;
 
@@ -97,7 +96,7 @@ fn note_flaky(repo: &Repo, m: &str, name: &str) {
     let path = repo.state("flaky.json");
     let mut d: BTreeMap<String, Value> =
         util::read(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let k = format!("{} {name}", package(m));
+    let k = format!("{} {name}", repo.package(m));
     let count = d.get(&k).and_then(|e| e.get("count")).and_then(Value::as_u64).unwrap_or(0) + 1;
     d.insert(k, json!({ "count": count, "last": util::now_iso() }));
     if let Ok(t) = serde_json::to_string_pretty(&d) {
@@ -117,7 +116,7 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
         let (ok2, msg2, flaky2) = one(repo, m, &["doc".to_string()]);
         return (ok2, format!("{msg} · 문서 시험 {msg2}"), flaky.into_iter().chain(flaky2).collect());
     }
-    let mut args: Vec<String> = vec!["test".into(), "-p".into(), package(m)];
+    let mut args: Vec<String> = vec!["test".into(), "-p".into(), repo.package(m)];
     args.extend(targets.iter().flat_map(|t| target_args(t)));
     args.push("--no-fail-fast".into());
     let o = cargo(repo, &args);
@@ -131,7 +130,7 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
     }
     let fails = failures(&o.stdout);
     let mut t = super::failed::report(&o.stdout, 60);
-    let risk = RISK.contains(&m);
+    let risk = crate::model::Graph::load(repo).is_ok_and(|g| g.is_risk(m));
     let Some(fails) = fails.filter(|f| f.len() <= FLAKY_MAX && !risk) else {
         // failures가 Some이면 늘 하나 이상이다
         if risk && failures(&o.stdout).is_some() {
@@ -141,7 +140,7 @@ fn one(repo: &Repo, m: &str, targets: &[String]) -> (bool, String, Vec<String>) 
     };
     let mut flaky = Vec::new();
     for (targ, name) in fails {
-        let mut a: Vec<String> = vec!["test".into(), "-p".into(), package(m)];
+        let mut a: Vec<String> = vec!["test".into(), "-p".into(), repo.package(m)];
         a.extend(targ);
         a.extend(["--".into(), "--exact".into(), name.clone()]);
         let o2 = cargo(repo, &a);
@@ -165,7 +164,7 @@ pub fn run_mods(repo: &Repo, mods: &[(String, Vec<String>)]) -> (bool, Vec<Strin
     if !whole.is_empty() {
         let mut b: Vec<String> = vec!["test".into(), "--no-run".into()];
         for m in whole {
-            b.extend(["-p".into(), package(m)]);
+            b.extend(["-p".into(), repo.package(m)]);
         }
         builds.push(b);
     }
@@ -175,7 +174,7 @@ pub fn run_mods(repo: &Repo, mods: &[(String, Vec<String>)]) -> (bool, Vec<Strin
         if pre.is_empty() {
             continue;
         }
-        let mut b: Vec<String> = vec!["test".into(), "--no-run".into(), "-p".into(), package(m)];
+        let mut b: Vec<String> = vec!["test".into(), "--no-run".into(), "-p".into(), repo.package(m)];
         b.extend(pre.iter().flat_map(|t| target_args(t)));
         builds.push(b);
     }

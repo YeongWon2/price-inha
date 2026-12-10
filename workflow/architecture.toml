@@ -277,7 +277,8 @@ fix = "기본 주소는 127.0.0.1로 두고, 다른 주소는 사용자가 설�
 
 # 구조 규칙
 [structure]
-lib_crates_have_no_main = true     # 실행 파일은 price-inha 하나
+binary = "price-inha"                # 실행 파일 크레이트(조립하는 곳) — 실행기가 이 이름을 박지 않는다(결정 40)
+lib_crates_have_no_main = true     # 실행 파일은 binary 하나
 lib_crates_have_error_rs = true    # 라이브러리마다 src/error.rs에 오류 타입
 tests_only_in_tests_dir = false    # src 안의 단위 테스트는 허용
 

@@ -6,7 +6,6 @@ use super::Run;
 use crate::core::proc::{Cmd, Output, have};
 use crate::core::util;
 use crate::flow::affected::Plan;
-use crate::model::package;
 
 /// Playwright chromium(headless shell)이 받아져 있는가. 받지 않는다(용량 · 네트워크) — 없으면 실패.
 pub(crate) const BROWSER_JS: &str = r#"
@@ -114,7 +113,7 @@ fn lint_scope(v: &str) -> (Vec<String>, bool, String) {
 
 /// 화면 모듈 하나.
 pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
-    let wrel = format!("crates/{m}/web");
+    let wrel = crate::core::wdir(&r.repo.root, m);
     let w = r.repo.path(&wrel);
     let get = |k: &str| p.get(&format!("{k}_{m}")).to_string();
     let (fpw, fpe) = (get("FPW"), get("FPE"));
@@ -163,7 +162,7 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         "run" => {
             let fix = "아래 [규칙]이 가리킨 코드를 고친다(eslint-disable 같은 주석으로 끄지 않는다). 잠긴 시험이 걸리거나 규칙이 틀렸으면 멈추고 알린다";
             // 바뀐 파일과 그것을 import하는 파일만(package.json 의 lint 스크립트와 같은 설정 · 경고 0).
-            let crate_dir = r.repo.path(&format!("crates/{m}"));
+            let crate_dir = r.repo.path(&r.repo.module_dir(m));
             let c = if whole {
                 npm().args(["run", "--silent", "lint"])
             } else {
@@ -276,7 +275,7 @@ fn e2e_step(r: &mut Run<'_>, m: &str, e2e: &str, specs: &str, fpe: &str, (w, wre
             let fix = format!(
                 "아래 실패한 시험을 본다(trace · 스크린샷: {t}/price-inha-e2e, 시연 서버 로그: {t}/price-inha-e2e-server.log). 잠긴 시험은 고치지 않고 화면 · 서버 코드를 고친다. 시험이 틀렸으면 멈추고 알린다. 다음 검사는 실패한 시험부터 다시 돈다(결정 21)"
             );
-            let build = r.cargo().args(["build", "-q", "-p", &package(m), "--bins"]).run_merged();
+            let build = r.cargo().args(["build", "-q", "-p", &r.repo.package(m), "--bins"]).run_merged();
             let key = if e2e == "all" { "*".to_string() } else { specs.join(" ") };
             let o = if build.ok() { super::rerun::e2e(r, m, (w, wrel), &sel, &key) } else { build };
             if r.show(&label, Some(&fix), &o) {
@@ -321,7 +320,12 @@ mod tests {
         if std::env::var("PI_SELFTEST").as_deref() != Ok("1") {
             return;
         }
-        let w = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/server/web");
+        // 실행기를 품은 저장소에서 감지한 첫 화면 프로젝트(저장소 쪽 이름을 박지 않는다, 결정 40).
+        let me = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = me.ancestors().find(|d| d.join(".git").exists()).expect("git 저장소 안");
+        let p = crate::core::project::of(root);
+        let Some(w) = p.modules.keys().find_map(|m| p.web_dir(root, m)) else { return };
+        let w = root.join(w);
         assert!(web_deps(&w).ok(), "화면 의존을 깔지 못함");
         let empty = std::env::temp_dir().join(format!("pi-no-browsers-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&empty);

@@ -4,7 +4,6 @@
 use super::Run;
 use crate::check::cargo_tests;
 use crate::flow::affected::Plan;
-use crate::model::package;
 
 /// 시험 코드 clippy 인자(시험에서는 unwrap · expect · panic · 문서 없음을 허락한다).
 /// 검사 2b(clippy 테스트)의 lint 인자. `task test`가 잠그기 전에도 같은 것을 쓴다.
@@ -22,14 +21,14 @@ pub const TEST_LINTS: [&str; 11] = [
     "missing_docs",
 ];
 
-fn pkgs(mods: &[String]) -> Vec<String> {
-    mods.iter().flat_map(|m| ["-p".to_string(), package(m)]).collect()
+fn pkgs(repo: &crate::core::Repo, mods: &[String]) -> Vec<String> {
+    mods.iter().flat_map(|m| ["-p".to_string(), repo.package(m)]).collect()
 }
 
 /// 1 모양 · 2 clippy · 3 테스트.
 pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
     if !picks.is_empty() {
-        let c = r.cargo().arg("fmt").args(pkgs(picks)).arg("--check");
+        let c = r.cargo().arg("fmt").args(pkgs(r.repo, picks)).arg("--check");
         r.run("1 모양 (cargo fmt)", &c);
     } else if p.get("FMT") == "done" {
         r.ok("1 모양 (cargo fmt) — 캐시");
@@ -47,8 +46,9 @@ pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
         });
         let mut ok = true;
         if !whole.is_empty() {
-            let a = r.cargo().arg("clippy").args(pkgs(&whole)).args(["--lib", "--bins", "--", "-D", "warnings"]);
-            let b = r.cargo().arg("clippy").args(pkgs(&whole)).arg("--tests").args(TEST_LINTS);
+            let a =
+                r.cargo().arg("clippy").args(pkgs(r.repo, &whole)).args(["--lib", "--bins", "--", "-D", "warnings"]);
+            let b = r.cargo().arg("clippy").args(pkgs(r.repo, &whole)).arg("--tests").args(TEST_LINTS);
             ok = r.run("2a clippy (실행 코드, 엄격)", &a) && r.run("2b clippy (테스트)", &b);
         }
         for m in &picked {
@@ -59,7 +59,7 @@ pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
             let c = r
                 .cargo()
                 .arg("clippy")
-                .args(pkgs(std::slice::from_ref(m)))
+                .args(pkgs(r.repo, std::slice::from_ref(m)))
                 .args(t.iter().flat_map(|x| ["--test".to_string(), x.clone()]))
                 .args(TEST_LINTS);
             ok = r.run(&format!("2b clippy (바뀐 시험 {}개만): {m}", t.len()), &c);

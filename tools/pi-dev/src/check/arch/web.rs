@@ -81,14 +81,13 @@ impl<'de> Deserialize<'de> for Package {
     }
 }
 
-/// `sorted(ROOT.glob("crates/*/web/package.json"))`.
+/// 모듈마다 감지한 화면 프로젝트의 `package.json`(경로 순, 결정 40).
 fn package_files(ctx: &Ctx) -> Vec<(String, std::path::PathBuf)> {
-    let Ok(rd) = std::fs::read_dir(ctx.root.join("crates")) else {
-        return Vec::new();
-    };
+    let proj = crate::core::project::of(&ctx.root);
     let mut out = Vec::new();
-    for e in rd.flatten() {
-        let p = e.path().join("web").join("package.json");
+    for m in proj.modules.keys() {
+        let Some(w) = proj.web_dir(&ctx.root, m) else { continue };
+        let p = ctx.root.join(w).join("package.json");
         if p.exists()
             && let Some(r) = py::rel(&ctx.root, &p)
         {
@@ -120,7 +119,8 @@ pub fn check(ctx: &mut Ctx) -> Result<(), String> {
                             "{sec} 의 {dep} 는 허용 목록([web] allowed)에 없는 새 화면 의존이다 — 새 바깥 의존은 사용자 승인으로만 더한다(QMIT 결정 8)"
                         ),
                         &format!(
-                            "{dep} 를 더하지 말고 멈춰 조정자에게 알린다. 조정자가 사용자 승인을 받아 tools/pi-dev/architecture.toml [web] allowed 에 더한다"
+                            "{dep} 를 더하지 말고 멈춰 조정자에게 알린다. 조정자가 사용자 승인을 받아 {} [web] allowed 에 더한다",
+                            ctx.rules_file()
                         ),
                     );
                 }

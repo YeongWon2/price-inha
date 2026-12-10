@@ -45,7 +45,6 @@ impl Sel<'_> {
     }
 }
 use crate::core::util;
-use crate::model;
 
 /// 주석 · 공백만 바뀐 파일을 알린다 — 그 크레이트는 시험을 돌지 않아도 clippy는 본다(결정 20).
 fn quiet_notes(p: &mut Plan, quiet: &BTreeMap<String, Vec<String>>) {
@@ -113,7 +112,7 @@ impl Ctx<'_> {
             }
         }
         self.stop_and_skips(p, &sel.missing, &why);
-        let mut fmt_parts = ids.get(root, &tree, &inputs(&["crates"], &fp::RUST_RUN));
+        let mut fmt_parts = ids.get(root, &tree, &inputs(&[self.repo.modules_parent()], &fp::rust_run()));
         fmt_parts.push(tools.version(root, &["rustfmt", "-V"]));
         let fmt_fp = util::digest(&fmt_parts);
         let fmt_at = cache.passed("fmt", &fmt_fp, None);
@@ -133,7 +132,7 @@ impl Ctx<'_> {
         self.install_unit(p, &mut ids, &tree, &cache);
         self.pidev_unit(p, &mut ids, &mut tools, &tree, &cache);
         let webs: Vec<String> =
-            d.existing.iter().filter(|m| model::web_dir(self.repo, m).is_some() && !wip.contains(m)).cloned().collect();
+            d.existing.iter().filter(|m| self.repo.web_dir(m).is_some() && !wip.contains(m)).cloned().collect();
         p.set("WEB_MODS", webs.join(" "));
         let mut env = Env { cache: &cache, ids: &mut ids, tools: &mut tools, tree: &tree, refs: &refs };
         for m in &webs {
@@ -184,7 +183,7 @@ impl Ctx<'_> {
         let changed = d
             .files
             .iter()
-            .filter(|f| f.starts_with("crates/") && f.ends_with(".rs") && !quiet.contains(f))
+            .filter(|f| self.repo.split_module(f).is_some() && f.ends_with(".rs") && !quiet.contains(f))
             .cloned()
             .collect();
         Sel { ms, changed, fwd: self.fwd, stale: BTreeMap::new(), missing: Vec::new() }
@@ -218,7 +217,7 @@ impl Ctx<'_> {
             return;
         }
         let root = &self.repo.root;
-        let ins = ["tools/pi-dev/src", "tools/pi-dev/tests", "tools/pi-dev/Cargo.toml", "tools/pi-dev/Cargo.lock"];
+        let ins = ["src", "tests", "Cargo.toml", "Cargo.lock"].map(crate::core::kit);
         let mut parts = ids.get(root, tree, &ins);
         parts.push(tools.version(root, &["rustc", "-vV"]));
         let f = util::digest(&parts);
@@ -341,7 +340,7 @@ impl Ctx<'_> {
     /// 크레이트 `m`의 시험 대상 전부(단위 · 통합).
     fn all_names(&self, m: &str) -> Vec<String> {
         let root = &self.repo.root;
-        let dir = root.join(model::module_dir(m));
+        let dir = root.join(self.repo.module_dir(m));
         let mut out: Vec<String> = Vec::new();
         if dir.join("src/lib.rs").is_file() {
             out.extend(["lib".to_string(), "doc".to_string()]);
@@ -366,9 +365,10 @@ impl Ctx<'_> {
                 }
             }
         };
-        let w = [format!("crates/{m}/web"), format!("crates/{m}/tests/web"), format!("crates/{m}/tests/e2e")];
-        let mut parts =
-            env.ids.get(root, env.tree, &inputs(&w.iter().map(String::as_str).collect::<Vec<_>>(), &fp::WEB_RUN));
+        let md = self.repo.module_dir(m);
+        let web = crate::core::wdir(&self.repo.root, m);
+        let w = [web, format!("{md}/tests/web"), format!("{md}/tests/e2e")];
+        let mut parts = env.ids.get(root, env.tree, &inputs(&w, &fp::web_run()));
         parts.push(env.tools.version(root, &["node", "-v"]));
         let fpw = util::digest(&parts);
         let fpe = util::digest(&[fpw.clone(), self.rust_fp(env.ids, env.tools, env.tree, m, env.refs)]);
@@ -440,6 +440,6 @@ struct Env<'a> {
 }
 
 /// 경로들 + 그 검사의 명령을 만드는 검사기 파일.
-fn inputs(first: &[&str], run: &[&str]) -> Vec<String> {
-    first.iter().chain(run.iter()).map(|s| (*s).to_string()).collect()
+fn inputs(first: &[String], run: &[String]) -> Vec<String> {
+    first.iter().chain(run).cloned().collect()
 }

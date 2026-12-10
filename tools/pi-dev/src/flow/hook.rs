@@ -53,13 +53,17 @@ pub fn main(args: &[String]) -> i32 {
     0
 }
 
-/// 저장소 루트: `CLAUDE_PROJECT_DIR` 또는 훅 입력의 `cwd`에서 위로 `tools/pi-dev/graph.toml`이 있는 곳.
+/// 저장소 루트: `CLAUDE_PROJECT_DIR` 또는 훅 입력의 `cwd`에서 위로 약속 파일(`workflow/project.toml`)이 있는 곳,
+/// 없으면 `.git`이 있는 곳(결정 40).
 fn find_root(v: &Value) -> Option<PathBuf> {
     let start = std::env::var("PI_ROOT")
         .ok()
         .or_else(|| std::env::var("CLAUDE_PROJECT_DIR").ok())
         .or_else(|| v.get("cwd").and_then(Value::as_str).map(str::to_string))?;
-    Path::new(&start).ancestors().find(|d| d.join(crate::core::GRAPH_TOML).is_file()).map(Path::to_path_buf)
+    let up = || Path::new(&start).ancestors();
+    up().find(|d| d.join(crate::core::project::PROJECT_TOML).is_file())
+        .or_else(|| up().find(|d| d.join(".git").exists()))
+        .map(Path::to_path_buf)
 }
 
 fn tasks(repo: &Repo) -> Vec<(TaskView, Option<SystemTime>)> {
@@ -83,7 +87,7 @@ fn tasks(repo: &Repo) -> Vec<(TaskView, Option<SystemTime>)> {
 /// 장부를 채운 뒤 `crates/<m>/tests/` 아래 파일을 고쳤는가.
 fn tests_started(repo: &Repo, m: &str, since: Option<SystemTime>) -> bool {
     let Some(since) = since else { return false };
-    let mut stack = vec![repo.path(&format!("crates/{m}/tests"))];
+    let mut stack = vec![repo.path(&format!("{}/tests", repo.module_dir(m)))];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
             let p = e.path();
@@ -176,7 +180,7 @@ fn pre_edit(repo: &Repo, v: &Value) {
     let input = v.get("tool_input").cloned().unwrap_or(Value::Null);
     for file in edited_files(&input) {
         let Some(rel) = rel_path(&repo.root, &file) else { continue };
-        let module = rel.strip_prefix("crates/").and_then(|r| r.split('/').next()).map(str::to_string);
+        let module = repo.split_module(&rel).map(|(m, _)| m);
         let Some(c) = ctx(repo, v, module.as_deref()) else { return };
         if let Some(b) = order::judge(&c, &Act::Edit(rel)) {
             deny(repo, Some(b));
@@ -204,7 +208,7 @@ fn stale(repo: &Repo) -> bool {
     let Some(exe) = std::env::current_exe().ok().and_then(|p| p.metadata().ok()).and_then(|m| m.modified().ok()) else {
         return false;
     };
-    let mut stack = vec![repo.path("tools/pi-dev/src")];
+    let mut stack = vec![repo.path(&crate::core::kit("src"))];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
             let p = e.path();
@@ -301,7 +305,7 @@ fn session(repo: &Repo, prompt: bool) {
     let next = tv.iter().flat_map(|t| &t.pending).find(|(_, _, l)| !l).map_or_else(
         || {
             if tv.is_empty() {
-                "모듈 코드(crates/) 변경은 `cargo pi task new <YYYY-MM-DD-이름> --module <모듈>`로 연다(사람 동의 뒤 `task fill`) — 모듈 밖(tools/pi-dev · 루트 설정)은 작업 문서 없이, 잘못 연 틀은 `cargo pi task drop <id>`".to_string()
+                "모듈 코드 변경은 `cargo pi task new <YYYY-MM-DD-이름> --module <모듈>`로 연다(사람 동의 뒤 `task fill`) — 모듈 밖(실행기 · 루트 설정)은 작업 문서 없이, 잘못 연 틀은 `cargo pi task drop <id>`".to_string()
             } else {
                 "남은 일의 시험이 모두 잠겼다 — 구현 뒤 `cargo pi task done <번호>`, 다 끝나면 `cargo pi verify --affected`"
                     .to_string()
@@ -309,7 +313,7 @@ fn session(repo: &Repo, prompt: bool) {
         },
         |(id, m, _)| format!("{id} ({m}) 시험 먼저 — `cargo pi task test {id} <시험 파일>`"),
     );
-    println!("가격인하 실행기: {work}");
+    println!("{} 실행기: {work}", repo.project().name);
     if prompt {
         println!("요청 종류: 조사 · 질문이면 작업을 열지 않고 근거를 붙여 답한다. 다음: {next}");
     } else {
