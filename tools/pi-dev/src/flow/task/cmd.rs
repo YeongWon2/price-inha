@@ -18,14 +18,14 @@ pub(super) const COAUTHOR: &str = "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct State {
     #[serde(default)]
-    tests: BTreeMap<String, Locked>,
+    pub(super) tests: BTreeMap<String, Locked>,
     #[serde(default)]
     pub(super) moved: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Locked {
-    file: String,
+pub(super) struct Locked {
+    pub(super) file: String,
     module: String,
     lock: bool,
     at: String,
@@ -94,7 +94,7 @@ pub fn load_progress(t: &TaskPaths) -> Result<Progress, String> {
     })
 }
 
-fn save_progress(t: &TaskPaths, p: &Progress) -> Result<(), String> {
+pub(super) fn save_progress(t: &TaskPaths, p: &Progress) -> Result<(), String> {
     util::write(&t.progress, &p.render())
 }
 
@@ -301,7 +301,7 @@ pub fn test(repo: &Repo, mut a: Args) -> R {
     let (t, p) = task_of_item(repo, &id, relock)?;
     if !relock && load_state(&t).tests.contains_key(&id) {
         return Err(format!(
-            "{id}: 이미 잠근 시험이에요 — 지문을 덮어쓰지 않아요. 시험이 틀렸으면 멈추고 사람에게 알려요(사람만: --relock)"
+            "{id}: 이미 잠근 시험이에요 — 지문을 덮어쓰지 않아요. 시험이 틀렸으면 `cargo pi task unlock <시험 파일> --why \"<까닭>\"`로 풀고 고쳐 다시 잠가요"
         ));
     }
     let module = p.module_of_any(&id).unwrap_or_default();

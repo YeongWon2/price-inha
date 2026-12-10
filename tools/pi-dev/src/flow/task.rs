@@ -3,6 +3,7 @@
 mod cmd;
 mod lock;
 mod promote;
+mod unlock;
 pub use cmd::{load_progress, locked_ids, locked_tests};
 pub use lock::lock_holds;
 pub mod progress;
@@ -18,6 +19,7 @@ cargo pi task new <id> --module <모듈>[,…]      스펙 틀 만들기 — 모
 cargo pi task check [<id>]                     스펙 · 장부 판정
 cargo pi task fill <id> [--reset]              사람 동의 뒤 스펙 작업내용 → 남은 일
 cargo pi task test <번호> <시험 파일> [--lock]  시험이 실패함을 증명하고 잠금(--lock: 지금 통과, 사람만: --relock)
+cargo pi task unlock <시험 파일> --why \"<까닭>\"  틀린 잠긴 시험의 잠금 풀기(남은 일만, 까닭은 장부에) → 고쳐 다시 task test
 cargo pi task done <번호>                      시험이 통과하면 완료로
 cargo pi task add \"<문장>\" --module <모듈> [--after <번호> | --first]
 cargo pi task note \"<글>\" [--decision]        확인요청에 남길 것(--decision: 약속과 결정)
@@ -82,6 +84,7 @@ pub fn run(repo: &Repo, mut args: Args) -> i32 {
         "fill" => cmd::fill(repo, args),
         "test" => cmd::test(repo, args),
         "done" => cmd::done(repo, args),
+        "unlock" => unlock::unlock(repo, args),
         "add" => cmd::add(repo, args),
         "note" | "edit-note" | "remove-note" => cmd::note(repo, &sub, args),
         "move" => promote::move_out(repo, args),

@@ -137,8 +137,8 @@ fn edit(c: &Ctx, p: &str) -> Option<Block> {
     if let Some((_, by)) = c.locked_files.iter().find(|(f, _)| f == p) {
         return Some(Block::new(
             "order-tests-locked",
-            format!("{p} 는 {by} 이 잠근 시험이다(AGENTS 3) — 시험이 틀렸으면 멈추고 사람에게 알린다"),
-            "사람이 정하면 그 작업을 닫거나(cargo pi task close) 새 작업으로 시험을 바꾼다",
+            format!("{p} 는 {by} 이 잠근 시험이다(AGENTS 3)"),
+            "시험이 틀렸으면 cargo pi task unlock <시험 파일> --why \"<까닭>\" 로 풀고 고친 뒤 task test 로 다시 잠근다",
         ));
     }
     let (m, tail) = module_of(&c.graph, p)?;
@@ -417,7 +417,7 @@ fn bash(c: &Ctx, cmd: &str) -> Option<Block> {
                 return Some(Block::new(
                     "order-relock",
                     "잠근 시험을 다시 잠그는 --relock 은 사람만 쓴다(AGENTS 3)",
-                    "시험이 틀렸으면 멈추고 사람에게 알린다",
+                    "시험이 틀렸으면 cargo pi task unlock <시험 파일> --why \"<까닭>\" 로 풀고 고쳐 task test 로 다시 잠근다",
                 ));
             }
             if wide_verify(seg) {
