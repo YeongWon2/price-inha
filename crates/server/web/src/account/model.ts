@@ -2,12 +2,21 @@
 // 그릴 글 · 값으로 바꾸는 순수 함수. DOM을 만지지 않는다(그리기는 view.ts, 서버 부르기는 screen.ts).
 // 금액은 그 통화의 돈 모양(원 `100,000원` · 달러 `$1,234.50`), 퍼센트는 소수 둘째 자리까지다.
 
-// 계좌 응답 형은 서버 구조체에서 만든 파일을 쓴다(결정 42 · 작업 2026-12-11-account-types).
-import type { AccountReply, Trend } from "../api/types.gen";
-export type { AccountReply, CashLine, EquityLine, HoldingLine, Trend } from "../api/types.gen";
+// 계좌 · 팀 상태 응답 형은 서버 구조체에서 만든 파일을 쓴다(결정 42 · 작업 2026-12-11-account-types · 2026-12-11-team-types).
+import type { AccountReply, TeamReply, TeamStateName, Trend } from "../api/types.gen";
+export type {
+  AccountReply,
+  CashLine,
+  DayPlanName,
+  EquityLine,
+  HoldingLine,
+  StopCauseName,
+  TeamReply,
+  Trend,
+} from "../api/types.gen";
 
-/** 팀 상태 글자(`GET /api/team`의 `state`, 서버 그대로). */
-export type TeamState = "operating" | "resting" | "daily_limit_halt" | "anomaly_halt" | "full_stop";
+/** 팀 상태 글자(`GET /api/team`의 `state`, 서버가 정한 글자). */
+export type TeamState = TeamStateName;
 
 /** 팀 상태 → 화면 글(F1-6). */
 export const TEAM_STATE_TEXT: Readonly<Record<TeamState, string>> = {
@@ -43,15 +52,6 @@ export const REFRESH_MS = 10_000;
 
 /** `/ws`에서 이 종류의 이벤트를 받으면 팀 상태와 계좌를 다시 읽는다(하루 시작 · 마감 · 오늘 판단). */
 export const REFRESH_KINDS: readonly string[] = ["day_start", "day_close", "day_plan"];
-
-/** `GET /api/team`. `plan` · `reason`은 오늘 팀장이 정한 것(없으면 없음). */
-export interface TeamReply {
-  state: string;
-  plan: "trade" | "rest" | null;
-  reason: string | null;
-  /** (server 40차) 전체 정지면 그 정지의 사유(`"owner_stop"` 내가 정지 · `"max_loss"` 최대 손실). 없으면 없음. */
-  stop_cause?: string | null;
-}
 
 /** 보유 표의 줄 하나(그릴 글). `trend`는 평가 손익의 오름내림(모르면 없음). */
 export interface HoldingRow {
@@ -164,11 +164,6 @@ export function restReason(team: TeamReply): string | null {
   return reason === "" ? null : reason;
 }
 
-/** "다시 시작" 단추를 보이는가: 전체 정지일 때만(R3-3 · R14-1). */
-export function canRestart(state: string): boolean {
-  return state === "full_stop";
-}
-
 /**
  * 돈 모양: 원은 세 자리마다 쉼표 + "원"(`"100000"` → `"100,000원"`), 달러는 "$" + 세 자리 쉼표 + 소수 둘째 자리
  * (`"1234.5"` → `"$1,234.50"`). 음수는 앞에 "-"(`"-5000"` → `"-5,000원"`, `"-12"` → `"-$12.00"`). 없음은 [`NONE_TEXT`].
@@ -266,14 +261,6 @@ export function restartText(result: RestartResult): string {
     case "refused":
       return `다시 시작하지 못했어요 — ${result.reason}`;
   }
-}
-
-/**
- * "전체 정지" 단추를 보이는가(server 40차 2번): 전체 정지가 아닌 모든 상태(모르는 글자 포함)에서 보이고, 이미 전체
- * 정지면 보이지 않는다(그때는 지금의 "다시 시작"만 보인다 — [`canRestart`]).
- */
-export function canStop(state: string): boolean {
-  return state !== "full_stop";
 }
 
 /**

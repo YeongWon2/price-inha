@@ -2,9 +2,18 @@
 // 오름내림 · 낙폭 비율은 서버가 계산해 보낸다(작업 2026-12-11-account-types) — 따로 주지 않으면 서버와 같은 셈으로 채운다.
 import type { AccountReply, HoldingLine, TeamReply, Trend } from "../../web/src/account/model";
 
-/** 팀 상태 응답. */
+/** 팀 상태 응답. 단추 판정은 서버와 같은 판정으로 채운다(작업 2026-12-11-team-types: 전체 정지만 다시 시작, 그 밖은 정지). */
 export function team(state: string, plan: TeamReply["plan"] = null, reason: string | null = null): TeamReply {
-  return { state, plan, reason };
+  const full_stop = state === "full_stop";
+  return {
+    state: state as TeamReply["state"],
+    plan,
+    reason,
+    notice: null,
+    stop_cause: null,
+    can_stop: !full_stop,
+    can_restart: full_stop,
+  };
 }
 
 /** 십진수 글자의 오름내림(서버 `Trend::of`와 같은 판정). */

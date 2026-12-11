@@ -8,9 +8,11 @@ use chrono::{DateTime, NaiveDate, Utc};
 use pi_market::Quote;
 use pi_rules::{Book, StopContext, StopTransition, TeamStatus, evaluate_stops};
 use pi_store::{TeamCause, TeamState};
+use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
+use ts_rs::TS;
 
 use super::base::{Claim, exec_text, lock, millis};
 use super::{
@@ -44,6 +46,74 @@ pub(super) fn status(state: TeamState) -> TeamStatus {
         TeamState::AnomalyHalt => TeamStatus::AnomalyHalt,
         TeamState::FullStop => TeamStatus::FullStop,
     }
+}
+
+/// 팀 상태 글자(작업 2026-12-11-team-types). 경로들의 글자와 같다([`team_word`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(rename = "TeamStateName")]
+pub(crate) enum TeamStateName {
+    /// 운영중.
+    Operating,
+    /// 쉬는 중.
+    Resting,
+    /// 하루 한도 멈춤.
+    DailyLimitHalt,
+    /// 이상 멈춤.
+    AnomalyHalt,
+    /// 전체 정지.
+    FullStop,
+}
+
+impl From<TeamState> for TeamStateName {
+    fn from(state: TeamState) -> Self {
+        match state {
+            TeamState::Operating => TeamStateName::Operating,
+            TeamState::Resting => TeamStateName::Resting,
+            TeamState::DailyLimitHalt => TeamStateName::DailyLimitHalt,
+            TeamState::AnomalyHalt => TeamStateName::AnomalyHalt,
+            TeamState::FullStop => TeamStateName::FullStop,
+        }
+    }
+}
+
+/// 팀장이 정한 오늘 할 일 글자.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DayPlanName {
+    /// 오늘은 매매한다.
+    Trade,
+    /// 오늘은 쉰다.
+    Rest,
+}
+
+/// (40차) 전체 정지의 사유 글자.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum StopCauseName {
+    /// 사람이 내린 정지.
+    OwnerStop,
+    /// 최대 손실 정지.
+    MaxLoss,
+}
+
+/// 팀 상태 응답([`super::TEAM_PATH`]). 단추 판정(`can_stop` · `can_restart`)도 서버가 정한다.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TeamReply {
+    /// 팀 상태.
+    state: TeamStateName,
+    /// 오늘 정한 할 일(정한 것이 없으면 없음).
+    plan: Option<DayPlanName>,
+    /// 오늘 쉬는 이유.
+    reason: Option<String>,
+    /// 사는 주문이 나가지 않는 까닭 안내.
+    notice: Option<String>,
+    /// 전체 정지의 사유.
+    stop_cause: Option<StopCauseName>,
+    /// "전체 정지"를 누를 수 있는가.
+    can_stop: bool,
+    /// "다시 시작"을 누를 수 있는가.
+    can_restart: bool,
 }
 
 /// 팀 상태 글자.
@@ -314,43 +384,45 @@ impl Trading {
     }
 
     /// 팀 상태 화면 값([`super::TEAM_PATH`]).
-    pub(super) fn view(&self) -> Result<Value, TradingError> {
+    pub(super) fn view(&self) -> Result<TeamReply, TradingError> {
         let state = self.store.team_state()?;
         let today = self.date_of(self.clock.now());
         let (plan, reason) = match &lock(&self.days).plan {
-            Some((date, DayPlan::Trade)) if *date == today => (json!("trade"), Value::Null),
+            Some((date, DayPlan::Trade)) if *date == today => (Some(DayPlanName::Trade), None),
             Some((date, DayPlan::Rest { reason })) if *date == today => {
-                (json!("rest"), json!(reason))
+                (Some(DayPlanName::Rest), Some(reason.clone()))
             }
-            _ => (Value::Null, Value::Null),
+            _ => (None, None),
         };
-        let notice = self.template_notice();
-        let stop_cause = self.stop_cause(state)?;
-        Ok(json!({
-            "state": team_word(state),
-            "plan": plan,
-            "reason": reason,
-            "notice": notice,
-            "stop_cause": stop_cause,
-        }))
+        let full_stop = state == TeamState::FullStop;
+        Ok(TeamReply {
+            state: state.into(),
+            plan,
+            reason,
+            notice: self.template_notice().map(str::to_owned),
+            stop_cause: self.stop_cause(state)?,
+            // 전체 정지만 다시 시작할 수 있고(C8), 전체 정지가 아니면 사람이 전체 정지할 수 있다(40차 1번).
+            can_stop: !full_stop,
+            can_restart: full_stop,
+        })
     }
 
-    /// (40차) 전체 정지면 그 정지의 사유 글자(`"owner_stop"` 내가 정지 · `"max_loss"` 최대 손실), 아니면 없음.
+    /// (40차) 전체 정지면 그 정지의 사유(내가 정지 · 최대 손실), 아니면 없음.
     /// 계좌 화면이 지금의 정지 안내에 "내가 정지했다"는 줄을 덧붙이는 데 쓴다.
-    fn stop_cause(&self, state: TeamState) -> Result<Value, TradingError> {
+    fn stop_cause(&self, state: TeamState) -> Result<Option<StopCauseName>, TradingError> {
         if state != TeamState::FullStop {
-            return Ok(Value::Null);
+            return Ok(None);
         }
         let history = self.store.team_history()?;
         let cause = history
             .iter()
             .rev()
             .find(|record| record.to == TeamState::FullStop)
-            .map(|record| match record.cause {
-                TeamCause::OwnerStop => json!("owner_stop"),
-                TeamCause::MaxLoss => json!("max_loss"),
-                _ => Value::Null,
+            .and_then(|record| match record.cause {
+                TeamCause::OwnerStop => Some(StopCauseName::OwnerStop),
+                TeamCause::MaxLoss => Some(StopCauseName::MaxLoss),
+                _ => None,
             });
-        Ok(cause.unwrap_or(Value::Null))
+        Ok(cause)
     }
 }

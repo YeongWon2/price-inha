@@ -1,6 +1,6 @@
 // 계좌 화면의 "전체 정지" 단추(server 40차 2번 · 결정 25 · F4 · R14-1 · V85)를 jsdom에 띄운다(가짜 fetch · 가짜
 // WebSocket): 전체 정지가 아니면 단추가 있고 전체 정지면 단추 없이 "다시 시작"만, 확인 한 번(STOP_CONFIRM) 뒤에만
-// `POST /api/team/stop`을 보냄, 결과 줄과 다시 읽기, 실패면 오류 줄(409 · 500 · 못 보냄), 화면 모델(canStop ·
+// `POST /api/team/stop`을 보냄, 결과 줄과 다시 읽기, 실패면 오류 줄(409 · 500 · 못 보냄), 화면 모델(
 // stopResult · stopText), 경로 표.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { confirmAction } from "../../web/src/ui/dialog";
@@ -13,8 +13,6 @@ import {
   RESTART_CONFIRM,
   STOP_CONFIRM,
   STOP_LABEL,
-  canRestart,
-  canStop,
   stopResult,
   stopText,
   teamStateText,
@@ -207,15 +205,6 @@ describe("계좌 화면 · 전체 정지 단추", () => {
 });
 
 describe("계좌 화면 · 전체 정지 모델", () => {
-  it("정지 단추는 전체 정지가 아닌 상태에서만, 다시 시작은 전체 정지에서만", () => {
-    // 검증: V85 R14-1
-    for (const state of ["operating", "resting", "daily_limit_halt", "anomaly_halt", "unknown_state"]) {
-      expect(canStop(state), state).toBe(true);
-    }
-    expect(canStop("full_stop")).toBe(false);
-    expect(canRestart("full_stop")).toBe(true);
-  });
-
   it("정지 응답을 결과와 글로 읽는다", () => {
     // 검증: V85 E4
     expect(stopResult(200, { state: "full_stop" })).toEqual({ kind: "stopped", state: "full_stop" });

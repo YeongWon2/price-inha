@@ -99,10 +99,6 @@ function restReason(team) {
 	const reason = team.reason.trim();
 	return reason === "" ? null : reason;
 }
-/** "다시 시작" 단추를 보이는가: 전체 정지일 때만(R3-3 · R14-1). */
-function canRestart(state) {
-	return state === "full_stop";
-}
 /**
 * 돈 모양: 원은 세 자리마다 쉼표 + "원"(`"100000"` → `"100,000원"`), 달러는 "$" + 세 자리 쉼표 + 소수 둘째 자리
 * (`"1234.5"` → `"$1,234.50"`). 음수는 앞에 "-"(`"-5000"` → `"-5,000원"`, `"-12"` → `"-$12.00"`). 없음은 [`NONE_TEXT`].
@@ -208,13 +204,6 @@ function restartText(result) {
 	}
 }
 /**
-* "전체 정지" 단추를 보이는가(server 40차 2번): 전체 정지가 아닌 모든 상태(모르는 글자 포함)에서 보이고, 이미 전체
-* 정지면 보이지 않는다(그때는 지금의 "다시 시작"만 보인다 — [`canRestart`]).
-*/
-function canStop(state) {
-	return state !== "full_stop";
-}
-/**
 * 전체 정지 응답을 결과로 읽는다(server 40차 1 · 2번):
 * - 200 `{"state"}` → 정지됨(바뀐 상태 글자).
 * - 409 `{"error": "already_stopped"}` → 거절, 이유 "이미 전체 정지입니다".
@@ -295,7 +284,7 @@ function renderTeam(team, onRestart, onStop) {
 		line.append(el("span", "acc-label", "쉬는 이유"), el("span", "", reason));
 		node.append(line);
 	}
-	if (canRestart(team.state)) {
+	if (team.can_restart) {
 		const stop = el("div", "acc-stop");
 		const restart = button("다시 시작", "accent");
 		restart.dataset.action = "restart";
@@ -305,13 +294,13 @@ function renderTeam(team, onRestart, onStop) {
 		if (owner) why.dataset.role = "owner-stop";
 		stop.append(why, restart);
 		node.append(stop);
-	} else if (onStop && canStop(team.state)) node.append(renderStop(onStop));
+	} else if (onStop && team.can_stop) node.append(renderStop(onStop));
 	return node;
 }
 /**
 * (server 40차 2번) 전체 정지 자리(`data-role="stop"`): 위험 단추 모양의 `button[data-action="stop"]`(글
-* `STOP_LABEL`). 단추를 누르면 `onStop`을 부른다. 팀 상태 카드([`renderTeam`])가 `canStop(state)`일 때만 단다 —
-* 이미 전체 정지면 이 자리 없이 지금의 "다시 시작"만 보인다.
+* `STOP_LABEL`). 단추를 누르면 `onStop`을 부른다. 팀 상태 카드([`renderTeam`])가 서버 판정 `can_stop`일 때만 단다 —
+* 다시 시작할 수 있으면(`can_restart`) 이 자리 없이 지금의 "다시 시작"만 보인다.
 */
 function renderStop(onStop) {
 	const node = el("div", "acc-stop-action");

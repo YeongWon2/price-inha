@@ -8,7 +8,6 @@ import {
   REFRESH_KINDS,
   REFRESH_MS,
   TEAM_STATE_TEXT,
-  canRestart,
   holdingRows,
   moneyText,
   percentText,
@@ -54,14 +53,6 @@ describe("팀 상태", () => {
     expect(restReason(team("operating", "trade"))).toBeNull();
     expect(restReason(team("resting"))).toBeNull();
     expect(restReason(team("resting", "rest", null))).toBeNull();
-  });
-
-  it("다시 시작 단추는 전체 정지일 때만 보인다(사람만 다시 시작한다)", () => {
-    // 검증: V85 R3-3 R14-1
-    expect(canRestart("full_stop")).toBe(true);
-    for (const state of ["operating", "resting", "daily_limit_halt", "anomaly_halt", "flying"]) {
-      expect(canRestart(state), state).toBe(false);
-    }
   });
 });
 

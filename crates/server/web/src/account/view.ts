@@ -9,8 +9,6 @@ import {
   OWNER_STOP_TEXT,
   PAPER_NOTICE,
   STOP_LABEL,
-  canRestart,
-  canStop,
   holdingRows,
   moneyText,
   percentText,
@@ -66,7 +64,8 @@ export function renderTeam(team: TeamReply, onRestart: () => void, onStop?: () =
     node.append(line);
   }
 
-  if (canRestart(team.state)) {
+  // (작업 2026-12-11-team-types) 단추를 띄울지는 서버 판정(`can_restart` · `can_stop`)만 따른다.
+  if (team.can_restart) {
     const stop = el("div", "acc-stop");
     const restart = button("다시 시작", "accent");
     restart.dataset.action = "restart";
@@ -77,7 +76,7 @@ export function renderTeam(team: TeamReply, onRestart: () => void, onStop?: () =
     if (owner) why.dataset.role = "owner-stop";
     stop.append(why, restart);
     node.append(stop);
-  } else if (onStop && canStop(team.state)) {
+  } else if (onStop && team.can_stop) {
     node.append(renderStop(onStop));
   }
   return node;
@@ -85,8 +84,8 @@ export function renderTeam(team: TeamReply, onRestart: () => void, onStop?: () =
 
 /**
  * (server 40차 2번) 전체 정지 자리(`data-role="stop"`): 위험 단추 모양의 `button[data-action="stop"]`(글
- * `STOP_LABEL`). 단추를 누르면 `onStop`을 부른다. 팀 상태 카드([`renderTeam`])가 `canStop(state)`일 때만 단다 —
- * 이미 전체 정지면 이 자리 없이 지금의 "다시 시작"만 보인다.
+ * `STOP_LABEL`). 단추를 누르면 `onStop`을 부른다. 팀 상태 카드([`renderTeam`])가 서버 판정 `can_stop`일 때만 단다 —
+ * 다시 시작할 수 있으면(`can_restart`) 이 자리 없이 지금의 "다시 시작"만 보인다.
  */
 export function renderStop(onStop: () => void): HTMLElement {
   const node = el("div", "acc-stop-action");

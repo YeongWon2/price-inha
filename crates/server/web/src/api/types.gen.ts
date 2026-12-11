@@ -248,3 +248,39 @@ current: number | null,
  * 모든 템플릿(번호 차례).
  */
 templates: Array<TemplateEntry>, };
+
+export type TeamStateName = "operating" | "resting" | "daily_limit_halt" | "anomaly_halt" | "full_stop";
+
+export type DayPlanName = "trade" | "rest";
+
+export type StopCauseName = "owner_stop" | "max_loss";
+
+export type TeamReply = {
+/**
+ * 팀 상태.
+ */
+state: TeamStateName,
+/**
+ * 오늘 정한 할 일(정한 것이 없으면 없음).
+ */
+plan: DayPlanName | null,
+/**
+ * 오늘 쉬는 이유.
+ */
+reason: string | null,
+/**
+ * 사는 주문이 나가지 않는 까닭 안내.
+ */
+notice: string | null,
+/**
+ * 전체 정지의 사유.
+ */
+stop_cause: StopCauseName | null,
+/**
+ * "전체 정지"를 누를 수 있는가.
+ */
+can_stop: boolean,
+/**
+ * "다시 시작"을 누를 수 있는가.
+ */
+can_restart: boolean, };

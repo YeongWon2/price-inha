@@ -6,7 +6,15 @@ import type { TeamReply } from "../../web/src/account/model";
 import { renderTeam } from "../../web/src/account/view";
 
 function stopped(stop_cause: string | null | undefined): TeamReply {
-  return { state: "full_stop", plan: null, reason: null, stop_cause };
+  return {
+    state: "full_stop",
+    plan: null,
+    reason: null,
+    notice: null,
+    stop_cause: stop_cause as TeamReply["stop_cause"],
+    can_stop: false,
+    can_restart: true,
+  };
 }
 
 /** 팀 카드를 그려 붙인다. */
