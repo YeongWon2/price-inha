@@ -5,19 +5,13 @@ import "../ui/parts.css";
 import "../ui/choice.css";
 import "./phone.css";
 import { API, SCREEN_ROOTS, approvalPath, decidePath, type Verb } from "../paths";
+import type { ApprovalCard, NoticeLine, PushKey } from "../api/types.gen";
 import { renderApprovalExtras } from "../ui/approval-extras";
 
 // 공통 메뉴(server 26차 3번): 폰 화면은 메뉴 항목이 아니라 지금 화면 표시가 없다.
 mountMenu(document.getElementById("menu"), "phone");
 
 const OFFICE_PATH = SCREEN_ROOTS.office;
-
-interface Notice {
-  seq: number;
-  title: string;
-  body: string;
-  link?: string;
-}
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => document.querySelector(selector) as T;
 let lastSeq = 0;
@@ -67,7 +61,7 @@ async function enablePush(): Promise<void> {
       status.textContent = "알림 권한이 없어요.";
       return;
     }
-    const { key } = await getJson<{ key: string }>(API.pushKey);
+    const { key } = await getJson<PushKey>(API.pushKey);
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: base64UrlToBytes(key),
@@ -85,7 +79,7 @@ async function enablePush(): Promise<void> {
   }
 }
 
-function addNotice(notice: Notice): void {
+function addNotice(notice: NoticeLine): void {
   const item = document.createElement("li");
   item.dataset.seq = String(notice.seq);
   const title = document.createElement("strong");
@@ -103,7 +97,7 @@ function addNotice(notice: Notice): void {
 
 async function loadNotices(): Promise<void> {
   try {
-    const list = await getJson<Notice[]>(API.notices + "?after=" + lastSeq + "&max=50");
+    const list = await getJson<NoticeLine[]>(API.notices + "?after=" + lastSeq + "&max=50");
     for (const notice of list) {
       addNotice(notice);
       lastSeq = Math.max(lastSeq, notice.seq);
@@ -116,7 +110,7 @@ async function loadNotices(): Promise<void> {
 async function showApproval(id: string): Promise<void> {
   const card = $('[data-card="approval"]');
   try {
-    const approval = await getJson<{ fingerprint?: string; summary?: string }>(approvalPath(id));
+    const approval = await getJson<Partial<ApprovalCard>>(approvalPath(id));
     card.dataset.approvalId = id;
     card.dataset.fingerprint = approval.fingerprint || "";
     $part(card, "summary").textContent = approval.summary || "";
@@ -126,8 +120,8 @@ async function showApproval(id: string): Promise<void> {
     $part(card, "result").textContent = "";
     // 새 카드는 앞 카드의 보내는 중 표시를 이어받지 않는다(19차 5번).
     delete card.dataset.deciding;
-    // 결정 4번: 지문 앞 6자리를 보이기만 한다. 사용자가 치지 않는다.
-    (card.querySelector('[data-field="code"]') as HTMLInputElement).value = (approval.fingerprint || "").slice(0, 6);
+    // 결정 4번: 지문 앞 6자리를 보이기만 한다. 사용자가 치지 않는다. (server 90차) 서버가 준 짧은 코드 그대로.
+    (card.querySelector('[data-field="code"]') as HTMLInputElement).value = approval.short_code || "";
     setDecideButtons(card, false);
     card.hidden = false;
   } catch {

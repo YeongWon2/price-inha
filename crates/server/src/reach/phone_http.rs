@@ -1,5 +1,7 @@
 //! 폰 경로(세션이 있어야 열린다): 푸시 공개키 · 구독 · 알림 목록 · 승인 카드 · 승인/거절 · 하루 정리.
 //! 히스토리 화면의 경로(29차)도 같은 상태로 함께 끼운다([`super::history_http`]).
+//! (90차 · 결정 42) 푸시 키 · 알림 · 승인 카드 · 승인 결과 응답의 모양은 아래 구조체가 정하고, 화면 형 파일
+//! (`web/src/api/types.gen.ts`)도 여기서 만든다.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
@@ -12,7 +14,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use pi_notify::NewSubscription;
 use pi_store::Store;
+use serde::Serialize;
 use serde_json::{Value, json};
+use ts_rs::TS;
 use url::{Host, Url};
 
 use super::linked::Linked;
@@ -22,8 +26,66 @@ use super::{
     APPROVAL_DECIDE_PATH, APPROVAL_PATH, DAILY_SUMMARY_PATH, NOTICES_PATH, PUSH_KEY_PATH,
     PUSH_SUBSCRIBE_PATH, SUBSCRIBE_REFUSED,
 };
-use crate::trading::approval_status_word;
+use crate::trading::{ApprovalExtras, approval_status_word};
 use crate::{Crew, Trading};
+
+/// 푸시 공개키 응답.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct PushKey {
+    /// VAPID 공개키.
+    pub(crate) key: String,
+}
+
+/// 알림 목록의 한 줄.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct NoticeLine {
+    /// 알림 차례 번호(`after=`에 넘긴다).
+    #[ts(type = "number")]
+    pub(crate) seq: u64,
+    /// 알림 종류 이름.
+    pub(crate) kind: String,
+    pub(crate) title: String,
+    pub(crate) body: String,
+    /// 만든 시각(밀리초). 모르면 없음.
+    #[ts(type = "number | null")]
+    pub(crate) at: Option<i64>,
+    /// 누르면 열 주소.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) link: Option<String>,
+}
+
+/// 승인 카드(`GET /api/approvals/{id}`). 투표 수 · 한도 기록이 있는 요청이면 그 칸과 글이 더해진다.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct ApprovalCard {
+    pub(crate) number: String,
+    /// 요청 사유(비밀 값은 가린 글).
+    pub(crate) summary: String,
+    /// 승인 지문(보낼 때 그대로 돌려준다).
+    pub(crate) fingerprint: String,
+    /// 확인 칸에 보일 짧은 코드(지문 앞 6자).
+    pub(crate) short_code: String,
+    /// 상태 이름.
+    pub(crate) status: String,
+    #[serde(flatten)]
+    pub(crate) extras: ApprovalExtras,
+}
+
+/// 승인 · 거절 결과.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct DecideReply {
+    /// `"approved"` · `"rejected"`.
+    pub(crate) result: String,
+    /// 거절됐으면 그 까닭(승인됐으면 없음).
+    pub(crate) reason: Option<String>,
+}
+
+fn ok_json(value: &impl Serialize) -> Response {
+    match serde_json::to_value(value) {
+        Ok(body) => reply(StatusCode::OK, body),
+        Err(error) => internal_error(error),
+    }
+}
 
 /// 폰 경로의 상태.
 pub(crate) struct Phone {
@@ -86,10 +148,9 @@ fn inside(url: &Url) -> bool {
 }
 
 async fn push_key(State(phone): State<Arc<Phone>>) -> Response {
-    reply(
-        StatusCode::OK,
-        json!({ "key": phone.linked.notifier.vapid_public_key() }),
-    )
+    ok_json(&PushKey {
+        key: phone.linked.notifier.vapid_public_key(),
+    })
 }
 
 async fn subscribe(State(phone): State<Arc<Phone>>, body: Bytes) -> Response {
@@ -139,20 +200,18 @@ async fn notices(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -> 
     let max = usize::try_from(max).unwrap_or(50);
     match phone.linked.notifier.notices_after(after, max) {
         Ok(list) => {
-            let items: Vec<Value> = list
+            let items: Vec<NoticeLine> = list
                 .iter()
-                .map(|n| {
-                    let mut item = json!({
-                        "seq": n.seq, "kind": n.kind.name(), "title": n.title, "body": n.body,
-                        "at": n.at.map(|at| at.0),
-                    });
-                    if let Some(link) = &n.link {
-                        item["link"] = json!(link);
-                    }
-                    item
+                .map(|n| NoticeLine {
+                    seq: n.seq,
+                    kind: n.kind.name().to_string(),
+                    title: n.title.clone(),
+                    body: n.body.clone(),
+                    at: n.at.map(|at| at.0),
+                    link: n.link.clone(),
                 })
                 .collect();
-            reply(StatusCode::OK, Value::Array(items))
+            ok_json(&items)
         }
         Err(error) => internal_error(error),
     }
@@ -160,20 +219,15 @@ async fn notices(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -> 
 
 async fn approval(State(phone): State<Arc<Phone>>, Path(id): Path<String>) -> Response {
     match phone.trading.approval_view(&id) {
-        Ok(Some(view)) => reply(
-            StatusCode::OK,
-            // (50차 · C24) 요청의 summary에 든 투표 수 · 한도 기록을 더한다(지문은 그대로).
-            phone.trading.with_approval_extras(
-                view.number.as_str(),
-                json!({
-                    "number": view.number.as_str(),
-                    "summary": phone.shown_reason(&view.reason),
-                    "fingerprint": view.fingerprint.as_str(),
-                    "short_code": view.short_code,
-                    "status": approval_status_word(view.status),
-                }),
-            ),
-        ),
+        // (50차 · C24) 요청의 summary에 든 투표 수 · 한도 기록과 그 글을 더한다(지문은 그대로).
+        Ok(Some(view)) => ok_json(&ApprovalCard {
+            extras: phone.trading.extras_or_empty(view.number.as_str()),
+            number: view.number.as_str().to_string(),
+            summary: phone.shown_reason(&view.reason),
+            fingerprint: view.fingerprint.as_str().to_string(),
+            short_code: view.short_code,
+            status: approval_status_word(view.status).to_string(),
+        }),
         Ok(None) => refuse(StatusCode::NOT_FOUND, "not_found"),
         Err(error) => internal_error(error),
     }
@@ -201,10 +255,14 @@ async fn decide(
             } else {
                 StatusCode::OK
             };
-            reply(
-                status,
-                json!({ "result": result, "reason": answered.reason }),
-            )
+            let body = DecideReply {
+                result: result.to_string(),
+                reason: answered.reason.map(str::to_string),
+            };
+            match serde_json::to_value(&body) {
+                Ok(body) => reply(status, body),
+                Err(error) => internal_error(error),
+            }
         }
         Err(error) => internal_error(error),
     }

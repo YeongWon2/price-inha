@@ -48,7 +48,7 @@ mod office_bridge;
 mod office_gather;
 mod office_http;
 mod office_work;
-mod phone_http;
+pub(crate) mod phone_http;
 mod semantic;
 mod semantic_http;
 mod semantic_lan;

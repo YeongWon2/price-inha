@@ -564,3 +564,103 @@ votes_text: string,
  * 자료 이름을 " · "로 이은 글(겹친 이름은 한 번), 없으면 "없음".
  */
 sources_text: string, };
+
+export type PushKey = {
+/**
+ * VAPID 공개키.
+ */
+key: string, };
+
+export type NoticeLine = {
+/**
+ * 알림 차례 번호(`after=`에 넘긴다).
+ */
+seq: number,
+/**
+ * 알림 종류 이름.
+ */
+kind: string, title: string, body: string,
+/**
+ * 만든 시각(밀리초). 모르면 없음.
+ */
+at: number | null,
+/**
+ * 누르면 열 주소.
+ */
+link?: string, };
+
+export type ClampLine = {
+/**
+ * 한도의 영문 키.
+ */
+limit: string,
+/**
+ * 줄이기 전 수량.
+ */
+before: string,
+/**
+ * 줄인 뒤 수량.
+ */
+after: string,
+/**
+ * 사람이 읽는 사유(모르는 키면 키 그대로).
+ */
+reason: string,
+/**
+ * 화면에 보일 글("12주 → 9주(종목 비중 한도)").
+ */
+text: string, };
+
+export type ApprovalExtras = {
+/**
+ * 담당 투표 수.
+ */
+votes?: VoteCount,
+/**
+ * 투표 글("강세 n · 약세 n · 중립 n · 기권 n").
+ */
+votes_text?: string,
+/**
+ * 한도 적용 줄들(적용한 순서).
+ */
+clamps?: Array<ClampLine>, };
+
+export type ApprovalCard = { number: string,
+/**
+ * 요청 사유(비밀 값은 가린 글).
+ */
+summary: string,
+/**
+ * 승인 지문(보낼 때 그대로 돌려준다).
+ */
+fingerprint: string,
+/**
+ * 확인 칸에 보일 짧은 코드(지문 앞 6자).
+ */
+short_code: string,
+/**
+ * 상태 이름.
+ */
+status: string,
+/**
+ * 담당 투표 수.
+ */
+votes?: VoteCount,
+/**
+ * 투표 글("강세 n · 약세 n · 중립 n · 기권 n").
+ */
+votes_text?: string,
+/**
+ * 한도 적용 줄들(적용한 순서).
+ */
+clamps?: Array<ClampLine>, };
+
+export type DecideReply = {
+/**
+ * `"approved"` · `"rejected"`.
+ */
+result: string,
+/**
+ * 거절됐으면 그 까닭(승인됐으면 없음).
+ */
+reason: string | null, };

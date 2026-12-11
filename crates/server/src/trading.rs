@@ -78,6 +78,7 @@ pub(crate) use link::{
     ProposalHook, StuckStopHook, approval_agent, approval_state_word, approval_status_word,
 };
 pub(crate) use rules_config::{demo_sectors, load as load_rules_config};
+pub(crate) use shown::{ApprovalExtras, ClampLine};
 pub(crate) use templates::change_of;
 pub(crate) use templates::{
     TemplateNeedsApproval, TemplateSaveRefusal, TemplateSaveRefusalCode, TemplateSaved,

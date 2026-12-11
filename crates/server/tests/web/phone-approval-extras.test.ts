@@ -9,7 +9,8 @@ const FULL = "a1b2c3" + "d".repeat(58);
 const ID2 = "7c1e5b7d2468ace0f1b3d5c7e9a13f9a";
 const FULL2 = "e4f5a6" + "9".repeat(58);
 const VOTES = { bull: 4, bear: 0, neutral: 1, abstain: 1 };
-const CLAMPS = [{ limit: "symbol_weight", before: "12", after: "9", reason: "종목 비중 한도" }];
+const VOTES_TEXT = "강세 4 · 약세 0 · 중립 1 · 기권 1";
+const CLAMPS = [{ limit: "symbol_weight", before: "12", after: "9", reason: "종목 비중 한도", text: "12주 → 9주(종목 비중 한도)" }];
 
 let worker: EventTarget;
 let added: Array<[string, EventListenerOrEventListenerObject]> = [];
@@ -23,7 +24,7 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   const url = String(input);
   const method = (init?.method ?? "GET").toUpperCase();
   if (method === "GET" && url === approvalPath(ID)) {
-    return json(200, { number: ID, summary: "000660 · 금액 한도", fingerprint: FULL, status: "pending", votes: VOTES, clamps: CLAMPS });
+    return json(200, { number: ID, summary: "000660 · 금액 한도", fingerprint: FULL, status: "pending", votes: VOTES, votes_text: VOTES_TEXT, clamps: CLAMPS });
   }
   if (method === "GET" && url === approvalPath(ID2)) {
     return json(200, { number: ID2, summary: "035420 · 금액 한도", fingerprint: FULL2, status: "pending" });

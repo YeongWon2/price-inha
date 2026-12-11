@@ -112,7 +112,7 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   if (url.startsWith(API.notices)) return reply(200, []);
   if (url === API.dailySummary) return reply(200, { done: "매수 1건", pnl: "+1,000원", review: "잘했다" });
   if (method === "GET" && url === approvalPath(ID)) {
-    return reply(200, { number: ID, summary: "삼성전자 10주 사기", fingerprint: FULL, status: "pending" });
+    return reply(200, { number: ID, summary: "삼성전자 10주 사기", fingerprint: FULL, short_code: FULL.slice(0, 6), status: "pending" });
   }
   if (method === "POST") return reply(200, { status: "approved" });
   return reply(404, {});

@@ -1,5 +1,5 @@
 import { a as approvalPath, l as tradeBasisPath, n as API, o as decidePath, r as OFFICE_LOOK_PATHS, t as mountMenu } from "./menu-dso78g6e.js";
-import { t as renderApprovalExtras } from "./approval-extras-nqc3sg5q.js";
+import { t as renderApprovalExtras } from "./approval-extras-dk5754ta.js";
 import { t as choiceRow } from "./choice-ou9tvi3w.js";
 import { n as soundEnabled } from "./sound-pref-na97s7md.js";
 import { i as readBasisCard } from "./basis-card-dtqk8gwb.js";
@@ -4702,7 +4702,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-hwb693ml.js");
+		const { webglAvailable, createScene } = await import("./scene3d-acaohbaa.js");
 		return {
 			webglAvailable,
 			createScene

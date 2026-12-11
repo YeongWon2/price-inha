@@ -1,7 +1,7 @@
 import { a as approvalPath, i as SCREEN_ROOTS, n as API, o as decidePath, t as mountMenu } from "./menu-dso78g6e.js";
 /* empty css               */
 /* empty css                */
-import { t as renderApprovalExtras } from "./approval-extras-nqc3sg5q.js";
+import { t as renderApprovalExtras } from "./approval-extras-dk5754ta.js";
 // src/phone/main.ts
 mountMenu(document.getElementById("menu"), "phone");
 var OFFICE_PATH = SCREEN_ROOTS.office;
@@ -95,7 +95,7 @@ async function showApproval(id) {
 		$part(card, "fingerprint").textContent = approval.fingerprint || "";
 		$part(card, "result").textContent = "";
 		delete card.dataset.deciding;
-		card.querySelector("[data-field=\"code\"]").value = (approval.fingerprint || "").slice(0, 6);
+		card.querySelector("[data-field=\"code\"]").value = approval.short_code || "";
 		setDecideButtons(card, false);
 		card.hidden = false;
 	} catch {
