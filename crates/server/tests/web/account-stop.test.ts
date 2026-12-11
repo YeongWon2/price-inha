@@ -172,7 +172,7 @@ describe("계좌 화면 · 전체 정지 단추", () => {
   it("이미 전체 정지(409)면 오류 줄을 보이고 다시 읽는다", async () => {
     // 검증: V85 E4
     const main = await open(team("resting"), (fake) => {
-      fake.stopReply = { status: 409, body: { error: "already_stopped" } };
+      fake.stopReply = { status: 409, body: { error: "already_stopped", message: "이미 전체 정지예요" } };
     });
     vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
     const teamReads = server.count("GET", "/api/team");
@@ -211,7 +211,10 @@ describe("계좌 화면 · 전체 정지 모델", () => {
     expect(stopText(stopResult(200, { state: "full_stop" }))).toBe(
       `전체 정지했어요 — 지금 상태: ${teamStateText("full_stop")}`,
     );
-    expect(stopResult(409, { error: "already_stopped" })).toEqual({ kind: "refused", reason: "이미 전체 정지예요" });
+    expect(stopResult(409, { error: "already_stopped", message: "이미 전체 정지예요" })).toEqual({
+      kind: "refused",
+      reason: "이미 전체 정지예요",
+    });
     expect(stopResult(400, { error: "x", message: "까닭 글" })).toEqual({ kind: "refused", reason: "까닭 글" });
     expect(stopResult(500, { error: "internal" })).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });
     expect(stopResult(0, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });

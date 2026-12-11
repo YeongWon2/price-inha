@@ -11,16 +11,16 @@ use axum::http::StatusCode;
 use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use pi_store::TeamState;
 use serde_json::{Value, json};
 
-use super::day::{Restart, team_word};
+use super::day::{Restart, TeamActionReply, TeamRefusal, TeamRefusalCode};
 use super::templates::Refusal;
 use super::view::Stopped;
 use super::{
-    ACCOUNT_PATH, APPROVAL_ANSWER_PATH, RESTART_KEYS_REQUIRED, RESTART_NOT_STOPPED,
-    STOP_ALREADY_STOPPED, TEAM_PATH, TEAM_RESTART_PATH, TEAM_STOP_PATH, TEMPLATE_ADJUST_PATH,
-    TEMPLATE_NOT_LIVE, TEMPLATE_OVER_CAP, TEMPLATE_PATH, TEMPLATE_STOP_PATH, TEMPLATES_VIEW_PATH,
-    Trading,
+    ACCOUNT_PATH, APPROVAL_ANSWER_PATH, TEAM_PATH, TEAM_RESTART_PATH, TEAM_STOP_PATH,
+    TEMPLATE_ADJUST_PATH, TEMPLATE_NOT_LIVE, TEMPLATE_OVER_CAP, TEMPLATE_PATH, TEMPLATE_STOP_PATH,
+    TEMPLATES_VIEW_PATH, Trading,
 };
 use crate::TradingError;
 
@@ -75,25 +75,10 @@ async fn team(State(trading): State<Arc<Trading>>) -> Response {
 
 async fn restart(State(trading): State<Arc<Trading>>) -> Response {
     match trading.restart() {
-        Ok(Restart::Done(state)) => {
-            // 다시 시작해도 쓰는 템플릿이 멈춤이거나 없으면 사는 주문은 나가지 않는다: 까닭을 함께 알린다.
-            let mut body = json!({ "state": team_word(state) });
-            if let Some(notice) = trading.template_notice() {
-                body["notice"] = json!(notice);
-            }
-            reply(StatusCode::OK, body)
-        }
-        Ok(Restart::KeysRequired) => reply(
-            StatusCode::CONFLICT,
-            json!({
-                "error": RESTART_KEYS_REQUIRED,
-                "message": "증권사 키와 AI 키를 먼저 다시 등록해야 다시 시작할 수 있습니다",
-            }),
-        ),
-        Ok(Restart::NotStopped) => reply(
-            StatusCode::CONFLICT,
-            json!({ "error": RESTART_NOT_STOPPED }),
-        ),
+        // 다시 시작해도 쓰는 템플릿이 멈춤이거나 없으면 사는 주문은 나가지 않는다: 까닭을 함께 알린다.
+        Ok(Restart::Done(state)) => reply(StatusCode::OK, action_reply(&trading, state)),
+        Ok(Restart::KeysRequired) => refused(TeamRefusalCode::KeysRequired),
+        Ok(Restart::NotStopped) => refused(TeamRefusalCode::NotStopped),
         Err(error) => failed(&error),
     }
 }
@@ -101,19 +86,23 @@ async fn restart(State(trading): State<Arc<Trading>>) -> Response {
 /// (40차 1번) 사람이 내리는 전체 정지. 몸통은 없거나 `{}`이고 읽지 않는다(원격 세션도 된다 — 결정 25).
 async fn owner_stop(State(trading): State<Arc<Trading>>) -> Response {
     match trading.owner_stop() {
-        Ok(Some(state)) => {
-            let mut body = json!({ "state": team_word(state) });
-            if let Some(notice) = trading.template_notice() {
-                body["notice"] = json!(notice);
-            }
-            reply(StatusCode::OK, body)
-        }
-        Ok(None) => reply(
-            StatusCode::CONFLICT,
-            json!({ "error": STOP_ALREADY_STOPPED }),
-        ),
+        Ok(Some(state)) => reply(StatusCode::OK, action_reply(&trading, state)),
+        Ok(None) => refused(TeamRefusalCode::AlreadyStopped),
         Err(error) => failed(&error),
     }
+}
+
+/// 다시 시작 · 전체 정지가 받아들여졌을 때의 몸통: 바뀐 상태와 사는 주문이 나가지 않는 까닭 안내.
+fn action_reply(trading: &Trading, state: TeamState) -> TeamActionReply {
+    TeamActionReply {
+        state: state.into(),
+        notice: trading.template_notice().map(str::to_owned),
+    }
+}
+
+/// 다시 시작 · 전체 정지 거절(409): 까닭 글자와 화면에 보일 안내 글.
+fn refused(code: TeamRefusalCode) -> Response {
+    reply(StatusCode::CONFLICT, TeamRefusal::from(code))
 }
 
 async fn answer(State(trading): State<Arc<Trading>>, body: Bytes) -> Response {

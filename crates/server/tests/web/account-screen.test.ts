@@ -216,25 +216,12 @@ describe("계좌 화면 · 다시 시작", () => {
     expectNotice(main);
   });
 
-  it("승인이 필요하면 승인 번호를 보인다", async () => {
-    // 검증: V85 R3-3 R14-1
-    const main = await open(team("full_stop"), account(), (fake) => {
-      fake.restartReply = { status: 200, body: { state: "needs_approval", number: "A-0042" } };
-    });
-    vi.mocked(confirmAction).mockClear().mockResolvedValue(true);
-    pick<HTMLButtonElement>(main, 'button[data-action="restart"]').click();
-    await settle();
-    const result = text(main, '[data-role="restart-result"]');
-    expect(result).toContain("승인이 필요해요");
-    expect(result).toContain("A-0042");
-  });
-
   it("거절되면 그 이유를 보이고 단추는 남는다", async () => {
     // 검증: V85 R3-3 E9
     const main = await open(team("full_stop"), account(), (fake) => {
       fake.restartReply = {
         status: 409,
-        body: { error: "keys_required", message: "증권사 키와 AI 키를 먼저 다시 등록해야 다시 시작할 수 있습니다" },
+        body: { error: "keys_required", message: "증권사 키와 AI 키를 먼저 다시 등록해야 다시 시작할 수 있어요" },
       };
     });
     vi.mocked(confirmAction).mockClear().mockResolvedValue(true);

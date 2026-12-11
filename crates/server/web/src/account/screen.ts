@@ -137,7 +137,7 @@ class AccountScreen {
       try {
         ({ status, body } = await call("POST", API.teamRestart));
       } catch {
-        // 보내지 못했다: 거절("서버가 받지 않았습니다")로 보인다.
+        // 보내지 못했다: 거절(`NOT_RECEIVED`)로 보인다.
       }
       this.result.textContent = restartText(restartResult(status, body));
       await this.refresh();
@@ -159,7 +159,7 @@ class AccountScreen {
       try {
         ({ status, body } = await call("POST", API.teamStop));
       } catch {
-        // 보내지 못했다: 거절("서버가 받지 않았습니다")로 보인다.
+        // 보내지 못했다: 거절(`NOT_RECEIVED`)로 보인다.
       }
       const result = stopResult(status, body);
       this.stopResult.textContent = result.kind === "stopped" ? stopText(result) : "";

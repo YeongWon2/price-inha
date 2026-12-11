@@ -68,7 +68,10 @@ use watch::Watch;
 pub(crate) use answer::{Answered, reject_word, rejected};
 pub(crate) use base::{TradingParts, default_wiring};
 pub(crate) use chosen::CHOOSE_TEMPLATE_NOTICE;
-pub(crate) use day::{DayPlanName, StopCauseName, TeamReply, TeamStateName};
+pub(crate) use day::{
+    DayPlanName, StopCauseName, TeamActionReply, TeamRefusal, TeamRefusalCode, TeamReply,
+    TeamStateName,
+};
 pub(crate) use http::routes;
 pub(crate) use link::{
     AnsweredHook, ApprovalHook, CloseHook, DataHaltHook, FullStopHook, Hooks, PROPOSAL_UNAVAILABLE,
@@ -94,10 +97,12 @@ pub const TEAM_PATH: &str = "/api/team";
 /// 다시 시작(C8). `POST`, 몸통 없음. 세션과 같은 출처가 있어야 한다.
 ///
 /// - 팀이 전체 정지 · 이상 감지 멈춤이고 필수 키(증권사 · AI)가 모두 등록돼 있으면 쉬는 중으로 바꾼다
-///   (사유 `TeamCause::OwnerRestart`, `owner_approved` 참). 응답 200 `{"state": "resting"}`.
+///   (사유 `TeamCause::OwnerRestart`, `owner_approved` 참). 응답 200 `{"state": "resting", "notice": 안내 | null}`
+///   (형 `TeamActionReply`, 작업 2026-12-11-team-action-types).
 /// - 필수 키가 하나라도 없으면 409 `{"error": `[`RESTART_KEYS_REQUIRED`]`, "message": 안내}`(E9).
 ///   안내는 키를 먼저 등록하라는 말이다. 팀은 그대로 멈춰 있고 기록도 더하지 않는다.
-/// - 팀이 멈춰 있지 않으면(운용 중 · 쉬는 중) 409 `{"error": `[`RESTART_NOT_STOPPED`]`}`.
+/// - 팀이 멈춰 있지 않으면(운용 중 · 쉬는 중) 409 `{"error": `[`RESTART_NOT_STOPPED`]`, "message": 안내}`.
+/// - 거절 몸통의 형은 `TeamRefusal`이고, 화면은 `message`를 그대로 보인다.
 ///   하루 한도 멈춤은 다음 거래일 시작에만 풀리므로 이것도 409 [`RESTART_NOT_STOPPED`]다.
 pub const TEAM_RESTART_PATH: &str = "/api/team/restart";
 
@@ -107,8 +112,8 @@ pub const TEAM_RESTART_PATH: &str = "/api/team/restart";
 ///
 /// - 팀이 전체 정지가 아니면(운용 중 · 쉬는 중 · 하루 한도 멈춤 · 이상 감지 멈춤) 전체 정지로 바꾼다
 ///   (사유 `TeamCause::OwnerStop`, `owner_approved` 참, 기록의 까닭 글 "내가 정지"). 응답은 다시 시작과 같은 모양:
-///   200 `{"state": "full_stop"}`(바뀐 팀 상태 글자, 쓰는 템플릿 안내가 있으면 `"notice"`도).
-/// - 이미 전체 정지면 409 `{"error": `[`STOP_ALREADY_STOPPED`]`}`이고 기록을 더하지 않는다.
+///   200 `{"state": "full_stop", "notice": 쓰는 템플릿 안내 | null}`.
+/// - 이미 전체 정지면 409 `{"error": `[`STOP_ALREADY_STOPPED`]`, "message": 안내}`이고 기록을 더하지 않는다.
 /// - 정지한 뒤는 최대 손실 전체 정지와 같다: 새 주문은 막히고 보유의 손절 · 파는 주문은 계속 돌며(F4), 실전중
 ///   템플릿은 멈춤이 된다(저장소). 최대 손실 전체 정지 때 나가는 이벤트 · 알림이 그대로 나간다(까닭 글만 "내가 정지").
 /// - 다시 시작은 사람이 계좌 화면에서만 한다(결정 20). 담당(AI) 도구에는 이 길이 없다.

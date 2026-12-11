@@ -3,7 +3,7 @@
 // 금액은 그 통화의 돈 모양(원 `100,000원` · 달러 `$1,234.50`), 퍼센트는 소수 둘째 자리까지다.
 
 // 계좌 · 팀 상태 응답 형은 서버 구조체에서 만든 파일을 쓴다(결정 42 · 작업 2026-12-11-account-types · 2026-12-11-team-types).
-import type { AccountReply, TeamReply, TeamStateName, Trend } from "../api/types.gen";
+import type { AccountReply, TeamActionReply, TeamRefusal, TeamReply, TeamStateName, Trend } from "../api/types.gen";
 export type {
   AccountReply,
   CashLine,
@@ -11,6 +11,9 @@ export type {
   EquityLine,
   HoldingLine,
   StopCauseName,
+  TeamActionReply,
+  TeamRefusal,
+  TeamRefusalCode,
   TeamReply,
   Trend,
 } from "../api/types.gen";
@@ -81,13 +84,15 @@ export const OWNER_STOP_TEXT = "내가 전체 정지를 눌렀어요. 새 주문
 export const STOP_LABEL = "전체 정지";
 
 /** 전체 정지(`POST /api/team/stop`)의 결과(server 40차 2번). */
-export type StopResult = { kind: "stopped"; state: string } | { kind: "refused"; reason: string };
+export type StopResult = { kind: "stopped"; state: TeamActionReply["state"] } | { kind: "refused"; reason: string };
 
 /** 다시 시작(`POST /api/team/restart`)의 결과. */
 export type RestartResult =
-  | { kind: "restarted"; state: string; notice: string | null }
-  | { kind: "needs_approval"; number: string }
+  | { kind: "restarted"; state: TeamActionReply["state"]; notice: string | null }
   | { kind: "refused"; reason: string };
+
+/** 거절 안내 글이 없을 때(못 보냄 · 서버 오류 · 까닭만 온 거절)의 글. */
+export const NOT_RECEIVED = "서버가 받지 않았어요";
 
 /** 십진수 글자를 부호 · 정수 자리 · 소수 자리로 나눈 것. */
 interface Digits {
@@ -227,57 +232,47 @@ function textField(body: unknown, name: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-/**
- * 다시 시작 응답을 결과로 읽는다:
- * - 200 `{"state": "needs_approval", "number"}` → 승인이 필요함(승인 번호).
- * - 그 밖의 200 `{"state", "notice"?}` → 다시 시작됨(바뀐 상태 · 함께 온 안내).
- * - 그 밖(409 `{"error", "message"?}` 등) → 거절: 이유는 `message`가 있으면 그 글, `error`가
- *   `"not_stopped"`면 "팀이 멈춰 있지 않습니다", 그 밖은 "서버가 받지 않았습니다".
- */
-export function restartResult(status: number, body: unknown): RestartResult {
-  const state = textField(body, "state");
-  if (status === 200 && state !== null) {
-    if (state === "needs_approval") return { kind: "needs_approval", number: textField(body, "number") ?? "" };
-    return { kind: "restarted", state, notice: textField(body, "notice") };
-  }
-  const message = textField(body, "message");
-  if (message !== null) return { kind: "refused", reason: message };
-  if (textField(body, "error") === "not_stopped") return { kind: "refused", reason: "팀이 멈춰 있지 않아요" };
-  return { kind: "refused", reason: "서버가 받지 않았어요" };
+/** 받아들여진 응답(200 `TeamActionReply`)인가. */
+function accepted(status: number, body: unknown): body is TeamActionReply {
+  return status === 200 && textField(body, "state") !== null;
 }
 
 /**
- * 다시 시작 결과 글: 다시 시작됨은 "다시 시작했습니다 — 지금 상태: <상태 글>"(안내가 있으면 " · <안내>"를 잇는다),
- * 승인이 필요함은 "승인이 필요합니다 — 승인 번호 <번호>", 거절은 "다시 시작하지 못했습니다 — <이유>".
+ * 거절 이유(작업 2026-12-11-team-action-types): 서버가 보낸 안내 글(`TeamRefusal`의 `message`)을 그대로 쓴다.
+ * 까닭 글자(`error`)로 글을 다시 고르지 않고, 안내가 없으면(못 보냄 · 서버 오류) [`NOT_RECEIVED`].
+ */
+function refusalReason(body: unknown): string {
+  return textField(body, "message" satisfies keyof TeamRefusal) ?? NOT_RECEIVED;
+}
+
+/**
+ * 다시 시작 응답을 결과로 읽는다:
+ * - 200 `{"state", "notice"}` → 다시 시작됨(바뀐 상태 · 함께 온 안내).
+ * - 그 밖(409 `{"error", "message"}` · 500 · 못 보냄) → 거절, 이유는 서버 안내 글([`refusalReason`]).
+ */
+export function restartResult(status: number, body: unknown): RestartResult {
+  if (accepted(status, body)) return { kind: "restarted", state: body.state, notice: body.notice ?? null };
+  return { kind: "refused", reason: refusalReason(body) };
+}
+
+/**
+ * 다시 시작 결과 글: 다시 시작됨은 "다시 시작했어요 — 지금 상태: <상태 글>"(안내가 있으면 " · <안내>"를 잇는다),
+ * 거절은 "다시 시작하지 못했어요 — <이유>".
  */
 export function restartText(result: RestartResult): string {
-  switch (result.kind) {
-    case "restarted": {
-      const base = `다시 시작했어요 — 지금 상태: ${teamStateText(result.state)}`;
-      return result.notice ? `${base} · ${result.notice}` : base;
-    }
-    case "needs_approval":
-      return `승인이 필요해요 — 승인 번호 ${result.number}`;
-    case "refused":
-      return `다시 시작하지 못했어요 — ${result.reason}`;
-  }
+  if (result.kind === "refused") return `다시 시작하지 못했어요 — ${result.reason}`;
+  const base = `다시 시작했어요 — 지금 상태: ${teamStateText(result.state)}`;
+  return result.notice ? `${base} · ${result.notice}` : base;
 }
 
 /**
  * 전체 정지 응답을 결과로 읽는다(server 40차 1 · 2번):
- * - 200 `{"state"}` → 정지됨(바뀐 상태 글자).
- * - 409 `{"error": "already_stopped"}` → 거절, 이유 "이미 전체 정지입니다".
- * - 그 밖(`message`가 있으면 그 글, 없으면 "서버가 받지 않았습니다") → 거절.
+ * - 200 `{"state", "notice"}` → 정지됨(바뀐 상태 글자).
+ * - 그 밖(409 `{"error", "message"}` · 500 · 못 보냄) → 거절, 이유는 서버 안내 글([`refusalReason`]).
  */
 export function stopResult(status: number, body: unknown): StopResult {
-  const state = textField(body, "state");
-  if (status === 200 && state !== null) return { kind: "stopped", state };
-  if (status === 409 && textField(body, "error") === "already_stopped") {
-    return { kind: "refused", reason: "이미 전체 정지예요" };
-  }
-  const message = textField(body, "message");
-  if (message !== null) return { kind: "refused", reason: message };
-  return { kind: "refused", reason: "서버가 받지 않았어요" };
+  if (accepted(status, body)) return { kind: "stopped", state: body.state };
+  return { kind: "refused", reason: refusalReason(body) };
 }
 
 /**

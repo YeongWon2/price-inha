@@ -15,10 +15,7 @@ use tokio::task::JoinHandle;
 use ts_rs::TS;
 
 use super::base::{Claim, exec_text, lock, millis};
-use super::{
-    DayPlan, KIND_DAY_CLOSE, KIND_DAY_PLAN, KIND_DAY_START, TEAM_ANOMALY_HALT,
-    TEAM_DAILY_LIMIT_HALT, TEAM_FULL_STOP, TEAM_OPERATING, TEAM_RESTING, Trading,
-};
+use super::{DayPlan, KIND_DAY_CLOSE, KIND_DAY_PLAN, KIND_DAY_START, Trading};
 use crate::TradingError;
 
 /// 하루 시작 · 마감을 다시 보는 간격(시계의 쉬기로 잰다).
@@ -48,7 +45,7 @@ pub(super) fn status(state: TeamState) -> TeamStatus {
     }
 }
 
-/// 팀 상태 글자(작업 2026-12-11-team-types). 경로들의 글자와 같다([`team_word`]).
+/// 팀 상태 글자(작업 2026-12-11-team-types). 경로들의 글자([`super::TEAM_OPERATING`] 등)와 같다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename = "TeamStateName")]
@@ -116,14 +113,56 @@ pub(crate) struct TeamReply {
     can_restart: bool,
 }
 
-/// 팀 상태 글자.
-pub(super) fn team_word(state: TeamState) -> &'static str {
-    match state {
-        TeamState::Operating => TEAM_OPERATING,
-        TeamState::Resting => TEAM_RESTING,
-        TeamState::DailyLimitHalt => TEAM_DAILY_LIMIT_HALT,
-        TeamState::AnomalyHalt => TEAM_ANOMALY_HALT,
-        TeamState::FullStop => TEAM_FULL_STOP,
+/// 다시 시작 · 전체 정지가 받아들여졌을 때의 응답(작업 2026-12-11-team-action-types,
+/// [`super::TEAM_RESTART_PATH`] · [`super::TEAM_STOP_PATH`]).
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TeamActionReply {
+    /// 바뀐 팀 상태.
+    pub(super) state: TeamStateName,
+    /// 사는 주문이 나가지 않는 까닭 안내(없으면 없음).
+    pub(super) notice: Option<String>,
+}
+
+/// 다시 시작 · 전체 정지 거절 까닭 글자.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TeamRefusalCode {
+    /// 필수 키를 먼저 다시 등록해야 한다(E9, [`super::RESTART_KEYS_REQUIRED`]).
+    KeysRequired,
+    /// 팀이 멈춰 있지 않다([`super::RESTART_NOT_STOPPED`]).
+    NotStopped,
+    /// 이미 전체 정지다([`super::STOP_ALREADY_STOPPED`]).
+    AlreadyStopped,
+}
+
+impl TeamRefusalCode {
+    /// 화면에 그대로 보일 안내 글(화면 말씨).
+    fn message(self) -> &'static str {
+        match self {
+            TeamRefusalCode::KeysRequired => {
+                "증권사 키와 AI 키를 먼저 다시 등록해야 다시 시작할 수 있어요"
+            }
+            TeamRefusalCode::NotStopped => "팀이 멈춰 있지 않아요",
+            TeamRefusalCode::AlreadyStopped => "이미 전체 정지예요",
+        }
+    }
+}
+
+/// 다시 시작 · 전체 정지가 거절됐을 때의 응답(409). 화면은 `message`를 그대로 보인다.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TeamRefusal {
+    /// 거절 까닭 글자.
+    error: TeamRefusalCode,
+    /// 화면에 보일 안내 글.
+    message: &'static str,
+}
+
+impl From<TeamRefusalCode> for TeamRefusal {
+    fn from(error: TeamRefusalCode) -> Self {
+        TeamRefusal {
+            error,
+            message: error.message(),
+        }
     }
 }
 

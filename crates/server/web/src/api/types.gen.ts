@@ -284,3 +284,25 @@ can_stop: boolean,
  * "다시 시작"을 누를 수 있는가.
  */
 can_restart: boolean, };
+
+export type TeamActionReply = {
+/**
+ * 바뀐 팀 상태.
+ */
+state: TeamStateName,
+/**
+ * 사는 주문이 나가지 않는 까닭 안내(없으면 없음).
+ */
+notice: string | null, };
+
+export type TeamRefusalCode = "keys_required" | "not_stopped" | "already_stopped";
+
+export type TeamRefusal = {
+/**
+ * 거절 까닭 글자.
+ */
+error: TeamRefusalCode,
+/**
+ * 화면에 보일 안내 글.
+ */
+message: string, };

@@ -129,7 +129,7 @@ describe("보유 표", () => {
 });
 
 describe("다시 시작 결과", () => {
-  it("200 상태는 다시 시작됨(함께 온 안내까지), 승인 대기는 승인 번호, 409는 거절 이유", () => {
+  it("200 상태는 다시 시작됨(함께 온 안내까지), 409는 서버가 보낸 거절 안내", () => {
     // 검증: V85 R3-3 R14-1 E9
     const done = restartResult(200, { state: "resting" });
     expect(done).toEqual({ kind: "restarted", state: "resting", notice: null });
@@ -139,15 +139,14 @@ describe("다시 시작 결과", () => {
     expect(noticed).toEqual({ kind: "restarted", state: "resting", notice: "템플릿을 먼저 고르세요" });
     expect(restartText(noticed)).toBe("다시 시작했어요 — 지금 상태: 쉼 · 템플릿을 먼저 고르세요");
 
-    const waiting = restartResult(200, { state: "needs_approval", number: "A-0042" });
-    expect(waiting).toEqual({ kind: "needs_approval", number: "A-0042" });
-    expect(restartText(waiting)).toBe("승인이 필요해요 — 승인 번호 A-0042");
-
     const keys = restartResult(409, { error: "keys_required", message: "증권사 키와 AI 키를 먼저 다시 등록해야 합니다" });
     expect(keys).toEqual({ kind: "refused", reason: "증권사 키와 AI 키를 먼저 다시 등록해야 합니다" });
     expect(restartText(keys)).toBe("다시 시작하지 못했어요 — 증권사 키와 AI 키를 먼저 다시 등록해야 합니다");
 
-    expect(restartResult(409, { error: "not_stopped" })).toEqual({ kind: "refused", reason: "팀이 멈춰 있지 않아요" });
+    expect(restartResult(409, { error: "not_stopped", message: "팀이 멈춰 있지 않아요" })).toEqual({
+      kind: "refused",
+      reason: "팀이 멈춰 있지 않아요",
+    });
     expect(restartResult(500, null)).toEqual({ kind: "refused", reason: "서버가 받지 않았어요" });
   });
 });
