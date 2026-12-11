@@ -162,8 +162,14 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         _ => {}
     }
     // 고른 시험은 화면 폴더 안에서 부른다 — 밖에서 부르면 vitest가 설정(jsdom · include)을 읽지 못한다.
-    vitest(r, m, &vit, &get("VFILES"), &fpw, (&npm(), &Cmd::new("npm").cwd(&w)));
+    let light = r.light;
+    if light {
+        r.skip_light(&format!("3w 화면 시험 (vitest) · 화면 빌드 · dist 대조 · 3e 브라우저 e2e: {m}"));
+    } else {
+        vitest(r, m, &vit, &get("VFILES"), &fpw, (&npm(), &Cmd::new("npm").cwd(&w)));
+    }
     match bld.as_str() {
+        _ if light => {}
         "run" => {
             if r.show(&format!("3w 화면 빌드 · dist 대조: {m}"), None, &dist_fresh(&w, &wrel)) {
                 r.rec(&format!("build:{m}"), &fpw, &[]);
@@ -187,7 +193,9 @@ pub fn module(r: &mut Run<'_>, p: &Plan, m: &str) {
         "done" => r.ok(&format!("3l 화면 린트: {m} — 캐시")),
         _ => {}
     }
-    e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));
+    if !light {
+        e2e_step(r, m, &e2e, &get("SPECS"), &fpe, (&w, &wrel));
+    }
 }
 
 /// tsc 출력에서 고른 파일(크레이트 기준 `web/src/…` · `tests/…`)의 오류만 남긴다: (남긴 결과, 뺀 오류 줄 수).

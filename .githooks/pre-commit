@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# 로컬 pre-commit 관문(2026-12-12 결정 "관문을 커밋 전 · push 전 · 배포 전 셋으로"). tools/pi-dev/src/flow/gate.rs.
+# 몇 초 안에 끝나는 것만 본다: 모양(cargo fmt) · 비밀 글자 · 검사를 끈 곳 · 잠긴 시험. 시험은 배포 전 관문이 돌린다.
+# 켜기(한 번): git config core.hooksPath .githooks
+# 실행기를 빌드하지 못하면 커밋을 막는다(fail-closed).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec cargo pi gate pre-commit

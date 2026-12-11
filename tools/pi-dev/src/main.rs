@@ -14,12 +14,14 @@ const HELP: &str = "\
 실행기(방법론 도구) — 저장소 루트에서 `cargo pi <명령>` (흐름: AGENTS.md)
 
 검사 · 관문
-  verify [--full|--affected] [--no-cache] [--base R] [--focus M] [--wip M] [모듈…]   G2 기계 검사
+  verify [--full|--affected] [--light] [--no-cache] [--base R] [--focus M] [--wip M] [모듈…]   G2 기계 검사
   arch [--only d1,d2]                            아키텍처 · 컨벤션 규칙
   test <모듈>[:대상,…]…                          cargo 시험(흔들림 다시 돌리기)
   affected plan|deps …                           영향 범위
   supply [--since R] [--head R] [--all] [--days N]   공급망 발행일
-  gate pre-push                                  push 전 관문(stdin: git이 주는 ref 줄)
+  gate pre-commit                                커밋 전 관문(몇 초: fmt · 비밀 · 끈 곳 · 잠긴 시험)
+  gate pre-push                                  push 전 관문(가볍게, 시험 없음 · stdin: git이 주는 ref 줄)
+  gate pre-release [--base R]                    배포 전 관문(무겁게: 자체 시험 · 시험 · e2e · red 증명)
   gate red [--base R] [--head H]                 push 없이 커밋 종류별 red 증명만
   measure [--all] [--keep] [모듈…]               낡은 · 없는 시험 대상만 지나간 함수를 잰다(영향 범위가 쓴다)
   selftest [--if-stale]                          검사기 자체 시험(--if-stale: 도장이 낡았을 때만)

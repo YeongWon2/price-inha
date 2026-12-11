@@ -4,6 +4,8 @@
 //!   cargo pi verify <모듈>…           그 모듈만(다른 모듈이 아직 red일 때)
 //!   cargo pi verify --affected [--base R] [--focus a,b] [--wip c,d]   영향 범위만
 //!   --no-cache                        통과 캐시를 쓰지 않는다
+//!   --light                           가볍게: 모양 · clippy · tsc · 린트 · 규칙만(push 전 관문). 시험 · 화면 빌드 ·
+//!                                     e2e · 저장소 검사 · cargo-deny · 자체 시험 도장은 배포 전 관문이 본다
 //!
 //! 계획은 `affected::plan`을 구조체로 받는다(옛 `eval`한 셸 대입문 대신, cli.md 2장).
 
@@ -30,6 +32,8 @@ pub struct Run<'a> {
     pub plan_tree: String,
     /// 앞 줄을 찍은 때 — 줄마다 그 사이에 걸린 시간을 붙인다.
     pub mark: Cell<Instant>,
+    /// 가벼운 검사(`--light`, push 전 관문): 시험 · 빌드 · e2e처럼 오래 걸리는 단계를 건너뛴다.
+    pub light: bool,
 }
 
 impl Run<'_> {
@@ -86,6 +90,12 @@ impl Run<'_> {
         let _ = fp::record(self.repo, unit, f, &items);
     }
 
+    /// 가벼운 검사에서 건너뛴 단계를 밝힌다.
+    pub fn skip_light(&self, what: &str) {
+        println!("건너뜀: {what} — 까닭(가벼운 검사: 배포 전 관문이 돌린다)");
+        self.reset_lap();
+    }
+
     pub fn cargo(&self) -> Cmd {
         Cmd::new("cargo").cwd(&self.repo.root)
     }
@@ -116,6 +126,7 @@ pub fn run(repo: &Repo, mut a: Args) -> i32 {
 fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     let bad_arg = |e: String| (2, e);
     let affected_mode = a.flag("--affected");
+    let light = a.flag("--light");
     let _ = a.flag("--full");
     let mut o = affected::opts(a).map_err(bad_arg)?;
     let picks = std::mem::take(a).rest().map_err(|e| (2, e))?;
@@ -128,6 +139,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     o.full = !affected_mode;
     // 한 번에 하나(결정 18): 범위 · 캐시를 보기 전에 잠가, 기다린 검사는 앞 검사가 남긴 통과 캐시를 쓴다.
     let (key, label) = match (affected_mode, picks.is_empty()) {
+        (true, _) if light => ("affected-light", "가벼운 검사(영향 범위)"),
         (true, _) => ("affected", "G2 검사(영향 범위)"),
         (false, true) => ("full", "G2 검사(전체)"),
         (false, false) => ("modules", "G2 검사(모듈)"),
@@ -136,7 +148,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     crate::flow::sweep::before(repo);
     let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
     let t0 = Instant::now();
-    let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0) };
+    let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0), light };
     header(&mut p, &picks);
     r.reset_lap();
     selftest_check(&mut r);
@@ -152,10 +164,15 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     statics::secrets(&mut r);
     statics::outside(&mut r, &statics);
     statics::off(&mut r, &picks);
-    statics::deny(&mut r);
-    statics::repo_checks(&mut r, &p);
+    if light {
+        r.skip_light("10 공급망 (cargo-deny) · 저장소 검사");
+    } else {
+        statics::deny(&mut r);
+        statics::repo_checks(&mut r, &p);
+    }
     println!();
-    println!("{} (모두 {})", if r.fail { "G2 실패" } else { "G2 통과" }, util::took(t0.elapsed()));
+    let name = if light { "가벼운 검사" } else { "G2" };
+    println!("{name} {} (모두 {})", if r.fail { "실패" } else { "통과" }, util::took(t0.elapsed()));
     turn.finish();
     Ok(i32::from(r.fail))
 }
@@ -228,6 +245,10 @@ fn selftest_check(r: &mut Run<'_>) {
     if std::env::var("PI_SELFTEST").is_ok_and(|v| v == "1") {
         return;
     }
+    if r.light {
+        r.skip_light("0 검사기 자체 시험 도장");
+        return;
+    }
     if selftest_stamped(r.repo) {
         r.ok("0 검사기 자체 시험 (지금 규칙으로 통과함)");
     } else {
@@ -235,7 +256,7 @@ fn selftest_check(r: &mut Run<'_>) {
     }
     let hooks = crate::core::git::out(&r.repo.root, &["config", "core.hooksPath"]).unwrap_or_default();
     if std::env::var("CI").unwrap_or_default().is_empty() && hooks.trim() != ".githooks" {
-        println!("- 참고: pre-push 관문이 꺼져 있다 — 켜기: git config core.hooksPath .githooks");
+        println!("- 참고: 커밋 · push 전 관문이 꺼져 있다 — 켜기: git config core.hooksPath .githooks");
     }
 }
 
@@ -243,6 +264,10 @@ fn selftest_check(r: &mut Run<'_>) {
 /// 긴 통합 자체 시험은 끈다(`PI_SELFTEST=0`) — 그것은 0번 도장(자체 시험이 쓰는 파일이 바뀌었을 때만)이 본다.
 fn pidev_unit(r: &mut Run<'_>, p: &Plan) {
     if std::env::var("PI_SELFTEST").is_ok_and(|v| v == "1") {
+        return;
+    }
+    if r.light && p.get("PIDEV") == "run" {
+        r.skip_light("0b 검사기 시험");
         return;
     }
     match p.get("PIDEV") {

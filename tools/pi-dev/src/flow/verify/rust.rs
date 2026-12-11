@@ -75,7 +75,9 @@ pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
         println!("건너뜀: 2 clippy — 까닭(영향 없음: Rust 코드가 안 바뀜)");
     }
     let tests = p.list("TEST_MODS");
-    if !tests.is_empty() {
+    if r.light && !tests.is_empty() {
+        r.skip_light(&format!("3 테스트 ({})", tests.join(" ")));
+    } else if !tests.is_empty() {
         let mods: Vec<(String, Vec<String>)> =
             tests.iter().map(|m| (m.clone(), p.list(&format!("TARGETS_{m}")))).collect();
         let (ok, passed) = cargo_tests::run_mods(r.repo, &mods);

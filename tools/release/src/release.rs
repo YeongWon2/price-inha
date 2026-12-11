@@ -177,22 +177,28 @@ pub fn pre_check(repo: &Repo, dry: bool, prev: Option<&str>) -> Result<(), i32> 
         }
     }
     if dry {
-        say_run(true, &format!("cargo pi verify {}", args.join(" ")));
+        say_run(true, &format!("cargo pi gate pre-release {}", args.join(" ")));
         return Ok(());
     }
-    // 검사는 실행기의 일이다 — 바깥 명령으로 부른다(결정 40).
-    match Cmd::new("cargo").cwd(&repo.root).args(["pi", "verify"]).args(args.iter().map(String::as_str)).status() {
+    // 검사는 실행기의 일이다 — 바깥 명령으로 부른다(결정 40). 배포 전 관문(2026-12-12 결정)이 무거운 검사를 모두 맡는다:
+    // 자체 시험 · 영향 범위 전체 시험 · e2e · red 증명. 커밋 · push 전 관문은 가볍다.
+    match Cmd::new("cargo")
+        .cwd(&repo.root)
+        .args(["pi", "gate", "pre-release"])
+        .args(args.iter().map(String::as_str))
+        .status()
+    {
         0 => Ok(()),
         c => Err(c),
     }
 }
 
-/// 릴리스 앞 검사의 `cargo pi verify` 인자: 직전 태그와 견준 영향 범위. 첫 릴리스는 바뀐 것이 전부다.
+/// 릴리스 앞 검사의 `cargo pi gate pre-release` 인자: 직전 태그를 기준으로. 첫 릴리스는 기준 없이 전부다.
 #[must_use]
 pub fn pre_args(prev: Option<&str>) -> Vec<String> {
     match prev {
-        Some(p) => vec!["--affected".into(), "--base".into(), p.into()],
-        None => vec!["--full".into()],
+        Some(p) => vec!["--base".into(), p.into()],
+        None => Vec::new(),
     }
 }
 
@@ -383,8 +389,8 @@ mod tests {
 
     #[test]
     fn release_check_compares_with_previous_tag() {
-        assert_eq!(pre_args(Some("v0.1.5")), ["--affected", "--base", "v0.1.5"]);
-        assert_eq!(pre_args(None), ["--full"], "첫 릴리스는 모든 파일이 새로 생겼다");
+        assert_eq!(pre_args(Some("v0.1.5")), ["--base", "v0.1.5"]);
+        assert!(pre_args(None).is_empty(), "첫 릴리스는 기준이 없어 배포 전 관문이 전부 본다");
     }
 
     #[test]

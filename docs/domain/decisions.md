@@ -338,6 +338,16 @@
    - **적은 곳**: `workflow/architecture.toml` `[supply] security_fixes`에 판 · 권고 번호 · 까닭을 더했어요(14일이 지나 기준 판에 들어가면 그 줄은 지워도 돼요). 루트 워크스페이스와 실행기(`tools/pi-dev`)의 lock을 함께 올렸어요.
    - **남은 경고**: serde · serde_core · serde_derive 1.0.229, ecdsa 0.17.0, pin-project-lite 0.2.17은 거둬들인(yanked) 판이라는 경고가 떠요. 검사를 막지 않고, 대신할 판이 아직 14일 전이라 그대로 둬요. 3D 사무실 셈(`office/*`)은 매 프레임 three.js와 함께 돌아 WASM 도구 사슬만 늘어서 옮기지 않아요.
 
+## 2026-12-12 관문을 커밋 전 · push 전 · 배포 전 셋으로 나눠요 (사용자)
+
+사용자: "검증 게이트를 커밋전 푸쉬전 배포전 이렇게될것같은데 배포전만 무거운검증돌리면될것같고 나머지는 가볍게돌려서 빠르게구현하자".
+
+44. **무거운 검사(시험 · 화면 시험 · 화면 빌드 대조 · 브라우저 e2e · red 증명 · 검사기 자체 시험 · 설치 스크립트 시험 · cargo-deny)는 배포 전 관문에서만 돌아요.** 커밋 · push는 몇 초 ~ 몇 분 안에 끝나게 해요.
+   - **커밋 전**(`.githooks/pre-commit` → `cargo pi gate pre-commit`): 모양(cargo fmt) · 비밀 글자 · 검사를 끈 곳 · 잠긴 시험 그대로만 봐요.
+   - **push 전**(`.githooks/pre-push` → `cargo pi gate pre-push`): 순서 판정 · 영향 범위의 정적 검사(`cargo pi verify --affected --light` — fmt · clippy · tsc · 린트 · 규칙) · lock이 바뀌었으면 공급망 발행일 · 보안 공지. 건너뛴 단계는 출력에 "건너뜀 … 까닭(가벼운 검사: 배포 전 관문이 돌린다)"으로 밝혀요.
+   - **배포 전**(`cargo rel release` · `release-all`이 부르는 `cargo pi gate pre-release --base <직전 태그>`): 자체 시험 도장이 낡았으면 바로 돌리고, 순서 판정 → 직전 태그 뒤 영향 범위 전체 verify(시험 · e2e 포함) → red 증명(결정 23) → 공급망을 봐요. 첫 릴리스는 전체 verify예요.
+   - **바뀐 것**: 전에는 push 전 관문이 시험 · e2e · red 증명까지 돌고 자체 시험 도장이 없으면 시작도 안 했어요. 이제 push 사이에 깨진 시험은 배포 전에 잡혀요 — 그만큼 main에 깨진 시험이 잠시 있을 수 있어요. 끝났다는 기준(규칙 2의 `cargo pi verify` 0)은 그대로예요.
+
 ## 작업에서 정한 것
 
 <!-- cargo pi task close가 여기에 덧붙여요 -->
