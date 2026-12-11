@@ -146,7 +146,17 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
     };
     let turn = crate::flow::heavy::begin(repo, key, label);
     crate::flow::sweep::before(repo);
-    let mut p = affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?;
+    let mut p = match affected::plan(repo, &o) {
+        Ok(p) => p,
+        // 가벼운 검사는 시험을 돌리지 않아 시험 대상 고르기가 막혀도 상관없다 — 정적 검사를 전부 돈다(캐시는 쓴다).
+        Err(e) if light && affected_mode => {
+            println!("- 영향 범위를 정하지 못했다({e})");
+            println!("  가벼운 검사는 시험을 돌리지 않으니 정적 검사(fmt · clippy · tsc · 린트 · 규칙)를 전부 돈다");
+            o.full = true;
+            affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?
+        }
+        Err(e) => return Err((2, format!("✗ 범위 계산 실패: {e}"))),
+    };
     let t0 = Instant::now();
     let mut r = Run { repo, fail: false, plan_tree: fp::work_tree(&repo.root), mark: Cell::new(t0), light };
     header(&mut p, &picks);
