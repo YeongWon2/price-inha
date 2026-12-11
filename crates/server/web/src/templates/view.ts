@@ -10,7 +10,7 @@
 // - 실전 안내 `[data-role="live-notice"]`(글은 `LIVE_NOTICE`).
 import { el } from "../ui/call";
 import { badge, table } from "../ui/parts";
-import { LIVE_NOTICE, isAdjustable, numberLabel, type CriterionName, type FieldRow, type PromotionRow, type RevisionRow } from "./model";
+import { LIVE_NOTICE, numberLabel, type CriterionName, type FieldRow, type PromotionRow, type RevisionRow } from "./model";
 
 /** 글을 수로(쉼표 · `%` · 공백을 뺀다). 수가 아니면 NaN. */
 function numberOf(text: string): number {
@@ -35,7 +35,7 @@ function fieldRow(row: FieldRow): HTMLTableRowElement {
   input.inputMode = "decimal";
   input.autocomplete = "off";
   input.disabled = row.locked;
-  const adjustable = isAdjustable(row.key);
+  const adjustable = row.adjustable;
   if (!adjustable) {
     // 값 맞추기 경로가 받지 않는 칸: 보기만 한다(입력 칸은 읽기 전용).
     input.readOnly = true;
@@ -74,8 +74,8 @@ export function renderFields(rows: readonly FieldRow[]): HTMLElement {
   risk.dataset.group = "risk";
   const other = node.createTBody();
   other.dataset.group = "other";
-  const riskRows = rows.filter((row) => isAdjustable(row.key));
-  const otherRows = rows.filter((row) => !isAdjustable(row.key));
+  const riskRows = rows.filter((row) => row.adjustable);
+  const otherRows = rows.filter((row) => !row.adjustable);
   if (riskRows.length > 0) {
     risk.append(groupRow("위험 한도", "절대 상한 안에서 바꿀 수 있어요"));
     for (const row of riskRows) risk.append(fieldRow(row));

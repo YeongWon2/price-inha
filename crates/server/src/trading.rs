@@ -75,7 +75,10 @@ pub(crate) use link::{
 };
 pub(crate) use rules_config::{demo_sectors, load as load_rules_config};
 pub(crate) use templates::change_of;
-pub(crate) use view::change_json;
+pub(crate) use view::{
+    CriterionName, PromotionLine, StateWord, StyleName, TemplateChange, TemplateEntry,
+    TemplateField, TemplateRevision, TemplatesReply, change_json,
+};
 
 /// 투자 팀 상태 읽기(세션이 있어야 열린다). `GET` →
 /// `{"state": 팀 상태 글자, "plan": "trade" | "rest" | null, "reason": 쉬는 이유 | null}`.

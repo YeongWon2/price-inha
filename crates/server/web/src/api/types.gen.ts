@@ -114,3 +114,137 @@ holdings: Array<HoldingLine>,
  * 통화마다 평가액.
  */
 equity: Array<EquityLine>, };
+
+export type TemplateState = "simulating" | "promotion_pending" | "live" | "stopped";
+
+export type StyleName = "day_trade" | "swing" | "long_term";
+
+export type CriterionName = "trades" | "trading_days" | "net_pnl" | "max_drawdown" | "out_of_sample";
+
+export type TemplateField = {
+/**
+ * 칸 이름(안정된 영문 키).
+ */
+key: string,
+/**
+ * 지금 값.
+ */
+value: unknown,
+/**
+ * 절대 상한(퍼센트 십진수 글자). 상한이 없으면 없음.
+ */
+cap: string | null,
+/**
+ * 지금 상태에서 값을 넣을 수 있는가(잠김의 반대).
+ */
+editable: boolean,
+/**
+ * 이 화면의 값 맞추기 경로가 이 칸을 받는가.
+ */
+adjustable: boolean, };
+
+export type TemplateChange = {
+/**
+ * 칸 이름.
+ */
+key: string,
+/**
+ * 앞 값.
+ */
+before: unknown,
+/**
+ * 뒤 값.
+ */
+after: unknown,
+/**
+ * 넓힘인가.
+ */
+widened: boolean, };
+
+export type TemplateRevision = {
+/**
+ * 판 번호.
+ */
+revision: number,
+/**
+ * 쓴 시각(유닉스 밀리초).
+ */
+at: number,
+/**
+ * 앞 판과의 바뀐 칸(첫 판은 빈 목록).
+ */
+changes: Array<TemplateChange>,
+/**
+ * 사용자 변경 개선안 번호.
+ */
+proposal: number | null, };
+
+export type PromotionLine = {
+/**
+ * 기준.
+ */
+criterion: CriterionName,
+/**
+ * 필요한 값(십진수 글자).
+ */
+need: string,
+/**
+ * 지금 값(십진수 글자). 아직 없으면 없음.
+ */
+have: string | null,
+/**
+ * 채웠는가.
+ */
+met: boolean, };
+
+export type TemplateEntry = {
+/**
+ * 템플릿 번호.
+ */
+id: number,
+/**
+ * 스타일. 값을 읽지 못하면 없음.
+ */
+style: StyleName | null,
+/**
+ * 상태.
+ */
+state: TemplateState,
+/**
+ * 지금 판 번호.
+ */
+revision: number,
+/**
+ * 칸 목록(`template_view` 순서).
+ */
+fields: Array<TemplateField>,
+/**
+ * 판 이력.
+ */
+revisions: Array<TemplateRevision>,
+/**
+ * 승격 기준 줄.
+ */
+promotion: Array<PromotionLine>,
+/**
+ * 승격대기일 때 기다리는 실전 승격 승인 번호.
+ */
+approval: string | null,
+/**
+ * "실전 운용 시작"을 누를 수 있는가: 승격대기이고 승인 번호가 있을 때만.
+ */
+can_promote: boolean,
+/**
+ * "멈추기"를 띄우는가: 실전중일 때만.
+ */
+can_stop: boolean, };
+
+export type TemplatesReply = {
+/**
+ * 쓰는 템플릿 번호(가장 늦게 만든 것). 없으면 없음.
+ */
+current: number | null,
+/**
+ * 모든 템플릿(번호 차례).
+ */
+templates: Array<TemplateEntry>, };

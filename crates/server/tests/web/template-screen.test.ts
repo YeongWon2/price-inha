@@ -57,7 +57,7 @@ class FakeServer {
       const id = Number(stop[1]);
       this.view = {
         ...this.view,
-        templates: this.view.templates.map((t): TemplateEntry => (t.id === id ? { ...t, state: "stopped" } : t)),
+        templates: this.view.templates.map((t): TemplateEntry => (t.id === id ? { ...t, state: "stopped", can_promote: false, can_stop: false } : t)),
       };
       return json(200, { id, state: "stopped" });
     }

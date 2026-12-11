@@ -13,20 +13,6 @@ var STYLES = [
 ];
 /** 실전 안내(AGENTS 6번 · 결정 17 · E58): "실전 운용 시작" 옆에 늘 보인다. */
 var LIVE_NOTICE = "실전 운용을 시작해도 실제 증권사로 주문은 나가지 않아요. 이 시스템의 주문은 언제나 직접 만든 모의계좌로만 가요.";
-/** 값 맞추기가 받는 일곱 칸(서버 `change_of`). 나머지는 읽기 전용. */
-var ADJUSTABLE_KEYS = [
-	"risk_per_trade_pct",
-	"daily_loss_limit_pct",
-	"max_drawdown_pct",
-	"symbol_weight_pct",
-	"sector_weight_pct",
-	"min_cash_pct",
-	"auto_order_limit_pct"
-];
-/** 이 화면에서 값을 보낼 수 있는 칸인가. */
-function isAdjustable(key) {
-	return ADJUSTABLE_KEYS.includes(key);
-}
 /** 상태 배지 글. */
 var STATE_LABELS = {
 	simulating: "모의중",
@@ -54,7 +40,8 @@ function fieldRows(entry) {
 		label: fieldLabel(field.key),
 		value: formatValue(field.key, field.value),
 		cap: capText(field.cap),
-		locked: !field.editable
+		locked: !field.editable,
+		adjustable: field.adjustable
 	}));
 }
 /** 템플릿 하나 → 승격 기준 표 줄(`promotion` 순서 그대로). */
@@ -81,17 +68,9 @@ function revisionRows(entry) {
 function stateLabel(state) {
 	return STATE_LABELS[state] ?? state;
 }
-/** 스타일 글자 → 보이는 이름. */
+/** 스타일 글자 → 보이는 이름. 서버가 템플릿을 읽지 못해 스타일이 없으면 글자 그대로. */
 function styleLabel(style) {
-	return STYLES.find(([name]) => name === style)?.[1] ?? style;
-}
-/** "실전 운용 시작"을 누를 수 있는가: 승격대기이고 승격 승인 번호가 있을 때만. */
-function canPromote(entry) {
-	return entry !== null && entry.state === "promotion_pending" && typeof entry.approval === "string" && entry.approval.length > 0;
-}
-/** "멈추기" 단추가 보이는가: 실전중일 때만. */
-function canStop(entry) {
-	return entry !== null && entry.state === "live";
+	return STYLES.find(([name]) => name === style)?.[1] ?? String(style);
 }
 /** 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다. */
 function saveMessage(reply, rows) {
@@ -157,7 +136,7 @@ function fieldRow(row) {
 	input.inputMode = "decimal";
 	input.autocomplete = "off";
 	input.disabled = row.locked;
-	if (!isAdjustable(row.key)) {
+	if (!row.adjustable) {
 		input.readOnly = true;
 		input.tabIndex = -1;
 		input.placeholder = "보기만";
@@ -197,8 +176,8 @@ function renderFields(rows) {
 	risk.dataset.group = "risk";
 	const other = node.createTBody();
 	other.dataset.group = "other";
-	const riskRows = rows.filter((row) => isAdjustable(row.key));
-	const otherRows = rows.filter((row) => !isAdjustable(row.key));
+	const riskRows = rows.filter((row) => row.adjustable);
+	const otherRows = rows.filter((row) => !row.adjustable);
 	if (riskRows.length > 0) {
 		risk.append(groupRow("위험 한도", "절대 상한 안에서 바꿀 수 있어요"));
 		for (const row of riskRows) risk.append(fieldRow(row));
@@ -469,13 +448,14 @@ var TemplatesScreen = class {
 	}
 	/** (마 · 바) 실전 운용 시작 · 멈추기와 늘 보이는 실전 안내. */
 	liveCard() {
-		const promote = button("실전 운용 시작", canPromote(this.entry) ? "accent" : "default");
+		const canPromote = this.entry?.can_promote === true;
+		const promote = button("실전 운용 시작", canPromote ? "accent" : "default");
 		promote.dataset.action = "promote";
-		promote.disabled = !canPromote(this.entry);
+		promote.disabled = !canPromote;
 		promote.addEventListener("click", () => void this.promote(promote));
 		const actions = el("div", "tpl-actions");
 		actions.append(promote);
-		if (canStop(this.entry)) {
+		if (this.entry?.can_stop === true) {
 			const stop = button("실전 운용 멈추기", "danger");
 			stop.dataset.action = "stop";
 			stop.addEventListener("click", () => void this.stop(stop));

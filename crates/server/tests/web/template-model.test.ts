@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   LIVE_NOTICE,
   STYLES,
-  canPromote,
-  canStop,
   capText,
   currentTemplate,
   fieldLabel,
@@ -23,7 +21,7 @@ describe("칸 표", () => {
     // 검증: V79 R10-1 C28
     const rows = fieldRows(swingEntry(1, "simulating"));
     expect(rows.map((row) => row.key)).toEqual(["risk_per_trade_pct", "daily_loss_limit_pct", "max_positions"]);
-    expect(rows[0]).toEqual({ key: "risk_per_trade_pct", label: "1회 위험 비율", value: "1%", cap: "상한 2%", locked: false });
+    expect(rows[0]).toEqual({ key: "risk_per_trade_pct", label: "1회 위험 비율", value: "1%", cap: "상한 2%", locked: false, adjustable: true });
     expect(rows[1].cap).toBe("상한 5%");
     expect(rows[2].value).toBe("5");
     expect(rows[2].cap).toBeNull();
@@ -101,19 +99,6 @@ describe("판 이력", () => {
     expect(rows[2].changes[0].before).toBe("3%");
     expect(rows[2].proposal).toBe(9);
     expect(rows[2].at).toBe(1_763_340_120_000);
-  });
-});
-
-describe("단추를 누를 수 있는가", () => {
-  it("실전 운용 시작은 승격대기(승인 번호 있음)일 때만, 멈추기는 실전중일 때만", () => {
-    // 검증: E58 V81 F6
-    expect(canPromote(null)).toBe(false);
-    expect(canPromote(swingEntry(1, "promotion_pending"))).toBe(true);
-    expect(canPromote({ ...swingEntry(1, "promotion_pending"), approval: null })).toBe(false);
-    for (const state of ["simulating", "live", "stopped"] as const) expect(canPromote(swingEntry(1, state)), state).toBe(false);
-    expect(canStop(null)).toBe(false);
-    expect(canStop(swingEntry(1, "live"))).toBe(true);
-    for (const state of ["simulating", "promotion_pending", "stopped"] as const) expect(canStop(swingEntry(1, state)), state).toBe(false);
   });
 });
 

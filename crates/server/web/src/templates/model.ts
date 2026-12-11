@@ -1,61 +1,23 @@
 // 템플릿 화면의 화면 모델(server 27차 · C28 · F6 · E5 · E28 · E58): 서버 응답을 화면이 그릴 줄로 바꾸는 순수 함수.
 // DOM을 만지지 않는다(그리기는 view.ts, 서버 부르기는 screen.ts).
 
-import { capText, changeRow, fieldLabel, formatValue, isObject, type ChangeRow, type FieldChange } from "../ui/fields";
+import type { CriterionName, StyleName, TemplateEntry, TemplateState, TemplatesReply } from "../api/types.gen";
+import { capText, changeRow, fieldLabel, formatValue, isObject, type ChangeRow } from "../ui/fields";
 
 // 칸 이름 · 값 글 · 상한 글 · 바뀐 칸 줄은 규칙 화면과 함께 쓴다(`../ui/fields`).
 export { capText, fieldLabel, formatValue, numberLabel, type ChangeRow, type FieldChange } from "../ui/fields";
 
-/** 템플릿 상태 글자(서버 그대로). */
-export type TemplateState = "simulating" | "promotion_pending" | "live" | "stopped";
-
-/** 스타일 글자(서버 그대로). */
-export type StyleName = "day_trade" | "swing" | "long_term";
-
-/** 승격 기준 글자(서버 그대로, `promotion_lines` 순서). */
-export type CriterionName = "trades" | "trading_days" | "net_pnl" | "max_drawdown" | "out_of_sample";
-
-/** 읽기 응답의 칸 하나(`template_view`). `cap`은 십진수 글자 또는 없음. */
-export interface FieldView {
-  key: string;
-  value: unknown;
-  cap: string | null;
-  editable: boolean;
-}
-
-/** 판 이력의 판 하나. `at`은 유닉스 밀리초, `proposal`은 사용자 변경 개선안 번호. */
-export interface RevisionView {
-  revision: number;
-  at: number;
-  changes: FieldChange[];
-  proposal: number | null;
-}
-
-/** 승격 기준 줄 하나(`promotion_lines`). `need` · `have`는 십진수 글자. */
-export interface CriterionView {
-  criterion: CriterionName;
-  need: string;
-  have: string | null;
-  met: boolean;
-}
-
-/** 읽기 응답의 템플릿 하나. `approval`은 승격대기일 때 기다리는 실전 승격 승인 번호. */
-export interface TemplateEntry {
-  id: number;
-  style: StyleName;
-  state: TemplateState;
-  revision: number;
-  fields: FieldView[];
-  revisions: RevisionView[];
-  promotion: CriterionView[];
-  approval: string | null;
-}
-
-/** 읽기 응답 `GET /api/templates/current`. */
-export interface TemplatesReply {
-  current: number | null;
-  templates: TemplateEntry[];
-}
+// 읽기 응답의 형은 서버 구조체에서 ts-rs가 만든 것을 쓴다(결정 42). 옛 이름도 그대로 내보낸다.
+export type {
+  CriterionName,
+  PromotionLine as CriterionView,
+  StyleName,
+  TemplateEntry,
+  TemplateField as FieldView,
+  TemplateRevision as RevisionView,
+  TemplateState,
+  TemplatesReply,
+} from "../api/types.gen";
 
 /** 스타일 고르기 단추 차례와 보이는 이름: 단타 · 스윙 · 중장기. */
 export const STYLES: ReadonlyArray<readonly [StyleName, string]> = [
@@ -79,6 +41,8 @@ export interface FieldRow {
   cap: string | null;
   /** 잠겼는가(`editable`의 반대). 잠긴 칸의 입력은 막힌다. */
   locked: boolean;
+  /** 값 맞추기로 보낼 수 있는 칸인가(서버 `adjustable`, 위험 칸 일곱). */
+  adjustable: boolean;
 }
 
 /** 승격 기준 표의 줄 하나. */
@@ -131,22 +95,6 @@ export type SaveMessage =
   | { kind: "locked"; text: string }
   | { kind: "failed"; text: string };
 
-/** 값 맞추기가 받는 일곱 칸(서버 `change_of`). 나머지는 읽기 전용. */
-export const ADJUSTABLE_KEYS: readonly string[] = [
-  "risk_per_trade_pct",
-  "daily_loss_limit_pct",
-  "max_drawdown_pct",
-  "symbol_weight_pct",
-  "sector_weight_pct",
-  "min_cash_pct",
-  "auto_order_limit_pct",
-];
-
-/** 이 화면에서 값을 보낼 수 있는 칸인가. */
-export function isAdjustable(key: string): boolean {
-  return ADJUSTABLE_KEYS.includes(key);
-}
-
 /** 상태 배지 글. */
 const STATE_LABELS: Readonly<Record<TemplateState, string>> = {
   simulating: "모의중",
@@ -178,6 +126,7 @@ export function fieldRows(entry: TemplateEntry): FieldRow[] {
     value: formatValue(field.key, field.value),
     cap: capText(field.cap),
     locked: !field.editable,
+    adjustable: field.adjustable,
   }));
 }
 
@@ -208,19 +157,9 @@ export function stateLabel(state: TemplateState): string {
   return STATE_LABELS[state] ?? state;
 }
 
-/** 스타일 글자 → 보이는 이름. */
-export function styleLabel(style: StyleName): string {
-  return STYLES.find(([name]) => name === style)?.[1] ?? style;
-}
-
-/** "실전 운용 시작"을 누를 수 있는가: 승격대기이고 승격 승인 번호가 있을 때만. */
-export function canPromote(entry: TemplateEntry | null): boolean {
-  return entry !== null && entry.state === "promotion_pending" && typeof entry.approval === "string" && entry.approval.length > 0;
-}
-
-/** "멈추기" 단추가 보이는가: 실전중일 때만. */
-export function canStop(entry: TemplateEntry | null): boolean {
-  return entry !== null && entry.state === "live";
+/** 스타일 글자 → 보이는 이름. 서버가 템플릿을 읽지 못해 스타일이 없으면 글자 그대로. */
+export function styleLabel(style: StyleName | null): string {
+  return STYLES.find(([name]) => name === style)?.[1] ?? String(style);
 }
 
 /** 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다. */

@@ -1,9 +1,13 @@
 //! 화면 형 파일(`web/src/api/types.gen.ts`)의 글(작업 2026-12-11-account-types · 결정 42): 서버 응답 구조체에서
-//! ts-rs로 만든다. 파일은 시험(`tests/round83.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
+//! ts-rs로 만든다. 파일은 시험(`tests/round83.rs` · `tests/round84.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
 
 use ts_rs::{Config, TS};
 
-use crate::trading::{AccountReply, CashLine, EquityLine, HoldingLine, Trend};
+use crate::trading::{
+    AccountReply, CashLine, CriterionName, EquityLine, HoldingLine, PromotionLine, StateWord,
+    StyleName, TemplateChange, TemplateEntry, TemplateField, TemplateRevision, TemplatesReply,
+    Trend,
+};
 
 /// 파일 머리말.
 const HEAD: &str = "// 서버 응답 형(결정 42): 서버 Rust 구조체에서 만든 파일이라 손으로 고치지 않는다.\n\
@@ -19,6 +23,15 @@ pub fn web_types() -> String {
         HoldingLine::decl(&cfg),
         EquityLine::decl(&cfg),
         AccountReply::decl(&cfg),
+        StateWord::decl(&cfg),
+        StyleName::decl(&cfg),
+        CriterionName::decl(&cfg),
+        TemplateField::decl(&cfg),
+        TemplateChange::decl(&cfg),
+        TemplateRevision::decl(&cfg),
+        PromotionLine::decl(&cfg),
+        TemplateEntry::decl(&cfg),
+        TemplatesReply::decl(&cfg),
     ];
     let mut out = String::from(HEAD);
     for decl in decls {

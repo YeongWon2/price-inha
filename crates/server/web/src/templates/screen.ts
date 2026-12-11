@@ -11,8 +11,6 @@ import { badge, button, card, emptyState, loadFailed, loading, type BadgeTone } 
 import {
   LIVE_NOTICE,
   STYLES,
-  canPromote,
-  canStop,
   currentTemplate,
   fieldRows,
   promotionRows,
@@ -174,13 +172,15 @@ class TemplatesScreen {
 
   /** (마 · 바) 실전 운용 시작 · 멈추기와 늘 보이는 실전 안내. */
   private liveCard(): HTMLElement {
-    const promote = button("실전 운용 시작", canPromote(this.entry) ? "accent" : "default");
+    // 누를 수 있는가는 서버가 정한다(`can_promote` · `can_stop`).
+    const canPromote = this.entry?.can_promote === true;
+    const promote = button("실전 운용 시작", canPromote ? "accent" : "default");
     promote.dataset.action = "promote";
-    promote.disabled = !canPromote(this.entry);
+    promote.disabled = !canPromote;
     promote.addEventListener("click", () => void this.promote(promote));
     const actions = el("div", "tpl-actions");
     actions.append(promote);
-    if (canStop(this.entry)) {
+    if (this.entry?.can_stop === true) {
       const stop = button("실전 운용 멈추기", "danger");
       stop.dataset.action = "stop";
       stop.addEventListener("click", () => void this.stop(stop));

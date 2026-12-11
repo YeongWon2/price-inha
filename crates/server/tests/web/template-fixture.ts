@@ -10,9 +10,9 @@ export function swingEntry(id: number, state: TemplateState): TemplateEntry {
     state,
     revision: 3,
     fields: [
-      { key: "risk_per_trade_pct", value: "1", cap: "2", editable },
-      { key: "daily_loss_limit_pct", value: "4", cap: "5", editable },
-      { key: "max_positions", value: 5, cap: null, editable },
+      { key: "risk_per_trade_pct", value: "1", cap: "2", editable, adjustable: true },
+      { key: "daily_loss_limit_pct", value: "4", cap: "5", editable, adjustable: true },
+      { key: "max_positions", value: 5, cap: null, editable, adjustable: false },
     ],
     revisions: [
       { revision: 1, at: 1_763_340_000_000, changes: [], proposal: null },
@@ -37,6 +37,9 @@ export function swingEntry(id: number, state: TemplateState): TemplateEntry {
       { criterion: "out_of_sample", need: "0", have: null, met: false },
     ],
     approval: state === "promotion_pending" ? "AP-7" : null,
+    // 서버가 정하는 단추 판정(round84): 승격대기이고 승인 번호가 있을 때만 · 실전중일 때만.
+    can_promote: state === "promotion_pending",
+    can_stop: state === "live",
   };
 }
 
