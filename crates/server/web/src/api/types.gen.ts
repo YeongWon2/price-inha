@@ -664,3 +664,129 @@ result: string,
  * 거절됐으면 그 까닭(승인됐으면 없음).
  */
 reason: string | null, };
+
+export type ChatResponse = {
+/**
+ * 서버가 붙인 응답 번호.
+ */
+requestId: string,
+/**
+ * 화면이 만든 사용자 글 번호.
+ */
+sourceMessageId: string,
+/**
+ * 답하는 담당 id.
+ */
+agent: string,
+/**
+ * `"team"` · `"direct"`.
+ */
+room: string,
+/**
+ * 단계(`queued` · `thinking` · `complete` · `failed` 등).
+ */
+status: string,
+/**
+ * 답 본문(끝나기 전에는 빈 글).
+ */
+content: string,
+/**
+ * 마지막으로 바뀐 시각(밀리초).
+ */
+updatedAt: number,
+/**
+ * 실패 까닭(실패했을 때만).
+ */
+error: string | null, };
+
+export type OfficeAgentLine = { agent: string,
+/**
+ * 자리 이름(`bed` · `desk` · `meeting`).
+ */
+place: string,
+/**
+ * 일 이름(`idle` · `queued` · `thinking` · `failed`).
+ */
+work: string,
+/**
+ * (33차 4번) 부르기 단계.
+ */
+phase: string,
+/**
+ * 부른 까닭(부르지 않았으면 없음).
+ */
+reason: string | null, };
+
+export type OfficePendingApproval = {
+/**
+ * ✋를 띄울 담당 id.
+ */
+agent: string, number: string,
+/**
+ * 요청을 만든 시각(밀리초).
+ */
+created_at: number,
+/**
+ * 비밀 값을 가린 요약.
+ */
+summary: string,
+/**
+ * 지문 앞 6자.
+ */
+short_code: string, };
+
+export type OfficeSnapshot = { agents: Array<OfficeAgentLine>,
+/**
+ * 끝나지 않은 응답들.
+ */
+pending: Array<ChatResponse>,
+/**
+ * 스냅샷 직전의 마지막 이벤트 번호(그 뒤는 `/ws?last_seq=`로 받는다).
+ */
+last_seq: number,
+/**
+ * (22차 1번) 최근 팀 대화(`last_seq`까지, 번호가 붙은 줄).
+ */
+talk: Array<unknown>,
+/**
+ * (34차 1번) 아직 기다리는 승인 요청(오래된 것부터).
+ */
+pending_approvals: Array<OfficePendingApproval>,
+/**
+ * (51차, C21) 지금 도는 논의의 진행 단계(없으면 null).
+ */
+progress: unknown, };
+
+export type OfficeApproval = { number: string,
+/**
+ * 비밀 값을 가린 요약.
+ */
+summary: string,
+/**
+ * 지문 앞 6자.
+ */
+short_code: string,
+/**
+ * 상태 이름.
+ */
+status: string,
+/**
+ * (34차 1번, C27) ✋를 띄울 담당 id.
+ */
+agent: string,
+/**
+ * `waiting` · `answered` · `expired`.
+ */
+state: string,
+/**
+ * 담당 투표 수.
+ */
+votes?: VoteCount,
+/**
+ * 투표 글("강세 n · 약세 n · 중립 n · 기권 n").
+ */
+votes_text?: string,
+/**
+ * 한도 적용 줄들(적용한 순서).
+ */
+clamps?: Array<ClampLine>, };

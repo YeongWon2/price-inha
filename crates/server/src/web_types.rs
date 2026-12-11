@@ -1,12 +1,16 @@
 //! 화면 형 파일(`web/src/api/types.gen.ts`)의 글(작업 2026-12-11-account-types · 결정 42): 서버 응답 구조체에서
 //! ts-rs로 만든다. 파일은 시험(`tests/round83.rs` · `tests/round84.rs` · `tests/round85.rs` · `tests/round86.rs` · `tests/round87.rs` ·
-//! `tests/round88.rs` · `tests/round89.rs` · `tests/round90.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
+//! `tests/round88.rs` · `tests/round89.rs` · `tests/round90.rs` · `tests/round91.rs`)이 지금 글과 같은지 보고,
+//! `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
 
 use ts_rs::{Config, TS};
 
 use crate::reach::history_view::{
     AccountName, ApprovalItem, ApprovalStatusName, ApprovalsReply, TradeItem, TradeStateName,
     TradesReply,
+};
+use crate::reach::office_view::{
+    ChatReply, OfficeAgentLine, OfficeApproval, OfficePendingApproval, OfficeSnapshot,
 };
 use crate::reach::phone_http::{ApprovalCard, DecideReply, NoticeLine, PushKey};
 use crate::team::card::{
@@ -77,6 +81,11 @@ pub fn web_types() -> String {
         ApprovalExtras::decl(&cfg),
         ApprovalCard::decl(&cfg),
         DecideReply::decl(&cfg),
+        ChatReply::decl(&cfg),
+        OfficeAgentLine::decl(&cfg),
+        OfficePendingApproval::decl(&cfg),
+        OfficeSnapshot::decl(&cfg),
+        OfficeApproval::decl(&cfg),
     ];
     let mut out = String::from(HEAD);
     for decl in decls {

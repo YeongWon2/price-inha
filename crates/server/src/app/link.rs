@@ -13,13 +13,13 @@ use pi_notify::NoticeKind;
 use pi_office::EventSink;
 use pi_secrets::SecretStore;
 use pi_store::{ApprovalStatus, Store};
-use serde_json::json;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use super::App;
 use crate::feed::StaleHook;
 use crate::messenger::{Messenger, MessengerParts};
+use crate::reach::office_view::OfficeApproval;
 use crate::reach::{
     Linked, LockNotices, Looks, Me, OfficeDesk, Phone, Semantic, backup_routes, daily_summary,
     looks_routes, me_routes, office_routes, phone_routes, semantic_routes, talk_routes,
@@ -127,17 +127,18 @@ async fn office_card(linked: &Linked, trading: &Trading, number: &ApprovalNumber
     if answered && view.status == ApprovalStatus::Pending {
         return;
     }
-    let card = json!({
-        "number": view.number.as_str(),
-        "summary": linked.secrets.redact(&view.reason),
-        "short_code": view.short_code,
-        "status": approval_status_word(view.status),
+    let card = OfficeApproval {
+        number: view.number.as_str().to_string(),
+        summary: linked.secrets.redact(&view.reason),
+        status: approval_status_word(view.status).to_string(),
         // (34차 1번, C27) ✋를 띄울 담당 · 기다림/답함/만료.
-        "agent": approval_agent(&view.subject),
-        "state": approval_state_word(view.status),
-    });
-    // (50차 · C24) 폰 카드와 같은 투표 수 · 한도 기록.
-    let card = trading.with_approval_extras(view.number.as_str(), card);
+        agent: approval_agent(&view.subject).to_string(),
+        state: approval_state_word(view.status).to_string(),
+        // (50차 · C24) 폰 카드와 같은 투표 수 · 한도 기록.
+        extras: trading.extras_or_empty(view.number.as_str()),
+        short_code: view.short_code,
+    };
+    let card = serde_json::to_value(card).unwrap_or(serde_json::Value::Null);
     if let Err(error) = EventSink::publish(linked.sink.as_ref(), KIND_OFFICE_APPROVAL, card).await {
         tracing::warn!(%error, "사무실 승인 카드를 내지 못했습니다");
     }

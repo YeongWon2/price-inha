@@ -114,17 +114,6 @@ pub(super) fn clamp_notes(
 }
 
 impl Trading {
-    /// 승인 카드 몸통(객체)에 그 요청의 투표 수 · 한도 기록과 그 글을 더한다.
-    pub(crate) fn with_approval_extras(&self, number: &str, mut body: Value) -> Value {
-        if let (Value::Object(map), Ok(Value::Object(more))) = (
-            &mut body,
-            serde_json::to_value(self.extras_or_empty(number)),
-        ) {
-            map.extend(more);
-        }
-        body
-    }
-
     /// 그 요청의 보강 칸. 읽지 못하면 빈 것(기록만 남긴다).
     pub(crate) fn extras_or_empty(&self, number: &str) -> ApprovalExtras {
         self.approval_extras(number).unwrap_or_else(|error| {

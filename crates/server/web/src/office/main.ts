@@ -44,6 +44,7 @@ import { KIND_OFFICE_MEMO, mountMemoCard, type MemoCard } from "./memo-card";
 import { KIND_OFFICE_EFFECT } from "./effects";
 import { createEffects, type OfficeEffects } from "./effect-scene";
 import { startPatrol } from "./patrol-scene";
+import type { ChatResponse, OfficeSnapshot } from "../api/types.gen";
 
 const SESSION_PATH = API.session;
 const SNAPSHOT_PATH = API.office;
@@ -72,17 +73,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getEl
 interface AgentView { place: string; work: string }
 /** 이벤트 `office.agent`의 몸통((33차) 스냅샷에는 부르기 단계도 실린다). */
 interface AgentEvent extends AgentView { agent: string; phase?: unknown; reason?: unknown }
-/** 응답 객체(서버 Office의 ChatResponse). */
-interface ChatResponse {
-  requestId: string;
-  room: string;
-  agent: string;
-  sourceMessageId?: string;
-  status: string;
-  content?: string;
-  error?: string;
-  updatedAt?: unknown;
-}
 type MyLine = Extract<Line, { kind: "me" }>;
 
 const state = {
@@ -553,19 +543,16 @@ async function loadSnapshot(): Promise<void> {
   try {
     const reply = await fetch(SNAPSHOT_PATH, { credentials: "same-origin", cache: "no-store" });
     if (!reply.ok) { return; }
-    const snap = (await reply.json()) as {
-      agents?: AgentEvent[]; pending?: ChatResponse[]; last_seq?: unknown; talk?: { seq?: unknown }[];
-      pending_approvals?: unknown;
-    };
+    const snap = (await reply.json()) as Partial<OfficeSnapshot>;
     for (const view of snap.agents ?? []) { applyAgent(view, true); summons?.fromSnapshot(view.agent, view.phase, view.reason); }
     for (const resp of snap.pending ?? []) { applyChat(resp); }
     // (22차 1번) 최근 팀 대화(지난 것이라 말풍선은 띄우지 않는다).
-    for (const talk of snap.talk ?? []) { if (typeof talk.seq === "number") { onTalk(talk, talk.seq, false); } }
+    for (const talk of (snap.talk ?? []) as { seq?: unknown }[]) { if (typeof talk.seq === "number") { onTalk(talk, talk.seq, false); } }
     if (typeof snap.last_seq === "number") { state.lastSeq = snap.last_seq; }
     // (34차 1번) 기다리는 승인의 ✋를 채운다(소리 없이, E49).
     marks?.sync(snap.pending_approvals, false);
     // (51차, C21) 지금 도는 논의의 진행 단계(없으면 null — 숨긴다).
-    progressView?.apply((snap as { progress?: unknown }).progress ?? null, Date.now());
+    progressView?.apply(snap.progress ?? null, Date.now());
   } catch {
     // 스냅샷이 없으면 이벤트만으로 그린다.
   }
@@ -576,7 +563,7 @@ async function refreshApprovals(ringNew: boolean): Promise<void> {
   try {
     const reply = await fetch(SNAPSHOT_PATH, { credentials: "same-origin", cache: "no-store" });
     if (!reply.ok) { return; }
-    const snap = (await reply.json()) as { pending_approvals?: unknown };
+    const snap = (await reply.json()) as Partial<OfficeSnapshot>;
     marks?.sync(snap.pending_approvals, ringNew);
   } catch {
     // 못 읽으면 지금 표시를 그대로 둔다(다음 이음에 다시 맞춘다).

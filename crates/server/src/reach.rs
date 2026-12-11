@@ -47,6 +47,7 @@ mod notice_http;
 mod office_bridge;
 mod office_gather;
 mod office_http;
+pub(crate) mod office_view;
 mod office_work;
 pub(crate) mod phone_http;
 mod semantic;

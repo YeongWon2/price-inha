@@ -17,11 +17,12 @@ use pi_store::{Store, UnixMillis};
 use serde_json::{Value, json};
 
 use super::linked::Linked;
+use super::office_view::{ChatReply, OfficeAgentLine, OfficePendingApproval, OfficeSnapshot};
 use super::{
     KIND_OFFICE_MESSAGE, OFFICE_BAD_INPUT, OFFICE_CHAT_PATH, OFFICE_NOTICE_PATH,
-    OFFICE_NOTICES_PATH, OFFICE_PATH, OFFICE_PENDING_APPROVALS, OFFICE_SEND_INTERVAL,
-    OFFICE_SOURCE_ID_MAX, OFFICE_SUMMON_ARRIVED_PATH, OFFICE_SUMMON_PATH, OFFICE_SUMMON_VIEW_PATH,
-    OFFICE_TEXT_MAX, OFFICE_TOO_FAST, OFFICE_TOO_LONG,
+    OFFICE_NOTICES_PATH, OFFICE_PATH, OFFICE_SEND_INTERVAL, OFFICE_SOURCE_ID_MAX,
+    OFFICE_SUMMON_ARRIVED_PATH, OFFICE_SUMMON_PATH, OFFICE_SUMMON_VIEW_PATH, OFFICE_TEXT_MAX,
+    OFFICE_TOO_FAST, OFFICE_TOO_LONG,
 };
 use crate::trading::approval_agent;
 use crate::{Crew, Trading};
@@ -38,22 +39,9 @@ pub(super) fn refuse(status: StatusCode, error: &str) -> Response {
     reply(status, json!({ "error": error }))
 }
 
-/// 응답 객체(`office.chat`과 같은 모양).
+/// 응답 객체(`office.chat`과 같은 모양, [`ChatReply`]).
 pub(super) fn chat_json(response: &ChatResponse) -> Value {
-    let room = match response.room {
-        Room::Team => "team",
-        Room::Direct => "direct",
-    };
-    json!({
-        "requestId": response.request_id,
-        "sourceMessageId": response.source_message_id,
-        "agent": response.agent.id(),
-        "room": room,
-        "status": response.status.as_str(),
-        "content": response.content,
-        "updatedAt": response.updated_at.0,
-        "error": response.error,
-    })
+    serde_json::to_value(ChatReply::from(response)).unwrap_or(Value::Null)
 }
 
 /// 사무실 경로의 상태.
@@ -122,21 +110,19 @@ pub(super) fn parse_words(body: &Value) -> Result<(String, String), &'static str
 impl OfficeDesk {
     /// (34차 1번, C27) 스냅샷의 기다리는 승인 칸: 한 줄은 정확히 `{agent, number, created_at, summary, short_code}`.
     /// 요약은 승인 카드와 같이 비밀 값을 가린다. 전체 지문은 싣지 않는다. 읽지 못하면 빈 목록이다.
-    fn pending_approvals(&self) -> Vec<Value> {
+    fn pending_approvals(&self) -> Vec<OfficePendingApproval> {
         let Some(trading) = &self.trading else {
             return Vec::new();
         };
         match trading.pending_approvals() {
             Ok(list) => list
                 .into_iter()
-                .map(|(view, created_at)| {
-                    json!({
-                        "agent": approval_agent(&view.subject),
-                        "number": view.number.as_str(),
-                        "created_at": created_at,
-                        "summary": self.linked.secrets.redact(&view.reason),
-                        "short_code": view.short_code,
-                    })
+                .map(|(view, created_at)| OfficePendingApproval {
+                    agent: approval_agent(&view.subject).to_string(),
+                    number: view.number.as_str().to_string(),
+                    created_at,
+                    summary: self.linked.secrets.redact(&view.reason),
+                    short_code: view.short_code,
                 })
                 .collect(),
             Err(error) => {
@@ -206,18 +192,25 @@ async fn snapshot(State(desk): State<Arc<OfficeDesk>>) -> Response {
         }
     };
     let office = &desk.linked.office;
-    let agents: Vec<Value> = office
+    let agents: Vec<OfficeAgentLine> = office
         .agents()
         .iter()
-        .map(|v| {
-            json!({
-                "agent": v.agent.id(), "place": v.place.as_str(), "work": v.work.as_str(),
-                // (33차 4번) 부르기 단계(다시 들어와도 곁에 온 담당을 그린다).
-                "phase": v.phase.as_str(), "reason": v.reason.map(pi_office::SummonReason::as_str),
-            })
+        .map(|v| OfficeAgentLine {
+            agent: v.agent.id().to_string(),
+            place: v.place.as_str().to_string(),
+            work: v.work.as_str().to_string(),
+            // (33차 4번) 부르기 단계(다시 들어와도 곁에 온 담당을 그린다).
+            phase: v.phase.as_str().to_string(),
+            reason: v
+                .reason
+                .map(|r| pi_office::SummonReason::as_str(r).to_string()),
         })
         .collect();
-    let pending: Vec<Value> = office.pending_responses().iter().map(chat_json).collect();
+    let pending: Vec<ChatReply> = office
+        .pending_responses()
+        .iter()
+        .map(ChatReply::from)
+        .collect();
     // (22차 1번) 첫 화면의 팀 대화: 최근 줄 가운데 `last_seq`까지(그 뒤는 실시간 연결로 온다). 번호를 붙여 준다.
     let talk: Vec<Value> = match desk.linked.talk.recent().await {
         Ok(lines) => lines
@@ -235,16 +228,22 @@ async fn snapshot(State(desk): State<Arc<OfficeDesk>>) -> Response {
     };
     // (34차 1번, C27 · E49) 아직 기다리는 승인 요청(다시 열어도 ✋를 다시 띄운다). 마지막 번호 뒤에 읽으므로
     // 그 사이에 생긴 요청은 여기와 실시간 연결 양쪽에 올 수 있다(화면은 같은 번호를 하나로 본다).
-    let approvals = desk.pending_approvals();
-    reply(
-        StatusCode::OK,
-        json!({
-            "agents": agents, "pending": pending, "last_seq": last_seq, "talk": talk,
-            OFFICE_PENDING_APPROVALS: approvals,
-            // (51차, C21) 지금 도는 논의의 진행 단계(없으면 null).
-            "progress": desk.linked.progress.current(),
-        }),
-    )
+    let snapshot = OfficeSnapshot {
+        agents,
+        pending,
+        last_seq,
+        talk,
+        pending_approvals: desk.pending_approvals(),
+        // (51차, C21) 지금 도는 논의의 진행 단계(없으면 null).
+        progress: desk.linked.progress.current(),
+    };
+    match serde_json::to_value(snapshot) {
+        Ok(body) => reply(StatusCode::OK, body),
+        Err(error) => {
+            tracing::warn!(%error, "사무실 스냅샷을 만들지 못했다");
+            refuse(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+        }
+    }
 }
 
 async fn chat(

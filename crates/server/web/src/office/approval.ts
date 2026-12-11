@@ -10,19 +10,14 @@
 
 import { approvalPath, decidePath, type Verb } from "../paths";
 import { renderApprovalExtras } from "../ui/approval-extras";
+import type { OfficeApproval as OfficeApprovalWire } from "../api/types.gen";
 import { choiceRow } from "../ui/choice";
 
 /** 사무실 승인 이벤트 종류. */
 export const KIND_OFFICE_APPROVAL = "office.approval";
 
-/** 이벤트 몸통. */
-export interface OfficeApproval {
-  /** 승인 번호(서버 `ApprovalNumber`, hex 글자). */
-  number: string;
-  summary: string;
-  short_code: string;
-  status: string;
-}
+/** 이벤트 몸통(서버 형 `OfficeApproval`에서 카드가 쓰는 칸). */
+export type OfficeApproval = Pick<OfficeApprovalWire, "number" | "summary" | "short_code" | "status">;
 
 /** `fetch`와 같은 모양(시험에서 바꿔 끼운다). */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
