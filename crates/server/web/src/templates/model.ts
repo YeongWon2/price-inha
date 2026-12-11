@@ -1,7 +1,16 @@
 // 템플릿 화면의 화면 모델(server 27차 · C28 · F6 · E5 · E28 · E58): 서버 응답을 화면이 그릴 줄로 바꾸는 순수 함수.
 // DOM을 만지지 않는다(그리기는 view.ts, 서버 부르기는 screen.ts).
 
-import type { CriterionName, StyleName, TemplateEntry, TemplateState, TemplatesReply } from "../api/types.gen";
+import type {
+  CriterionName,
+  StyleName,
+  TemplateEntry,
+  TemplateNeedsApproval,
+  TemplateSaved,
+  TemplateSaveRefusal,
+  TemplateState,
+  TemplatesReply,
+} from "../api/types.gen";
 import { capText, changeRow, fieldLabel, formatValue, isObject, type ChangeRow } from "../ui/fields";
 
 // 칸 이름 · 값 글 · 상한 글 · 바뀐 칸 줄은 규칙 화면과 함께 쓴다(`../ui/fields`).
@@ -15,6 +24,10 @@ export type {
   TemplateEntry,
   TemplateField as FieldView,
   TemplateRevision as RevisionView,
+  TemplateNeedsApproval,
+  TemplateSaved,
+  TemplateSaveRefusal,
+  TemplateSaveRefusalCode,
   TemplateState,
   TemplatesReply,
 } from "../api/types.gen";
@@ -83,10 +96,10 @@ export interface CapNote {
 /**
  * 저장 결과 문구.
  * - `saved`: 저장됨(새 판 번호를 글에 담는다).
- * - `over_cap`: 상한 넘음(E5) — 값은 저장되지 않았고 칸마다 상한 안내.
+ * - `over_cap`: 상한 넘음(E5) — 값은 저장되지 않았고 칸마다 상한 안내(글은 서버 안내).
  * - `needs_approval`: 실전중 위험을 키우는 변경(E28) — "승인 뒤 다음 거래일부터"와 승인 번호.
- * - `locked`: 잠긴 템플릿(409) — 실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있다는 뜻의 글.
- * - `failed`: 그 밖의 실패.
+ * - `locked`: 잠긴 템플릿(409) — 글은 서버 안내.
+ * - `failed`: 그 밖의 실패 — 글은 서버 안내(없으면 다시 시도하라는 글).
  */
 export type SaveMessage =
   | { kind: "saved"; text: string }
@@ -162,11 +175,27 @@ export function styleLabel(style: StyleName | null): string {
   return STYLES.find(([name]) => name === style)?.[1] ?? String(style);
 }
 
-/** 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다. */
+/** 서버 안내 글이 없는 거절(못 보냄 · 서버 오류)의 글. */
+const NOT_SAVED = "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+
+/** 글자 칸 하나(없거나 글자가 아니면 없음). */
+function textOf(body: Record<string, unknown>, name: string): string | null {
+  const value = body[name];
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다.
+ * - 200 `TemplateNeedsApproval` → 승인 대기(승인 번호를 담은 글).
+ * - 200 `TemplateSaved` → 저장됨(새 판 번호를 담은 글).
+ * - 그 밖(`TemplateSaveRefusal` · 500 · 못 보냄) → 거절. 글은 서버가 보낸 안내(`message`)를 그대로 쓰고
+ *   (작업 2026-12-11-template-save-types), 없으면 [`NOT_SAVED`]. 까닭 글자(`error`)는 결과 줄의 모양(잠김 · 상한
+ *   넘음 · 실패)과 상한 넘은 칸에만 쓴다.
+ */
 export function saveMessage(reply: SaveReply, rows: readonly FieldRow[]): SaveMessage {
   const body = isObject(reply.body) ? reply.body : {};
-  if (reply.status === 200 && body.state === "needs_approval") {
-    const number = typeof body.number === "string" ? body.number : "";
+  if (reply.status === 200 && body.state === ("needs_approval" satisfies TemplateNeedsApproval["state"])) {
+    const number = textOf(body, "number" satisfies keyof TemplateNeedsApproval) ?? "";
     return {
       kind: "needs_approval",
       number,
@@ -174,22 +203,20 @@ export function saveMessage(reply: SaveReply, rows: readonly FieldRow[]): SaveMe
     };
   }
   if (reply.status === 200) {
-    const revision = typeof body.revision === "number" ? body.revision : null;
-    return { kind: "saved", text: revision === null ? "저장했어요." : `저장했어요 — 판 ${revision}.` };
+    const revision = body["revision" satisfies keyof TemplateSaved];
+    return { kind: "saved", text: typeof revision === "number" ? `저장했어요 — 판 ${revision}.` : "저장했어요." };
   }
-  if (reply.status === 400 && body.error === "over_cap") {
-    const keys = Array.isArray(body.fields) ? body.fields.filter((key): key is string => typeof key === "string") : [];
+  const text = textOf(body, "message" satisfies keyof TemplateSaveRefusal) ?? NOT_SAVED;
+  const error = body["error" satisfies keyof TemplateSaveRefusal];
+  if (error === ("over_cap" satisfies TemplateSaveRefusal["error"])) {
+    const listed = body["fields" satisfies keyof TemplateSaveRefusal];
+    const keys = Array.isArray(listed) ? listed.filter((key): key is string => typeof key === "string") : [];
     const fields: CapNote[] = keys.map((key) => {
       const cap = rows.find((row) => row.key === key)?.cap;
       return { key, text: cap ?? "허용 범위를 벗어났어요" };
     });
-    return { kind: "over_cap", fields, text: "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았어요. 표시된 칸의 상한 안으로 맞춰 주세요." };
+    return { kind: "over_cap", fields, text };
   }
-  if (reply.status === 409) {
-    return { kind: "locked", text: "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있어요. 이 변경은 저장하지 않았어요." };
-  }
-  if (reply.status === 400) {
-    return { kind: "failed", text: "값을 읽을 수 없어 저장하지 않았어요. 수를 넣어 주세요." };
-  }
-  return { kind: "failed", text: "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요." };
+  if (error === ("locked" satisfies TemplateSaveRefusal["error"])) return { kind: "locked", text };
+  return { kind: "failed", text };
 }

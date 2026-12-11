@@ -1,12 +1,13 @@
 //! 화면 형 파일(`web/src/api/types.gen.ts`)의 글(작업 2026-12-11-account-types · 결정 42): 서버 응답 구조체에서
-//! ts-rs로 만든다. 파일은 시험(`tests/round83.rs` · `tests/round84.rs` · `tests/round85.rs` · `tests/round86.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
+//! ts-rs로 만든다. 파일은 시험(`tests/round83.rs` · `tests/round84.rs` · `tests/round85.rs` · `tests/round86.rs` · `tests/round87.rs`)이 지금 글과 같은지 보고, `PI_WRITE_WEB_TYPES=1`이면 다시 쓴다.
 
 use ts_rs::{Config, TS};
 
 use crate::trading::{
     AccountReply, CashLine, CriterionName, DayPlanName, EquityLine, HoldingLine, PromotionLine,
     StateWord, StopCauseName, StyleName, TeamActionReply, TeamRefusal, TeamRefusalCode, TeamReply,
-    TeamStateName, TemplateChange, TemplateEntry, TemplateField, TemplateRevision, TemplatesReply,
+    TeamStateName, TemplateChange, TemplateEntry, TemplateField, TemplateNeedsApproval,
+    TemplateRevision, TemplateSaveRefusal, TemplateSaveRefusalCode, TemplateSaved, TemplatesReply,
     Trend,
 };
 
@@ -40,6 +41,10 @@ pub fn web_types() -> String {
         TeamActionReply::decl(&cfg),
         TeamRefusalCode::decl(&cfg),
         TeamRefusal::decl(&cfg),
+        TemplateSaved::decl(&cfg),
+        TemplateNeedsApproval::decl(&cfg),
+        TemplateSaveRefusalCode::decl(&cfg),
+        TemplateSaveRefusal::decl(&cfg),
     ];
     let mut out = String::from(HEAD);
     for decl in decls {

@@ -114,7 +114,8 @@ describe("값 저장 결과 문구", () => {
 
   it("상한을 넘으면 저장되지 않았다고 하고 그 칸 옆에 상한 안내를 단다", () => {
     // 검증: V80 E5 R10-2
-    const message = saveMessage({ status: 400, body: { error: "over_cap", fields: ["risk_per_trade_pct"] } }, rows());
+    const body = { error: "over_cap", fields: ["risk_per_trade_pct"], message: "상한을 넘은 값이 있어 저장하지 않았어요." };
+    const message = saveMessage({ status: 400, body }, rows());
     expect(message.kind).toBe("over_cap");
     if (message.kind !== "over_cap") return;
     expect(message.fields).toEqual([{ key: "risk_per_trade_pct", text: "상한 2%" }]);
@@ -135,7 +136,7 @@ describe("값 저장 결과 문구", () => {
 
   it("잠긴 템플릿(409)과 그 밖의 실패는 따로 알린다", () => {
     // 검증: E28 E57
-    const locked = saveMessage({ status: 409, body: { error: "locked" } }, rows());
+    const locked = saveMessage({ status: 409, body: { error: "locked", message: "실전중에는 승인을 거쳐 바꿀 수 있어요." } }, rows());
     expect(locked.kind).toBe("locked");
     expect(locked.text).toContain("실전중");
     expect(locked.text).toContain("승인");

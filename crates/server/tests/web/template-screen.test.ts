@@ -152,7 +152,8 @@ describe("템플릿 화면 · 값 맞추기", () => {
   it("상한을 넘으면 그 칸 옆에 상한 안내가 보이고 지금 값은 그대로다", async () => {
     // 검증: V80 E5 R10-2
     const main = await open(replyWith(swingEntry(1, "simulating")));
-    server.adjust = { status: 400, body: { error: "over_cap", fields: ["risk_per_trade_pct"] } };
+    const message = "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았어요. 표시된 칸의 상한 안으로 맞춰 주세요.";
+    server.adjust = { status: 400, body: { error: "over_cap", fields: ["risk_per_trade_pct"], message } };
     const row = pick(main, '[data-role="fields"] tr[data-key="risk_per_trade_pct"]');
     const input = pick<HTMLInputElement>(row, "input");
     input.value = "3";
@@ -229,7 +230,8 @@ describe("템플릿 화면 · 값 맞추기", () => {
   it("실전중 저장이 잠금(409)으로 거절되면 실전중 · 승인 뜻의 문구가 보인다", async () => {
     // 검증: E28 E57
     const main = await open(replyWith(swingEntry(1, "live")));
-    server.adjust = { status: 409, body: { error: "locked" } };
+    const message = "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있어요. 이 변경은 저장하지 않았어요.";
+    server.adjust = { status: 409, body: { error: "locked", message } };
     const input = pick<HTMLInputElement>(main, '[data-role="fields"] tr[data-key="risk_per_trade_pct"] input');
     input.value = "0.5";
     input.dispatchEvent(new Event("input", { bubbles: true }));

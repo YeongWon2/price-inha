@@ -72,11 +72,25 @@ function stateLabel(state) {
 function styleLabel(style) {
 	return STYLES.find(([name]) => name === style)?.[1] ?? String(style);
 }
-/** 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다. */
+/** 서버 안내 글이 없는 거절(못 보냄 · 서버 오류)의 글. */
+var NOT_SAVED = "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+/** 글자 칸 하나(없거나 글자가 아니면 없음). */
+function textOf(body, name) {
+	const value = body[name];
+	return typeof value === "string" ? value : null;
+}
+/**
+* 값 저장 결과 → 문구. 상한 안내는 `rows`의 상한으로 만든다.
+* - 200 `TemplateNeedsApproval` → 승인 대기(승인 번호를 담은 글).
+* - 200 `TemplateSaved` → 저장됨(새 판 번호를 담은 글).
+* - 그 밖(`TemplateSaveRefusal` · 500 · 못 보냄) → 거절. 글은 서버가 보낸 안내(`message`)를 그대로 쓰고
+*   (작업 2026-12-11-template-save-types), 없으면 [`NOT_SAVED`]. 까닭 글자(`error`)는 결과 줄의 모양(잠김 · 상한
+*   넘음 · 실패)과 상한 넘은 칸에만 쓴다.
+*/
 function saveMessage(reply, rows) {
 	const body = isObject(reply.body) ? reply.body : {};
 	if (reply.status === 200 && body.state === "needs_approval") {
-		const number = typeof body.number === "string" ? body.number : "";
+		const number = textOf(body, "number") ?? "";
 		return {
 			kind: "needs_approval",
 			number,
@@ -84,33 +98,34 @@ function saveMessage(reply, rows) {
 		};
 	}
 	if (reply.status === 200) {
-		const revision = typeof body.revision === "number" ? body.revision : null;
+		const revision = body["revision"];
 		return {
 			kind: "saved",
-			text: revision === null ? "저장했어요." : `저장했어요 — 판 ${revision}.`
+			text: typeof revision === "number" ? `저장했어요 — 판 ${revision}.` : "저장했어요."
 		};
 	}
-	if (reply.status === 400 && body.error === "over_cap") return {
-		kind: "over_cap",
-		fields: (Array.isArray(body.fields) ? body.fields.filter((key) => typeof key === "string") : []).map((key) => {
-			return {
-				key,
-				text: rows.find((row) => row.key === key)?.cap ?? "허용 범위를 벗어났어요"
-			};
-		}),
-		text: "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았어요. 표시된 칸의 상한 안으로 맞춰 주세요."
-	};
-	if (reply.status === 409) return {
+	const text = textOf(body, "message") ?? NOT_SAVED;
+	const error = body["error"];
+	if (error === "over_cap") {
+		const listed = body["fields"];
+		return {
+			kind: "over_cap",
+			fields: (Array.isArray(listed) ? listed.filter((key) => typeof key === "string") : []).map((key) => {
+				return {
+					key,
+					text: rows.find((row) => row.key === key)?.cap ?? "허용 범위를 벗어났어요"
+				};
+			}),
+			text
+		};
+	}
+	if (error === "locked") return {
 		kind: "locked",
-		text: "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있어요. 이 변경은 저장하지 않았어요."
-	};
-	if (reply.status === 400) return {
-		kind: "failed",
-		text: "값을 읽을 수 없어 저장하지 않았어요. 수를 넣어 주세요."
+		text
 	};
 	return {
 		kind: "failed",
-		text: "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+		text
 	};
 }
 // src/templates/view.ts

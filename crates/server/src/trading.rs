@@ -79,6 +79,9 @@ pub(crate) use link::{
 };
 pub(crate) use rules_config::{demo_sectors, load as load_rules_config};
 pub(crate) use templates::change_of;
+pub(crate) use templates::{
+    TemplateNeedsApproval, TemplateSaveRefusal, TemplateSaveRefusalCode, TemplateSaved,
+};
 pub(crate) use view::{
     CriterionName, PromotionLine, StateWord, StyleName, TemplateChange, TemplateEntry,
     TemplateField, TemplateRevision, TemplatesReply, change_json,
@@ -161,6 +164,10 @@ pub const TEMPLATE_PATH: &str = "/api/templates";
 /// `sector_weight_pct` · `min_cash_pct` · `auto_order_limit_pct`(퍼센트 단위). 모르는 칸 · 읽을 수 없는 값은
 /// 400 `{"error": "invalid_input"}`. 절대 상한을 넘거나 아래쪽 경계를 어기면(`pi_template::adjust`의 거부)
 /// 400 `{"error": `[`TEMPLATE_OVER_CAP`]`, "fields": [어긴 칸의 받는 이름(위 목록의 글자)]}`(E5)이고 새 판을 만들지 않는다.
+/// 템플릿이 없으면 404 `{"error": "not_found"}`, 잠겼으면 409 `{"error": "locked"}`.
+///
+/// (작업 2026-12-11-template-save-types) 응답 형은 `TemplateSaved` · `TemplateNeedsApproval`이고, 거절 몸통의 형은
+/// `TemplateSaveRefusal`이다. 거절에는 화면에 그대로 보일 안내 글 `message`가 늘 실린다.
 ///
 /// (21차 1번 · 27차 3번 나) 실전중 템플릿의 위험을 키우는 바꾸기는 200
 /// `{"state": "needs_approval", "proposal": 개선안 번호, "widened": [키운 칸], "number": 승인 번호 글자}`다.

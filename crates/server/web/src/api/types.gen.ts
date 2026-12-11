@@ -306,3 +306,51 @@ error: TeamRefusalCode,
  * 화면에 보일 안내 글.
  */
 message: string, };
+
+export type TemplateSaved = {
+/**
+ * 템플릿 번호.
+ */
+id: number,
+/**
+ * 새 판 번호.
+ */
+revision: number,
+/**
+ * 바뀐 뒤 상태.
+ */
+state: TemplateState, };
+
+export type TemplateNeedsApproval = {
+/**
+ * 늘 `"needs_approval"`.
+ */
+state: "needs_approval",
+/**
+ * 사용자 변경 개선안 번호.
+ */
+proposal: number,
+/**
+ * 위험을 키운 칸의 받는 이름들.
+ */
+widened: Array<string>,
+/**
+ * 승인 요청 번호.
+ */
+number: string, };
+
+export type TemplateSaveRefusalCode = "invalid_input" | "not_found" | "locked" | "over_cap";
+
+export type TemplateSaveRefusal = {
+/**
+ * 거절 까닭 글자.
+ */
+error: TemplateSaveRefusalCode,
+/**
+ * 화면에 보일 안내 글.
+ */
+message: string,
+/**
+ * 상한을 어긴 칸의 받는 이름들(상한 넘음에만 실린다).
+ */
+fields?: Array<string>, };

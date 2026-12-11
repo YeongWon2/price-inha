@@ -15,7 +15,7 @@ use pi_store::TeamState;
 use serde_json::{Value, json};
 
 use super::day::{Restart, TeamActionReply, TeamRefusal, TeamRefusalCode};
-use super::templates::Refusal;
+use super::templates::{Refusal, TemplateSaveRefusal, TemplateSaveRefusalCode};
 use super::view::Stopped;
 use super::{
     ACCOUNT_PATH, APPROVAL_ANSWER_PATH, TEAM_PATH, TEAM_RESTART_PATH, TEAM_STOP_PATH,
@@ -148,8 +148,30 @@ async fn choose(State(trading): State<Arc<Trading>>, body: Bytes) -> Response {
     template_reply(trading.choose_template(&json_of(&body)))
 }
 
+/// 값 맞추기(작업 2026-12-11-template-save-types): 거절이면 까닭 글자와 화면에 보일 안내 글을 싣는다.
 async fn adjust(State(trading): State<Arc<Trading>>, body: Bytes) -> Response {
-    template_reply(trading.adjust_template(&json_of(&body)).await)
+    let (status, code, fields) = match trading.adjust_template(&json_of(&body)).await {
+        Ok(saved) => return reply(StatusCode::OK, saved),
+        Err(Refusal::Invalid) => (
+            StatusCode::BAD_REQUEST,
+            TemplateSaveRefusalCode::InvalidInput,
+            None,
+        ),
+        Err(Refusal::NotFound) => (
+            StatusCode::NOT_FOUND,
+            TemplateSaveRefusalCode::NotFound,
+            None,
+        ),
+        Err(Refusal::Locked) => (StatusCode::CONFLICT, TemplateSaveRefusalCode::Locked, None),
+        Err(Refusal::OverCap(fields)) => (
+            StatusCode::BAD_REQUEST,
+            TemplateSaveRefusalCode::OverCap,
+            Some(fields),
+        ),
+        Err(Refusal::Store(error)) => return failed(&TradingError::Store(error)),
+        Err(Refusal::Failed(error)) => return failed(&error),
+    };
+    reply(status, TemplateSaveRefusal::new(code, fields))
 }
 
 async fn templates_view(State(trading): State<Arc<Trading>>) -> Response {

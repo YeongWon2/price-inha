@@ -7,11 +7,13 @@ use pi_template::{
     plan_adjust,
 };
 use rust_decimal::Decimal;
+use serde::Serialize;
 use serde_json::{Map, Value, json};
+use ts_rs::TS;
 
 use super::Trading;
 use super::base::millis;
-use super::view::state_word;
+use super::view::{StateWord, state_word};
 
 /// 템플릿 경로의 거부.
 pub(super) enum Refusal {
@@ -27,6 +29,99 @@ pub(super) enum Refusal {
     Store(StoreError),
     /// 승인 요청 · 이벤트를 남기지 못했다(500).
     Failed(crate::TradingError),
+}
+
+/// 값 맞추기가 바로 반영됐을 때의 응답(200, 작업 2026-12-11-template-save-types, [`super::TEMPLATE_ADJUST_PATH`]).
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TemplateSaved {
+    /// 템플릿 번호.
+    #[ts(type = "number")]
+    id: i64,
+    /// 새 판 번호.
+    revision: u32,
+    /// 바뀐 뒤 상태.
+    state: StateWord,
+}
+
+/// 실전중 템플릿의 위험을 키우는 값 바꾸기가 승인을 기다릴 때의 응답(200, E28).
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TemplateNeedsApproval {
+    /// 늘 `"needs_approval"`.
+    #[ts(type = "\"needs_approval\"")]
+    state: &'static str,
+    /// 사용자 변경 개선안 번호.
+    #[ts(type = "number")]
+    proposal: i64,
+    /// 위험을 키운 칸의 받는 이름들.
+    widened: Vec<String>,
+    /// 승인 요청 번호.
+    number: String,
+}
+
+/// 값 맞추기가 받아들여졌을 때의 응답(둘 중 하나).
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum TemplateSaveReply {
+    /// 바로 반영(새 판).
+    Saved(TemplateSaved),
+    /// 승인 대기.
+    NeedsApproval(TemplateNeedsApproval),
+}
+
+/// 값 맞추기 거절 까닭 글자.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TemplateSaveRefusalCode {
+    /// 몸통을 읽을 수 없거나 모르는 칸 · 값(400).
+    InvalidInput,
+    /// 그 번호의 템플릿이 없다(404).
+    NotFound,
+    /// 잠긴 템플릿(409).
+    Locked,
+    /// 절대 상한 · 아래쪽 경계(400, [`super::TEMPLATE_OVER_CAP`]).
+    OverCap,
+}
+
+impl TemplateSaveRefusalCode {
+    /// 화면에 그대로 보일 안내 글(화면 말씨).
+    fn message(self) -> &'static str {
+        match self {
+            TemplateSaveRefusalCode::InvalidInput => {
+                "값을 읽을 수 없어 저장하지 않았어요. 수를 넣어 주세요."
+            }
+            TemplateSaveRefusalCode::NotFound => "템플릿을 찾지 못해 저장하지 않았어요.",
+            TemplateSaveRefusalCode::Locked => {
+                "실전중에는 위험을 키우는 변경만 승인을 거쳐 바꿀 수 있어요. 이 변경은 저장하지 않았어요."
+            }
+            TemplateSaveRefusalCode::OverCap => {
+                "상한을 넘거나 허용 범위를 벗어난 값이 있어 저장하지 않았어요. 표시된 칸의 상한 안으로 맞춰 주세요."
+            }
+        }
+    }
+}
+
+/// 값 맞추기가 거절됐을 때의 응답. 화면은 `message`를 그대로 보인다.
+#[derive(Debug, Serialize, TS)]
+pub(crate) struct TemplateSaveRefusal {
+    /// 거절 까닭 글자.
+    error: TemplateSaveRefusalCode,
+    /// 화면에 보일 안내 글.
+    message: &'static str,
+    /// 상한을 어긴 칸의 받는 이름들(상한 넘음에만 실린다).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    fields: Option<Vec<&'static str>>,
+}
+
+impl TemplateSaveRefusal {
+    /// 거절 까닭 하나 → 응답(상한 넘음이면 어긴 칸들).
+    pub(super) fn new(error: TemplateSaveRefusalCode, fields: Option<Vec<&'static str>>) -> Self {
+        TemplateSaveRefusal {
+            error,
+            message: error.message(),
+            fields,
+        }
+    }
 }
 
 impl From<StoreError> for Refusal {
@@ -144,7 +239,7 @@ impl Trading {
     /// 있으면 템플릿은 그대로 두고 사용자 변경 개선안(제안됨)과 그 승인 요청을 만들어
     /// `{"state": "needs_approval", "proposal", "widened", "number": 승인 번호}`로 답한다. 줄이기만이면 지금 길(실전중 잠금이면 409).
     /// 상한 넘음(E5)은 어느 쪽이든 거부한다. 모의중 · 승격대기는 지금처럼 바로 반영(잠금은 저장소가 본다).
-    pub(super) async fn adjust_template(&self, body: &Value) -> Result<Value, Refusal> {
+    pub(super) async fn adjust_template(&self, body: &Value) -> Result<TemplateSaveReply, Refusal> {
         let id = TemplateId(body["id"].as_i64().ok_or(Refusal::Invalid)?);
         let changes = body["changes"].as_object().ok_or(Refusal::Invalid)?;
         let changes = changes_of(changes).ok_or(Refusal::Invalid)?;
@@ -171,10 +266,10 @@ impl Trading {
         let revised = self
             .store
             .revise_template(id, &value, millis(self.clock.now()))?;
-        Ok(json!({
-            "id": revised.id.0,
-            "revision": revised.revision,
-            "state": state_word(revised.state),
+        Ok(TemplateSaveReply::Saved(TemplateSaved {
+            id: revised.id.0,
+            revision: revised.revision,
+            state: revised.state.into(),
         }))
     }
 
@@ -185,7 +280,7 @@ impl Trading {
         template: TemplateId,
         value: Value,
         widened: &[RiskField],
-    ) -> Result<Value, Refusal> {
+    ) -> Result<TemplateSaveReply, Refusal> {
         let at = millis(self.clock.now());
         let proposal = self.store.create_user_proposal(NewUserProposal {
             template,
@@ -218,11 +313,11 @@ impl Trading {
             .await
             .map_err(Refusal::Failed)?;
         self.announce_proposal(&requested.number);
-        Ok(json!({
-            "state": "needs_approval",
-            "proposal": proposal.id.0,
-            "widened": names,
-            "number": requested.number.as_str(),
+        Ok(TemplateSaveReply::NeedsApproval(TemplateNeedsApproval {
+            state: "needs_approval",
+            proposal: proposal.id.0,
+            widened: names,
+            number: requested.number.as_str().to_string(),
         }))
     }
 }
