@@ -118,7 +118,7 @@ async fn 근거_경로에_팀장_결정과_요약과_뒤집힐_조건과_자료_
     let body = basis(&bench, bought).await;
     assert_eq!(
         body["leader"],
-        json!({"decision": "buy", "summary": LEADER_SUMMARY, "flip_condition": LEADER_REVERSAL}),
+        json!({"decision": "buy", "decision_text": "사기", "summary": LEADER_SUMMARY, "flip_condition": LEADER_REVERSAL}),
         "{body}"
     );
     let names: Vec<&str> = body["sources"]

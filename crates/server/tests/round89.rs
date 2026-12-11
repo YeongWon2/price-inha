@@ -73,11 +73,15 @@ fn judged(bench: &Bench, side: TradeSide, sources: &[&str]) -> TradeId {
                 known_at: at,
             })
             .collect(),
-        scores: vec![RoleScore {
-            role: "strategy".to_string(),
-            score: 80,
-            reason: "근거 충분".to_string(),
-        }],
+        // 저장소는 담당 점수에 있는 담당의 의견만 받는다.
+        scores: ["scout", "strategy", "risk", "review", "trader"]
+            .iter()
+            .map(|role| RoleScore {
+                role: (*role).to_string(),
+                score: 50,
+                reason: "근거 충분".to_string(),
+            })
+            .collect(),
         consensus_score: 70,
     };
     let opinions = vec![

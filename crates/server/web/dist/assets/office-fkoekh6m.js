@@ -2,8 +2,8 @@ import { a as approvalPath, l as tradeBasisPath, n as API, o as decidePath, r as
 import { t as renderApprovalExtras } from "./approval-extras-nqc3sg5q.js";
 import { t as choiceRow } from "./choice-ou9tvi3w.js";
 import { n as soundEnabled } from "./sound-pref-na97s7md.js";
-import { i as readBasisCard } from "./basis-card-g6eemggy.js";
-import { n as renderBasisCard } from "./basis-card-view-nrh83zqq.js";
+import { i as readBasisCard } from "./basis-card-dtqk8gwb.js";
+import { n as renderBasisCard } from "./basis-card-view-fqzhuh69.js";
 import { n as discussionEndKind, r as discussionEndText } from "./discussion-end-ocqpu3b4.js";
 import { i as readMemoList, r as pendingCount, t as cardMemos } from "./memo-model-pzip3mr0.js";
 import { t as __vitePreload } from "./preload-helper-j2zr8z1h.js";
@@ -4702,7 +4702,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-fmnlgw2t.js");
+		const { webglAvailable, createScene } = await import("./scene3d-hwb693ml.js");
 		return {
 			webglAvailable,
 			createScene

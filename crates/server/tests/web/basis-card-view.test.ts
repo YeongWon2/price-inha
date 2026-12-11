@@ -80,7 +80,8 @@ describe("근거 카드 그리기", () => {
   it("이유 글의 꺾쇠는 글자로만 들어간다", () => {
     // 검증: V68
     const wire = recordedBasis();
-    (wire.opinions as { reason: string }[])[1].reason = "<b>굵게</b>";
+    (wire.opinions as { reason: string; reason_text: string }[])[1].reason = "<b>굵게</b>";
+    (wire.opinions as { reason: string; reason_text: string }[])[1].reason_text = "<b>굵게</b>";
     const card = draw(wire);
     const reason = pick(card, '[data-agent="strategy"] [data-part="reason"]');
     expect(reason.textContent).toBe("<b>굵게</b>");

@@ -1,7 +1,7 @@
 // 근거 카드 순수 모델(server 50차 · C23 · E53 · R6-4 · R6-5 · V68 · V69): 서버가 준 의견 · 팀장 요약 · 찬반 수 ·
 // 자료를 화면 글로 바꾼다. 차례는 서버가 정한 그대로이고, 기권은 0점이 아니라 "기권", 옛 매매는 "기록 없음".
 import { describe, expect, it } from "vitest";
-import { ABSTAIN, NONE, NO_RECORD, readBasisCard, voteText } from "../../web/src/ui/basis-card";
+import { ABSTAIN, NONE, NO_RECORD, readBasisCard } from "../../web/src/ui/basis-card";
 import { oldBasis, recordedBasis } from "./basis-card-fixture";
 
 describe("근거 카드 모델", () => {
@@ -39,10 +39,9 @@ describe("근거 카드 모델", () => {
     expect(card.rows[3].horizon).toBe("보는 기간 없음");
   });
 
-  it("찬반 수는 서버가 센 넷을 그대로 '강세 · 약세 · 중립 · 기권'으로 보인다", () => {
+  it("찬반 수는 서버가 보낸 '강세 · 약세 · 중립 · 기권' 글 그대로 보인다", () => {
     // 검증: V68 R4-4
     expect(readBasisCard(recordedBasis()).votes).toBe("강세 1 · 약세 1 · 중립 1 · 기권 1");
-    expect(voteText({ bull: 4, bear: 0, neutral: 1, abstain: 1 })).toBe("강세 4 · 약세 0 · 중립 1 · 기권 1");
   });
 
   it("팀장 결정 · 요약 · 뒤집힐 조건과 자료 이름이 글이 된다", () => {
@@ -54,9 +53,9 @@ describe("근거 카드 모델", () => {
       flip: "거래량이 다시 줄면 뒤집힌다",
     });
     expect(card.sources).toBe("시세 · 주요사항보고서(자기주식취득결정)");
-    const sell = { ...recordedBasis(), leader: { decision: "sell", summary: "판다", flip_condition: "오르면" } };
+    const sell = { ...recordedBasis(), leader: { decision: "sell", decision_text: "팔기", summary: "판다", flip_condition: "오르면" } };
     expect(readBasisCard(sell).leader?.decision).toBe("팔기");
-    const watch = { ...recordedBasis(), leader: { decision: "watch", summary: "본다", flip_condition: "" } };
+    const watch = { ...recordedBasis(), leader: { decision: "watch", decision_text: "지켜보기", summary: "본다", flip_condition: "" } };
     expect(readBasisCard(watch).leader).toEqual({ decision: "지켜보기", summary: "본다", flip: NONE });
   });
 
@@ -78,7 +77,7 @@ describe("근거 카드 모델", () => {
       expect(card.rows).toEqual([]);
       expect(card.leader).toBeNull();
       expect(card.sources).toBe(NONE);
-      expect(card.votes).toBe("강세 0 · 약세 0 · 중립 0 · 기권 0");
+      expect(card.votes).toBe(NONE);
     }
     // 줄 하나가 틀리면 그 줄만 뺀다.
     const mixed = { ...recordedBasis(), opinions: [{ agent: 1 }, (recordedBasis().opinions as unknown[])[1]] };

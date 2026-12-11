@@ -462,3 +462,105 @@ approvals: Array<ApprovalItem>,
  * 다음 쪽의 `before` 값.
  */
 next: number | null, };
+
+export type Direction = "bull" | "bear" | "neutral";
+
+export type Confidence = "low" | "mid" | "high";
+
+export type Decision = "buy" | "sell" | "watch";
+
+export type OpinionLine = {
+/**
+ * 담당 id.
+ */
+agent: string,
+/**
+ * 담당 이름(모르는 담당이면 id).
+ */
+name: string,
+/**
+ * 담당 점수, 없으면 null.
+ */
+score: number | null,
+/**
+ * 방향, 기권이면 null.
+ */
+direction: Direction | null,
+/**
+ * 확신도, 기권이면 null.
+ */
+confidence: Confidence | null,
+/**
+ * 한 줄 이유(가린 글).
+ */
+reason: string,
+/**
+ * 보는 기간(거래일 수), 모르면 null.
+ */
+horizon_days: number | null,
+/**
+ * 기권했는가.
+ */
+abstained: boolean,
+/**
+ * "강세" · "약세" · "중립" · "기권".
+ */
+direction_text: string,
+/**
+ * "높음" · "보통" · "낮음", 기권이거나 없으면 "없음".
+ */
+confidence_text: string,
+/**
+ * 확신도 막대 칸 수(0~3).
+ */
+confidence_level: number,
+/**
+ * "보는 기간 20거래일", 없으면 "보는 기간 없음".
+ */
+horizon_text: string,
+/**
+ * 한 줄 이유 글, 비었으면 "없음".
+ */
+reason_text: string, };
+
+export type LeaderLine = {
+/**
+ * 매매 계획의 방향, 없으면 지켜보기.
+ */
+decision: Decision,
+/**
+ * "사기" · "팔기" · "지켜보기".
+ */
+decision_text: string,
+/**
+ * 팀장 요약(가린 글).
+ */
+summary: string,
+/**
+ * 뒤집힐 조건(가린 글).
+ */
+flip_condition: string, };
+
+export type VoteCount = { bull: number, bear: number, neutral: number, abstain: number, };
+
+export type BasisCardFields = {
+/**
+ * 담당 줄(팀 차례).
+ */
+opinions: Array<OpinionLine>,
+/**
+ * 팀장 칸, 기록이 없으면 null.
+ */
+leader: LeaderLine | null,
+/**
+ * 찬반 수.
+ */
+votes: VoteCount,
+/**
+ * "강세 n · 약세 n · 중립 n · 기권 n".
+ */
+votes_text: string,
+/**
+ * 자료 이름을 " · "로 이은 글(겹친 이름은 한 번), 없으면 "없음".
+ */
+sources_text: string, };
