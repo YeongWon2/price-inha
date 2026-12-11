@@ -1,11 +1,18 @@
 // 히스토리 화면 시험(server 29차)의 응답 본: 매매 목록 · 매매 하나 · 승인 요청 기록 · 하루 정리의 모양.
-import type { ApprovalItem, DailySummary, TradeDetail, TradeItem } from "../../web/src/history/model";
+import type {
+  ApprovalItem,
+  ApprovalStatus,
+  DailySummary,
+  TradeDetail,
+  TradeItem,
+  TradeState,
+} from "../../web/src/history/model";
 
 /** 2026-11-16 10:00 한국 시각(01:00 UTC)의 유닉스 밀리초. */
 export const MONDAY_10 = Date.UTC(2026, 10, 16, 1, 0);
 
 /** 매매 목록의 줄 하나(번호가 클수록 늦게 만든 것). */
-export function trade(id: number, state = "discussing"): TradeItem {
+export function trade(id: number, state: TradeState = "discussing"): TradeItem {
   const at = MONDAY_10 + id * 60_000;
   return {
     id,
@@ -19,7 +26,7 @@ export function trade(id: number, state = "discussing"): TradeItem {
 }
 
 /** 매매 `count`개(1번부터), 상태는 `stateOf`로 정한다. 번호 순서. */
-export function trades(count: number, stateOf: (id: number) => string = () => "judged"): TradeItem[] {
+export function trades(count: number, stateOf: (id: number) => TradeState = () => "judged"): TradeItem[] {
   return Array.from({ length: count }, (_, i) => trade(i + 1, stateOf(i + 1)));
 }
 
@@ -79,7 +86,7 @@ export function emptyDetailOf(item: TradeItem): TradeDetail {
 }
 
 /** 승인 요청 기록의 줄 하나(번호가 클수록 늦게 만든 것). */
-export function approval(id: number, status = "pending"): ApprovalItem {
+export function approval(id: number, status: ApprovalStatus = "pending"): ApprovalItem {
   const at = MONDAY_10 + id * 60_000;
   return {
     id,

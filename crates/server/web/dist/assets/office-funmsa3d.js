@@ -4,7 +4,7 @@ import { t as choiceRow } from "./choice-ou9tvi3w.js";
 import { n as soundEnabled } from "./sound-pref-na97s7md.js";
 import { i as readBasisCard } from "./basis-card-g6eemggy.js";
 import { n as renderBasisCard } from "./basis-card-view-nrh83zqq.js";
-import { n as discussionEndKind, r as discussionEndText } from "./discussion-end-nlri37k1.js";
+import { n as discussionEndKind, r as discussionEndText } from "./discussion-end-ocqpu3b4.js";
 import { i as readMemoList, r as pendingCount, t as cardMemos } from "./memo-model-pzip3mr0.js";
 import { t as __vitePreload } from "./preload-helper-j2zr8z1h.js";
 var PENDING$1 = "pending";
@@ -4702,7 +4702,7 @@ function showLight(reason) {
 }
 async function show3d() {
 	const { webglAvailable, createScene } = await __vitePreload(async () => {
-		const { webglAvailable, createScene } = await import("./scene3d-k29nta0c.js");
+		const { webglAvailable, createScene } = await import("./scene3d-fmnlgw2t.js");
 		return {
 			webglAvailable,
 			createScene

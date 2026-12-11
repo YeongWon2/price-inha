@@ -1,5 +1,5 @@
 // 69차: 지켜보기 · 오류로 끝난 논의의 표시(M2 상태표는 그대로 — 표시만). 서버가 논의중 매매에 붙이는
-// `watched: {"reason_code", "at"}` · `failed: {"reason_code", "at"}` 칸을 히스토리 화면의 매매 줄 · 상태 흐름 ·
+// `watched: {"reason_code", "reason_text", "at"}` · `failed: {...}` 칸을 히스토리 화면의 매매 줄 · 상태 흐름 ·
 // 상태 거르기와 사무실 근거 패널이 "지켜봄 — <까닭 글>" · "논의가 끝나지 못함 — <까닭 글>"로 그린다.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { discussionEndKind, discussionEndText } from "../../web/src/ui/discussion-end";
@@ -18,14 +18,20 @@ import { oldBasis } from "./basis-card-fixture";
 
 const ENDED_AT = Date.UTC(2026, 10, 16, 1, 30);
 
+/** (88차) 서버가 지켜보기 까닭 코드에 붙여 보내는 쉬운 말 까닭 글(`reason_text`). */
+const WATCH_TEXT: Readonly<Record<string, string>> = {
+  missing_data: "자료가 모자라 지켜봄",
+  consensus_below: "합의 점수가 기준에 못 미쳐 지켜봄",
+};
+
 /** 지켜보기로 끝난 논의중 매매. */
 function watchedTrade(id: number, code = "missing_data"): TradeItem {
-  return { ...trade(id), watched: { reason_code: code, at: ENDED_AT } };
+  return { ...trade(id), watched: { reason_code: code, reason_text: WATCH_TEXT[code] ?? null, at: ENDED_AT } };
 }
 
 /** 오류로 끝난 논의중 매매. */
 function failedTrade(id: number): TradeItem {
-  return { ...trade(id), failed: { reason_code: "discussion_error", at: ENDED_AT } };
+  return { ...trade(id), failed: { reason_code: "discussion_error", reason_text: "논의 중 오류가 났음", at: ENDED_AT } };
 }
 
 async function settle(): Promise<void> {
@@ -42,34 +48,34 @@ afterEach(() => {
 });
 
 describe("끝난 논의의 글", () => {
-  it("지켜보기 까닭 코드는 쉬운 말로, 오류는 '논의가 끝나지 못함'으로 쓴다", () => {
+  it("서버가 보낸 지켜보기 까닭 글을 쓰고, 오류는 '논의가 끝나지 못함'으로 쓴다", () => {
     // 검증: V83 C30 M2
     const at = ENDED_AT;
-    expect(discussionEndText({ watched: { reason_code: "missing_data", at } })).toBe("지켜봄 — 자료가 모자라 지켜봄");
-    expect(discussionEndText({ watched: { reason_code: "consensus_below", at } })).toBe(
+    expect(discussionEndText({ watched: { reason_code: "missing_data", reason_text: "자료가 모자라 지켜봄", at } })).toBe("지켜봄 — 자료가 모자라 지켜봄");
+    expect(discussionEndText({ watched: { reason_code: "consensus_below", reason_text: "합의 점수가 기준에 못 미쳐 지켜봄", at } })).toBe(
       "지켜봄 — 합의 점수가 기준에 못 미쳐 지켜봄",
     );
-    expect(discussionEndText({ watched: { reason_code: "role_unavailable", at } })).toBe(
+    expect(discussionEndText({ watched: { reason_code: "role_unavailable", reason_text: "담당이 답하지 못해 지켜봄", at } })).toBe(
       "지켜봄 — 담당이 답하지 못해 지켜봄",
     );
-    expect(discussionEndText({ watched: { reason_code: "discussion_bounded", at } })).toBe(
+    expect(discussionEndText({ watched: { reason_code: "discussion_bounded", reason_text: "논의가 길어져 지켜봄", at } })).toBe(
       "지켜봄 — 논의가 길어져 지켜봄",
     );
-    expect(discussionEndText({ watched: { reason_code: "rationale_incomplete", at } })).toBe(
+    expect(discussionEndText({ watched: { reason_code: "rationale_incomplete", reason_text: "근거가 비어 지켜봄", at } })).toBe(
       "지켜봄 — 근거가 비어 지켜봄",
     );
-    expect(discussionEndText({ watched: { reason_code: "leader_watch", at } })).toBe("지켜봄 — 팀장이 지켜보기로 정함");
-    expect(discussionEndText({ watched: { reason_code: "new_code", at } })).toBe("지켜봄");
-    expect(discussionEndText({ failed: { reason_code: "discussion_error", at } })).toBe(
+    expect(discussionEndText({ watched: { reason_code: "leader_watch", reason_text: "팀장이 지켜보기로 정함", at } })).toBe("지켜봄 — 팀장이 지켜보기로 정함");
+    expect(discussionEndText({ watched: { reason_code: "new_code", reason_text: null, at } })).toBe("지켜봄");
+    expect(discussionEndText({ failed: { reason_code: "discussion_error", reason_text: "논의 중 오류가 났음", at } })).toBe(
       "논의가 끝나지 못함 — 논의 중 오류가 났음",
     );
-    expect(discussionEndText({ failed: { reason_code: "gather_failed", at } })).toBe(
+    expect(discussionEndText({ failed: { reason_code: "gather_failed", reason_text: "자료를 모으다 오류가 났음", at } })).toBe(
       "논의가 끝나지 못함 — 자료를 모으다 오류가 났음",
     );
-    expect(discussionEndText({ failed: { reason_code: "new_code", at } })).toBe("논의가 끝나지 못함");
+    expect(discussionEndText({ failed: { reason_code: "new_code", reason_text: null, at } })).toBe("논의가 끝나지 못함");
     expect(discussionEndText({})).toBeNull();
-    expect(discussionEndKind({ watched: { reason_code: "missing_data", at } })).toBe("watched");
-    expect(discussionEndKind({ failed: { reason_code: "discussion_error", at } })).toBe("failed");
+    expect(discussionEndKind({ watched: { reason_code: "missing_data", reason_text: "자료가 모자라 지켜봄", at } })).toBe("watched");
+    expect(discussionEndKind({ failed: { reason_code: "discussion_error", reason_text: "논의 중 오류가 났음", at } })).toBe("failed");
     expect(discussionEndKind({})).toBeNull();
   });
 
@@ -209,7 +215,7 @@ describe("사무실 근거 패널의 끝난 논의", () => {
 
   it("지켜보기로 끝난 매매의 근거를 열면 카드 위에 '지켜봄 — <까닭 글>' 줄이 있다", async () => {
     // 검증: V68 C23 M2
-    const panel = panelWith({ watched: { reason_code: "missing_data", at: ENDED_AT } });
+    const panel = panelWith({ watched: { reason_code: "missing_data", reason_text: "자료가 모자라 지켜봄", at: ENDED_AT } });
     await panel.openTrade(7);
     const line = panel.element.querySelector<HTMLElement>('[data-role="basis-body"] [data-role="discussion-end"]');
     expect(line?.textContent).toBe("지켜봄 — 자료가 모자라 지켜봄");
@@ -219,7 +225,7 @@ describe("사무실 근거 패널의 끝난 논의", () => {
 
   it("오류로 끝났으면 '논의가 끝나지 못함', 아니면 그 줄이 없다", async () => {
     // 검증: V68 C23 M2
-    const failed = panelWith({ failed: { reason_code: "discussion_error", at: ENDED_AT } });
+    const failed = panelWith({ failed: { reason_code: "discussion_error", reason_text: "논의 중 오류가 났음", at: ENDED_AT } });
     await failed.openSymbol("035420");
     const line = failed.element.querySelector<HTMLElement>('[data-role="discussion-end"]');
     expect(line?.textContent).toBe("논의가 끝나지 못함 — 논의 중 오류가 났음");

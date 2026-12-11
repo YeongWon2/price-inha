@@ -12,16 +12,17 @@ use axum::response::Response;
 use axum::routing::get;
 use pi_market::Market;
 use pi_store::{
-    AccountKind, Amount, ApprovalId, ApprovalLine, ApprovalStatus, HISTORY_PAGE_MAX, StoreError,
-    Trade, TradeFlow, TradeId, TradeListItem, TradeSide, TradeState,
+    Amount, ApprovalId, ApprovalLine, ApprovalStatus, HISTORY_PAGE_MAX, StoreError, Trade,
+    TradeFlow, TradeId, TradeListItem, TradeSide, TradeState,
 };
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 
+use super::history_view::{ApprovalItem, ApprovalsReply, TradesReply, trade_item};
 use super::office_http::reply;
 use super::phone_http::{Phone, internal_error, refuse};
 use super::{APPROVAL_LOG_PATH, HISTORY_DEFAULT_MAX, TRADE_PATH, TRADES_PATH};
-use crate::team::discussion_end::{EndFilter, end_fields, ended_page, with_end};
+use crate::team::discussion_end::{EndFilter, discussion_end, ended_page, with_end};
 use crate::trading::approval_status_word;
 
 /// 쪽 읽기 값: `before` · `max` · 거르기 글자.
@@ -82,26 +83,6 @@ fn trade_state_word(state: TradeState) -> &'static str {
     }
 }
 
-fn account_word(account: AccountKind) -> &'static str {
-    match account {
-        AccountKind::Paper => "paper",
-        AccountKind::Live => "live",
-    }
-}
-
-/// 매매 목록의 줄 하나(매매 하나의 앞 칸도 같다).
-fn trade_item(item: &TradeListItem) -> Value {
-    json!({
-        "id": item.id.0,
-        "symbol": item.symbol,
-        "account": account_word(item.account),
-        "state": trade_state_word(item.state),
-        "created_at": item.created_at.0,
-        "updated_at": item.updated_at.0,
-        "decided_at": item.decided_at.map(|at| at.0),
-    })
-}
-
 async fn trades(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -> Response {
     let Some(paging) = paging(query.as_deref(), "state") else {
         return refuse(StatusCode::BAD_REQUEST, "invalid_input");
@@ -133,14 +114,17 @@ async fn trades(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -> R
             Ok((rows, next))
         })
         .and_then(|(rows, next)| {
-            let items = rows
+            let trades = rows
                 .iter()
-                .map(|row| with_end(store, row.id, row.state, trade_item(row)))
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok((items, next))
+                .map(|row| {
+                    let end = discussion_end(store, row.id, row.state)?;
+                    Ok(trade_item(row, end.as_ref()))
+                })
+                .collect::<Result<Vec<_>, StoreError>>()?;
+            Ok(TradesReply { trades, next })
         });
     match read {
-        Ok((items, next)) => reply(StatusCode::OK, json!({ "trades": items, "next": next })),
+        Ok(page) => reply(StatusCode::OK, json!(page)),
         Err(error) => internal_error(error),
     }
 }
@@ -150,17 +134,11 @@ fn ended_trades(phone: &Phone, paging: &Paging, filter: EndFilter) -> Response {
     let before = paging.before.map(TradeId);
     match ended_page(&phone.store, before, paging.max, filter) {
         Ok((rows, next)) => {
-            let items: Vec<Value> = rows
+            let trades = rows
                 .iter()
-                .map(|(row, end)| {
-                    let mut item = trade_item(row);
-                    if let Value::Object(map) = &mut item {
-                        map.extend(end_fields(end.as_ref()));
-                    }
-                    item
-                })
+                .map(|(row, end)| trade_item(row, end.as_ref()))
                 .collect();
-            reply(StatusCode::OK, json!({ "trades": items, "next": next }))
+            reply(StatusCode::OK, json!(TradesReply { trades, next }))
         }
         Err(error) => internal_error(error),
     }
@@ -205,7 +183,8 @@ fn basis_of(phone: &Phone, trade: &Trade, market: Market) -> Value {
 /// 매매 하나의 몸통: 목록의 줄 칸 + 상태 흐름 · 방향 · 수량 · 자료 이름 · 근거 · 쉬운 말 요약.
 fn trade_body(phone: &Phone, trade: &Trade, flow: &TradeFlow) -> Value {
     let market = phone.trading.market();
-    let mut body = trade_item(&TradeListItem {
+    // 끝난 논의 칸은 [`with_end`]가 더한다.
+    let item = TradeListItem {
         id: trade.id,
         symbol: trade.symbol.clone(),
         account: trade.account,
@@ -213,7 +192,8 @@ fn trade_body(phone: &Phone, trade: &Trade, flow: &TradeFlow) -> Value {
         created_at: trade.created_at,
         updated_at: trade.updated_at,
         decided_at: trade.decided_at,
-    });
+    };
+    let mut body = json!(trade_item(&item, None));
     let states: Vec<Value> = flow
         .states
         .iter()
@@ -284,18 +264,18 @@ async fn trade(State(phone): State<Arc<Phone>>, Path(id): Path<String>) -> Respo
     }
 }
 
-/// 승인 요청 기록의 줄 하나. 요약은 승인 카드와 같은 가린 사유 글이다.
-fn approval_item(phone: &Phone, line: &ApprovalLine) -> Value {
+/// 승인 요청 기록의 줄 하나.
+fn approval_item(phone: &Phone, line: &ApprovalLine) -> ApprovalItem {
     let text = |name: &str| line.summary[name].as_str().unwrap_or_default();
-    json!({
-        "id": line.id.0,
-        "number": text("number"),
-        "summary": phone.shown_reason(text("reason")),
-        "status": approval_status_word(line.status),
-        "created_at": line.created_at.0,
-        "resolved_at": line.resolved_at.map(|at| at.0),
-        "consumed_at": line.consumed_at.map(|at| at.0),
-    })
+    ApprovalItem {
+        id: line.id.0,
+        number: text("number").to_string(),
+        summary: phone.shown_reason(text("reason")),
+        status: line.status.into(),
+        created_at: line.created_at.0,
+        resolved_at: line.resolved_at.map(|at| at.0),
+        consumed_at: line.consumed_at.map(|at| at.0),
+    }
 }
 
 async fn approvals(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -> Response {
@@ -330,11 +310,11 @@ async fn approvals(State(phone): State<Arc<Phone>>, RawQuery(query): RawQuery) -
         });
     match read {
         Ok((rows, next)) => {
-            let items: Vec<Value> = rows
+            let approvals = rows
                 .iter()
                 .map(|line| approval_item(&phone, line))
                 .collect();
-            reply(StatusCode::OK, json!({ "approvals": items, "next": next }))
+            reply(StatusCode::OK, json!(ApprovalsReply { approvals, next }))
         }
         Err(error) => internal_error(error),
     }

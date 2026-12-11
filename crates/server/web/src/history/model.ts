@@ -1,23 +1,19 @@
 // 히스토리 화면의 화면 모델(server 29차 · C30 · V83 · V84 · F7-7 · F7-9): 서버 응답을 화면이 그릴 줄로 바꾸는 순수 함수.
 // DOM을 만지지 않는다(그리기는 view.ts, 서버 부르기는 screen.ts). 금액은 그 시장 돈 모양, 시각은 한국 시각 글이다.
-import {
-  discussionEndAt,
-  discussionEndKind,
-  discussionEndText,
-  type DiscussionEnd,
-  type EndKind,
-} from "../ui/discussion-end";
+import type { ApprovalStatus, ApprovalsReply, TradeItem, TradesReply, TradeState } from "../api/types.gen";
+import { discussionEndAt, discussionEndKind, discussionEndText, type EndKind } from "../ui/discussion-end";
 
-/** 매매 상태 글자(서버 그대로, 스펙의 매매 상태표 차례). */
-export type TradeState =
-  | "discussing"
-  | "judged"
-  | "awaiting_approval"
-  | "blocked"
-  | "ordered"
-  | "holding"
-  | "sold"
-  | "reviewed";
+// 매매 목록 · 승인 기록 응답의 형은 서버 구조체에서 ts-rs가 만든 것을 쓴다(결정 42).
+export type {
+  ApprovalItem,
+  ApprovalStatus,
+  ApprovalsReply,
+  DiscussionEnd,
+  TradeAccount,
+  TradeItem,
+  TradesReply,
+  TradeState,
+} from "../api/types.gen";
 
 /** 매매 상태 글자 전부(상태 거르기의 고르기 차례). */
 export const TRADE_STATES: readonly TradeState[] = [
@@ -41,35 +37,11 @@ export function tradeFilterLabel(word: string): string {
   return tradeStateLabel(word);
 }
 
-/** 승인 요청 결과 글자(서버 그대로). */
-export type ApprovalStatus = "pending" | "approved" | "rejected" | "no_answer" | "expired";
-
 /** 승인 요청 결과 글자 전부(상태 거르기의 고르기 차례). */
 export const APPROVAL_STATUSES: readonly ApprovalStatus[] = ["pending", "approved", "rejected", "no_answer", "expired"];
 
 /** 값이 없을 때 보이는 글. */
 export const NONE_TEXT = "없음";
-
-/** 매매 목록 `GET /api/trades`의 줄 하나. 시각은 유닉스 밀리초. */
-export interface TradeItem {
-  id: number;
-  symbol: string;
-  account: string;
-  state: string;
-  created_at: number;
-  updated_at: number;
-  decided_at: number | null;
-  /** (69차) 논의중인데 마지막 논의가 지켜보기로 끝났으면 그 까닭 코드 · 시각. */
-  watched?: DiscussionEnd;
-  /** (69차) 논의중인데 마지막 논의가 오류로 끝났으면 그 까닭 코드 · 시각. */
-  failed?: DiscussionEnd;
-}
-
-/** 매매 목록 응답.`next`는 다음 쪽의 `before` 값(더 없으면 없음). */
-export interface TradesReply {
-  trades: TradeItem[];
-  next: number | null;
-}
 
 /** 상태 바뀜 하나(시각 순서). 만든 줄의 `from`은 없음. */
 export interface StateChange {
@@ -100,23 +72,6 @@ export interface TradeDetail extends TradeItem {
   currency: string;
   basis: Basis;
   summary: string;
-}
-
-/** 승인 요청 기록 `GET /api/approvals`의 줄 하나. `summary`는 가린 사유 글. */
-export interface ApprovalItem {
-  id: number;
-  number: string;
-  summary: string;
-  status: string;
-  created_at: number;
-  resolved_at: number | null;
-  consumed_at: number | null;
-}
-
-/** 승인 요청 기록 응답. */
-export interface ApprovalsReply {
-  approvals: ApprovalItem[];
-  next: number | null;
 }
 
 /** 하루 정리 `GET /api/daily-summary?date=`. 다른 날짜면 `pnl_krw`는 없음. */

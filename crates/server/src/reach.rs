@@ -38,6 +38,7 @@ use std::time::Duration;
 mod assets;
 mod backup_http;
 mod history_http;
+pub(crate) mod history_view;
 mod linked;
 mod looks_http;
 mod me_http;

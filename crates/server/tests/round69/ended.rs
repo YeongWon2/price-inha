@@ -65,7 +65,7 @@ async fn 지켜보기로_끝난_논의중_매매에_watched_칸이_붙고_상태
     assert_eq!(row["state"], json!("discussing"), "상태는 그대로: {row}");
     assert_eq!(
         row["watched"],
-        json!({"reason_code": "missing_data", "at": 1_200}),
+        json!({"reason_code": "missing_data", "reason_text": "자료가 모자라 지켜봄", "at": 1_200}),
         "{row}"
     );
     absent(&row, "failed");
@@ -77,11 +77,11 @@ async fn 지켜보기로_끝난_논의중_매매에_watched_칸이_붙고_상태
     assert_eq!(detail["state"], json!("discussing"));
     assert_eq!(
         detail["watched"],
-        json!({"reason_code": "missing_data", "at": 1_200})
+        json!({"reason_code": "missing_data", "reason_text": "자료가 모자라 지켜봄", "at": 1_200})
     );
     assert_eq!(
         basis["watched"],
-        json!({"reason_code": "missing_data", "at": 1_200})
+        json!({"reason_code": "missing_data", "reason_text": "자료가 모자라 지켜봄", "at": 1_200})
     );
     absent(&detail, "failed");
     let (detail, basis) = detail_and_basis(&bench, plain).await;
@@ -101,7 +101,7 @@ async fn 다시_논의가_열리면_칸이_없고_다시_지켜보면_마지막_
     let row = row_of(&page(&bench, "").await, trade);
     assert_eq!(
         row["watched"],
-        json!({"reason_code": "missing_data", "at": 1_100})
+        json!({"reason_code": "missing_data", "reason_text": "자료가 모자라 지켜봄", "at": 1_100})
     );
 
     bench.member_said(trade, 1_200);
@@ -116,7 +116,7 @@ async fn 다시_논의가_열리면_칸이_없고_다시_지켜보면_마지막_
     let row = row_of(&page(&bench, "").await, trade);
     assert_eq!(
         row["watched"],
-        json!({"reason_code": "consensus_below", "at": 1_300})
+        json!({"reason_code": "consensus_below", "reason_text": "합의 점수가 기준에 못 미쳐 지켜봄", "at": 1_300})
     );
     bench.close().await;
 }
@@ -133,18 +133,18 @@ async fn 논의가_오류로_끝나면_failed_칸이_붙고_다시_열리면_없
     assert_eq!(row["state"], json!("discussing"));
     assert_eq!(
         row["failed"],
-        json!({"reason_code": "discussion_error", "at": 1_200}),
+        json!({"reason_code": "discussion_error", "reason_text": "논의 중 오류가 났음", "at": 1_200}),
         "{row}"
     );
     absent(&row, "watched");
     let (detail, basis) = detail_and_basis(&bench, trade).await;
     assert_eq!(
         detail["failed"],
-        json!({"reason_code": "discussion_error", "at": 1_200})
+        json!({"reason_code": "discussion_error", "reason_text": "논의 중 오류가 났음", "at": 1_200})
     );
     assert_eq!(
         basis["failed"],
-        json!({"reason_code": "discussion_error", "at": 1_200})
+        json!({"reason_code": "discussion_error", "reason_text": "논의 중 오류가 났음", "at": 1_200})
     );
 
     bench.member_said(trade, 1_300);

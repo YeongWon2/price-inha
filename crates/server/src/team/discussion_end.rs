@@ -9,15 +9,19 @@
 //!   지켜보기 끝, `{"status": "failed", "reason_code"}`(서버가 남김, [`note_failed`])는 오류 끝이다. 그 뒤 새 논의의
 //!   줄 — `message.member` · `turn.failed` · `room.activity`의 `wrap_up` — 이 있으면 논의가 다시 열린 것이라 끝이
 //!   없다. 그 밖의 줄(논의 뒤 서버가 남기는 버린 뉴스 수 · 알림 글 등)은 끝을 바꾸지 않는다.
-//! - 칸은 `watched: {"reason_code", "at"}` 또는 `failed: {"reason_code", "at"}`(끝 줄의 시각, 유닉스 밀리초)이다.
-//!   끝이 없으면 칸 자체가 없다.
+//! - 칸은 `watched: {"reason_code", "reason_text", "at"}` 또는 `failed: {"reason_code", "reason_text", "at"}`(끝 줄의
+//!   시각, 유닉스 밀리초)이다. 끝이 없으면 칸 자체가 없다.
+//! - (작업 2026-12-11-history-list-types) `reason_text`는 서버가 정한 쉬운 말 까닭 글이다. 모르는 까닭 코드면 `null`.
+//!   화면은 앞 글("지켜봄" · "논의가 끝나지 못함")만 정하고 이 글을 그대로 붙인다.
 //! - 상태 거르기([`EndFilter`]): `discussing`은 끝이 없는 논의중, `watched` · `failed`는 그 끝인 논의중 매매다.
 
 use pi_store::{
     HISTORY_PAGE_MAX, NewRoomEvent, RoomActorKind, RoomEvent, Store, StoreError, TradeId,
     TradeListItem, TradeState, UnixMillis,
 };
+use serde::Serialize;
 use serde_json::{Map, Value, json};
+use ts_rs::TS;
 
 /// 서버가 남기는 오류 끝의 까닭 코드: 팀 실행기의 논의가 오류로 끝났다.
 pub(crate) const DISCUSSION_ERROR: &str = "discussion_error";
@@ -39,6 +43,51 @@ pub(crate) struct DiscussionEnd {
     kind: EndKind,
     reason_code: String,
     at: i64,
+}
+
+/// 응답의 끝난 논의 칸 하나(화면 형 `DiscussionEnd`): 까닭 코드 · 쉬운 말 까닭 글 · 끝 줄의 시각.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(rename = "DiscussionEnd")]
+pub(crate) struct EndLine {
+    /// 까닭 코드(지켜보기는 실행기가, 오류는 서버가 남긴 것).
+    reason_code: String,
+    /// 서버가 정한 쉬운 말 까닭 글. 모르는 까닭 코드면 없음.
+    reason_text: Option<String>,
+    /// 끝 줄의 시각(유닉스 밀리초).
+    #[ts(type = "number")]
+    at: i64,
+}
+
+/// 까닭 코드 → 쉬운 말 까닭 글. 지켜보기는 `pi_agent::WatchReason::code`, 오류는 서버가 남기는 코드다.
+fn reason_text(kind: EndKind, code: &str) -> Option<&'static str> {
+    let text = match (kind, code) {
+        (EndKind::Watched, "missing_data") => "자료가 모자라 지켜봄",
+        (EndKind::Watched, "role_unavailable") => "담당이 답하지 못해 지켜봄",
+        (EndKind::Watched, "discussion_bounded") => "논의가 길어져 지켜봄",
+        (EndKind::Watched, "consensus_below") => "합의 점수가 기준에 못 미쳐 지켜봄",
+        (EndKind::Watched, "rationale_incomplete") => "근거가 비어 지켜봄",
+        (EndKind::Watched, "leader_watch") => "팀장이 지켜보기로 정함",
+        (EndKind::Failed, DISCUSSION_ERROR) => "논의 중 오류가 났음",
+        (EndKind::Failed, GATHER_FAILED) => "자료를 모으다 오류가 났음",
+        _ => return None,
+    };
+    Some(text)
+}
+
+/// 끝난 논의 → 응답 칸 둘(`watched`, `failed`). 끝의 종류에 맞는 하나만 있고, 끝이 없으면 둘 다 없음.
+pub(crate) fn end_lines(end: Option<&DiscussionEnd>) -> (Option<EndLine>, Option<EndLine>) {
+    let Some(end) = end else {
+        return (None, None);
+    };
+    let line = EndLine {
+        reason_code: end.reason_code.clone(),
+        reason_text: reason_text(end.kind, &end.reason_code).map(str::to_string),
+        at: end.at,
+    };
+    match end.kind {
+        EndKind::Watched => (Some(line), None),
+        EndKind::Failed => (None, Some(line)),
+    }
 }
 
 /// 방 로그 줄 하나가 논의의 끝에 주는 뜻.
@@ -106,15 +155,11 @@ pub(crate) fn discussion_end(
 /// 몸통에 더할 칸: `watched` 또는 `failed` 하나. 끝이 없으면 빈 칸.
 pub(crate) fn end_fields(end: Option<&DiscussionEnd>) -> Map<String, Value> {
     let mut fields = Map::new();
-    if let Some(end) = end {
-        let name = match end.kind {
-            EndKind::Watched => "watched",
-            EndKind::Failed => "failed",
-        };
-        fields.insert(
-            name.to_string(),
-            json!({ "reason_code": end.reason_code, "at": end.at }),
-        );
+    let (watched, failed) = end_lines(end);
+    for (name, line) in [("watched", watched), ("failed", failed)] {
+        if let Some(line) = line {
+            fields.insert(name.to_string(), json!(line));
+        }
     }
     fields
 }

@@ -354,3 +354,111 @@ message: string,
  * 상한을 어긴 칸의 받는 이름들(상한 넘음에만 실린다).
  */
 fields?: Array<string>, };
+
+export type TradeState = "discussing" | "judged" | "awaiting_approval" | "blocked" | "ordered" | "holding" | "sold" | "reviewed";
+
+export type TradeAccount = "paper" | "live";
+
+export type DiscussionEnd = {
+/**
+ * 까닭 코드(지켜보기는 실행기가, 오류는 서버가 남긴 것).
+ */
+reason_code: string,
+/**
+ * 서버가 정한 쉬운 말 까닭 글. 모르는 까닭 코드면 없음.
+ */
+reason_text: string | null,
+/**
+ * 끝 줄의 시각(유닉스 밀리초).
+ */
+at: number, };
+
+export type TradeItem = {
+/**
+ * 매매 번호.
+ */
+id: number,
+/**
+ * 종목 코드.
+ */
+symbol: string,
+/**
+ * 계좌 종류.
+ */
+account: TradeAccount,
+/**
+ * 지금 상태.
+ */
+state: TradeState,
+/**
+ * 만든 시각.
+ */
+created_at: number,
+/**
+ * 마지막으로 바뀐 시각.
+ */
+updated_at: number,
+/**
+ * 판단한 시각. 판단 전이면 없음.
+ */
+decided_at: number | null,
+/**
+ * (69차) 논의중인데 마지막 논의가 지켜보기로 끝났으면 그 끝.
+ */
+watched?: DiscussionEnd,
+/**
+ * (69차) 논의중인데 마지막 논의가 오류로 끝났으면 그 끝.
+ */
+failed?: DiscussionEnd, };
+
+export type TradesReply = {
+/**
+ * 줄들(최근 것부터).
+ */
+trades: Array<TradeItem>,
+/**
+ * 다음 쪽의 `before` 값.
+ */
+next: number | null, };
+
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "no_answer" | "expired";
+
+export type ApprovalItem = {
+/**
+ * 승인 요청 번호.
+ */
+id: number,
+/**
+ * 승인 번호 글.
+ */
+number: string,
+/**
+ * 가린 사유 글.
+ */
+summary: string,
+/**
+ * 결과.
+ */
+status: ApprovalStatus,
+/**
+ * 요청한 시각.
+ */
+created_at: number,
+/**
+ * 답한 시각. 답 전이면 없음.
+ */
+resolved_at: number | null,
+/**
+ * 승인을 쓴 시각. 쓰기 전이면 없음.
+ */
+consumed_at: number | null, };
+
+export type ApprovalsReply = {
+/**
+ * 줄들(최근 것부터).
+ */
+approvals: Array<ApprovalItem>,
+/**
+ * 다음 쪽의 `before` 값.
+ */
+next: number | null, };
