@@ -43,8 +43,9 @@ export default {
           const card = page.locator("[data-approval]:not([data-demo-seen])");
           const came = await wait("승인 요청을 기다려요 (빨리 감기)", async () => (await card.count()) > 0 && (await card.first().isVisible()), 8 * 60_000);
           if (!came) throw new Error(`승인 카드가 오지 않았어요${tried.length ? ` (앞서: ${tried.join(" / ")})` : ""}`);
-          const first = card.first();
-          const number = await first.getAttribute("data-approval");
+          const number = await card.first().getAttribute("data-approval");
+          // 표시를 단 뒤에는 `card`가 이 카드를 더는 가리키지 않으니 번호로 다시 잡는다.
+          const first = page.locator(`[data-approval="${number}"]`);
           await first.evaluate((el) => el.setAttribute("data-demo-seen", "1"));
           await say("승인 카드: 무엇을 얼마나 사려는지, 한도가 어떻게 바뀌는지 보여 줘요", "보기");
           await pause(6_000);

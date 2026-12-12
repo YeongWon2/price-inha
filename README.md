@@ -66,6 +66,8 @@ price-inha demo
 
 설치하지 않고 소스에서 바로 보려면 `cargo run --release -- demo`입니다.
 
+발표용으로 시연 시나리오 여섯 개(둘러보기 · 공시에서 체결까지 · 승인 요청 · 팀에게 말 걸기 · 전체 정지 · 마감 뒤 복기)를 설정 화면부터 영상으로 남기려면 `node tools/demo/run.mjs`입니다([tools/demo/README.md](tools/demo/README.md)).
+
 ## 무엇을 하나요
 
 **투자 팀 여섯**이 내 컴퓨터에서 일합니다.

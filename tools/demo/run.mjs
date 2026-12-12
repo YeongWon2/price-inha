@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 발표용 시연 시나리오를 돌리고 영상으로 남긴다(결정 45).
-//   node tools/demo/run.mjs [--only 02,05] [--out <폴더>] [--chrome <실행 파일>] [--day-minutes 20] [--jobs 3]
+//   node tools/demo/run.mjs [--only 02,05] [--out <폴더>] [--chrome <실행 파일>] [--day-minutes 20] [--date YYYY-MM-DD] [--jobs 3]
 // - 결과: <폴더>/<시나리오>.mp4(ffmpeg 가 없으면 .webm) · <폴더>/결과.md · <폴더>/결과.json
 // - 시나리오마다 시연 서버를 새로 띄운다(가짜 시세 · 가짜 AI · 모의계좌, 키 없음, 바깥 요청 없음).
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ROOT, runScenario } from "./lib.mjs";
+import { DEMO_DATE, ROOT, runScenario } from "./lib.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -19,6 +19,9 @@ const outDir = path.resolve(opt("--out", path.join(ROOT, "target", "demo-videos"
 const chrome = opt("--chrome", process.env.PI_DEMO_CHROME);
 const dayMinutes = Number(opt("--day-minutes", "20"));
 const jobs = Math.max(1, Number(opt("--jobs", "3")));
+// 시연 날짜: 가짜 시세는 종목 · 날짜로 정해져서, 날짜를 고정하면 매번 같은 흐름이 나온다. "today"면 오늘.
+const dateOpt = opt("--date", DEMO_DATE);
+const date = dateOpt === "today" ? undefined : dateOpt;
 mkdirSync(outDir, { recursive: true });
 
 const files = readdirSync(path.join(here, "scenarios"))
@@ -39,7 +42,7 @@ async function worker() {
     const s = scenarios[i];
     console.log(`▶ ${s.id} 시작`);
     try {
-      results[i] = await runScenario(s, { outDir, chrome, dayMinutes });
+      results[i] = await runScenario(s, { outDir, chrome, dayMinutes, date });
     } catch (e) {
       results[i] = { id: s.id, title: s.title, steps: [], video: null, error: String(e?.message ?? e) };
     }

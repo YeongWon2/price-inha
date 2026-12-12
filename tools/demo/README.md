@@ -19,6 +19,7 @@ node tools/demo/run.mjs --only 03,05 --out ~/시연영상
 | `--chrome <실행 파일>` (`PI_DEMO_CHROME`) | 쓸 크롬 | Playwright 기본 크롬 |
 | `--jobs <수>` | 함께 돌릴 시나리오 수 | 3 |
 | `--day-minutes <수>` | 시연 하루 길이(8분 이상) | 20 |
+| `--date <YYYY-MM-DD>` | 시연 날짜. 가짜 시세는 날짜로 정해져서 고정하면 매번 같은 흐름이 나와요. `today`면 오늘 날짜 | 2026-12-23 (장중에 팔고 마감 뒤 복기까지 나오는 날) |
 
 - 결과: `<시나리오>.mp4`(ffmpeg 가 없으면 `.webm`), `결과.md`, `결과.json`. 단계마다 통과 · 막힘 · 건너뜀이 남아요.
 - 영상 녹화에는 Playwright 의 ffmpeg 가 필요해요. 없다는 안내가 나오면 `npx playwright install ffmpeg`(crates/server/web 에서)를 하거나,

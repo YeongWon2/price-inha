@@ -5,13 +5,16 @@
 // - 화면 아래에 자막 띠를 얹어 발표 때 무엇을 보여 주는지 읽히게 하고, 단계마다 통과 · 막힘을 적는다.
 // - 기다리는 구간은 표시해 두었다가, ffmpeg 가 있으면 영상에서 빨리 감는다(없으면 원본 webm 만 남긴다).
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// 기본 시연 날짜. 가짜 시세는 종목 · 날짜로 정해지는데, 이날은 장중에 삼성전자가 손절선에 닿아 팔리고
+// 마감 뒤 복기까지 나온다(날에 따라 팀이 사서 들고만 있다가 끝나 복기가 없는 날도 있다).
+export const DEMO_DATE = "2026-12-23";
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SECRET_ENV = /(API_KEY|TOKEN|SECRET|PASSWORD|CLIENT_ID)/i;
 export const VIEW = { width: 1280, height: 720 };
@@ -51,13 +54,19 @@ async function freePort() {
 }
 
 /** 시연 서버 하나를 띄운다. 돌려준 `stop()`이 서버를 끄고 임시 폴더를 지운다. */
-export async function startDemo({ dayMinutes = 20 } = {}) {
+export async function startDemo({ dayMinutes = 20, date } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "pi-demo-"));
   const port = await freePort();
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.test(k)));
   env.HOME = dir;
   const logFile = path.join(dir, "server.log");
   const log = openSync(logFile, "w");
+  // 시연 날짜를 정하면 그날의 가짜 시세 흐름이 매번 같다(시세는 종목 · 날짜로 정해진다). 서버가 읽는
+  // 체험 폴더의 시작점(demo.json)을 미리 써 둔다 — 하루 길이가 같으면 서버는 이 날짜를 그대로 쓴다.
+  if (date) {
+    mkdirSync(path.join(dir, "home"), { recursive: true });
+    writeFileSync(path.join(dir, "home", "demo.json"), JSON.stringify({ date, minutes: dayMinutes, real_ms: Date.now() + 1_000 }));
+  }
   const args = ["demo", "--no-open", "--home", path.join(dir, "home"), "--port", String(port), "--demo-day-minutes", String(dayMinutes)];
   const child = spawn(binary(), args, { env, stdio: ["ignore", log, log] });
   const base = `http://127.0.0.1:${port}`;
@@ -112,9 +121,9 @@ const CAPTION_SCRIPT = () => {
 };
 
 /** 시나리오 하나를 돌린다: 서버 · 브라우저 · 녹화 · 단계 기록. */
-export async function runScenario(scenario, { outDir, chrome, dayMinutes }) {
+export async function runScenario(scenario, { outDir, chrome, dayMinutes, date }) {
   const { chromium } = playwright();
-  const demo = await startDemo({ dayMinutes: scenario.dayMinutes ?? dayMinutes });
+  const demo = await startDemo({ dayMinutes: scenario.dayMinutes ?? dayMinutes, date: scenario.date ?? date });
   const videoDir = mkdtempSync(path.join(os.tmpdir(), "pi-demo-video-"));
   try {
     return await record(scenario, { outDir, chrome, chromium, demo, videoDir });
@@ -210,6 +219,7 @@ async function play(scenario, { outDir, browser, demo, videoDir }) {
     } catch (e) {
       const note = String(e?.message ?? e).split("\n")[0];
       steps.push({ name: s.name, result: "막힘", note, seconds: Math.round((Date.now() - started) / 1000) });
+      console.log(`  ✗ ${scenario.id} · ${s.name} — ${note}`);
       await ctx.say(`막힘: ${s.name} — ${note}`, label).catch(() => {});
       await page.waitForTimeout(3_000);
       if (s.required !== false) stopped = true;

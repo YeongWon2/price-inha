@@ -52,7 +52,7 @@ export default {
           await pause(1_500);
           await dialog.locator('button[data-answer="confirm"]').click().catch(() => {});
         }
-        const said = await visible(page.locator('[data-role="stop-result"]').filter({ hasText: "다시 시작" }), 10_000);
+        const said = await visible(page.locator('[data-role="restart-result"]').filter({ hasText: "다시 시작" }), 10_000);
         await pause(5_000);
         return (await said.innerText()).trim();
       },
