@@ -74,7 +74,7 @@ fn pre_commit(repo: &Repo) -> i32 {
         return 1;
     }
     println!(
-        "커밋 전 관문 통과 ({}) — 시험은 배포 전 관문(cargo pi gate pre-release)이 돌린다",
+        "커밋 전 관문 통과 ({}) — clippy · 시험은 무거운 가지 push · 배포 전 관문이 돌린다",
         crate::core::util::took(t0.elapsed())
     );
     0

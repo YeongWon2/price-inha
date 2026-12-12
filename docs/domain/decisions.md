@@ -369,6 +369,7 @@
    - **무거운 가지**: `workflow/project.toml` `[gate] heavy_branches`(지금 `main` · `develop` · `stage`, 끝이 `*`이면 앞머리)로 가는 push는 배포 전 관문과 같은 검사(자체 시험 도장 · 순서 판정 · 영향 범위 전체 clippy · 시험 · 화면 시험 · e2e · red 증명 · 공급망)를 돌려요. 선언이 없으면 `main`만 무거워요. 가지 이름은 저장소가 정하고 실행기는 몰라요(결정 40).
    - 태그 push와 가지를 지우는 push는 건너뛰어요. 배포 전 관문은 그대로고, 무거운 가지 push에서 통과한 검사는 캐시로 넘어가요.
    - **주의**: 지금은 가지가 main 하나뿐이라 main에 바로 push하면 늘 무거워요. 평소 작업은 보통 가지에 push하고 main에 합칠 때 무겁게 봐요.
+   - **화면 도구 판 올림**("라이브러리들이 rust나 go로"): 14일 규칙(결정 8, 2026-11-28 이전 발행) 안에서 새 판은 `oxlint-tsgolint` 7.0.2008 → 7.0.2009(Go, 11-26) 하나라 올렸어요. `oxlint`(Rust) 1.95.0 · `typescript` 7.0.2(Go) · `vite` 8.4.0(Rolldown, Rust)은 이미 규칙 안 가장 새 판이에요. `vitest` · `jsdom`은 TS를 JS 엔진에서 돌리는 도구라 Rust · Go 판이 없고, `npm`도 믿을 만한 대체가 없어 그대로 둬요. Oxfmt는 아직 0.82(베타)라 결정 41대로 1.0 뒤에 봐요. Playwright는 e2e를 Rust로 옮기며 빠져요(시연 도구가 쓰는 동안은 남아요).
    - 같이 고친 것: 새 clippy(1.98)가 잡은 실행기의 옛 경고 세 곳(`measure.rs` 빌림 · `statics.rs` format 모으기 · `task/lock.rs` 시험 뒤 함수와 쓸데없는 `Result`).
 
 ## 작업에서 정한 것
