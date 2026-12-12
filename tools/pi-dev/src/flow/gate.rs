@@ -1,8 +1,12 @@
-//! 로컬 관문 셋(QMIT 결정 4 · 2026-12-12 결정 "관문을 커밋 전 · push 전 · 배포 전 셋으로"). pipeline.md 5장.
+//! 로컬 관문(QMIT 결정 4 · 2026-12-12 결정 44 · 46). pipeline.md 5장.
 //!
 //! - 커밋 전(`.githooks/pre-commit`): 몇 초 안에 끝나는 것만 — 모양(cargo fmt) · 비밀 글자 · 검사를 끈 곳 · 잠긴 시험.
-//! - push 전(`.githooks/pre-push`): 가볍게 — 순서 판정 · 영향 범위의 정적 검사(`verify --affected --light`: fmt · clippy ·
-//!   tsc · 린트 · 규칙, 시험은 돌리지 않음) · lock이 바뀌었으면 공급망 발행일 · 보안 공지.
+//! - push 전(`.githooks/pre-push`): 원격 가지로 나눈다(결정 46).
+//!   - 보통 가지(feat/* · fix/* …): 가볍게 — 순서 판정 · 영향 범위의 정적 검사(`verify --affected --light`: fmt · tsc ·
+//!     린트 · 규칙, clippy · 시험은 돌리지 않음) · lock이 바뀌었으면 공급망 발행일 · 보안 공지.
+//!   - 무거운 가지(`workflow/project.toml` `[gate] heavy_branches`, 기본 main): 배포 전과 같은 무거운 검사.
+//!     보호 가지가 없어 main · develop · stage 로 가는 push가 e2e를 돌리는 자리다.
+//!   - 태그 · 지우는 push는 건너뛴다.
 //! - 배포 전(`cargo rel release`가 부른다): 무겁게 — 검사기 자체 시험 · 순서 판정 · 영향 범위 전체 verify(시험 · e2e ·
 //!   설치 시험 · cargo-deny) · red 증명(결정 23) · 공급망. 시험 · e2e · red 증명은 여기서만 돈다.
 //!
@@ -76,61 +80,83 @@ fn pre_commit(repo: &Repo) -> i32 {
     0
 }
 
-/// push 전: 가볍게. 순서 판정 · 영향 범위의 정적 검사 · lock 검사. 시험 · e2e · red 증명은 배포 전으로 미룬다.
+/// push 한 줄을 어떻게 볼지.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Push {
+    /// 지우는 push · 태그 push — 볼 코드가 없다.
+    Skip,
+    /// 보통 가지: 가볍게(시험 · clippy · e2e 없음).
+    Light,
+    /// 무거운 가지(`[gate] heavy_branches`): 배포 전 관문과 같은 검사.
+    Heavy,
+}
+
+/// git이 준 push 한 줄(`<로컬 ref> <로컬 sha> <원격 ref> <원격 sha>`)의 원격 ref로 검사 무게를 정한다.
+#[must_use]
+pub fn push_kind(remote_ref: &str, lsha: &str, heavy: &[String]) -> Push {
+    if zero(lsha) || remote_ref.starts_with("refs/tags/") {
+        return Push::Skip;
+    }
+    let branch = remote_ref.strip_prefix("refs/heads/").unwrap_or(remote_ref);
+    if crate::core::project::heavy_branch(heavy, branch) { Push::Heavy } else { Push::Light }
+}
+
+/// push 전: 원격 가지로 갈래를 나눈다(2026-12-12 결정 46). 보통 가지는 가볍게 — 순서 판정 · 영향 범위의 정적 검사
+/// (fmt · tsc · 린트 · 규칙, clippy 없음) · lock 검사. 무거운 가지(main · develop · stage 등)는 배포 전 관문과 같은 검사.
 fn pre_push(repo: &Repo) -> i32 {
+    let heavy_list = crate::core::project::of(&repo.root).heavy_branches.clone();
     let mut fail = false;
+    let mut heavy_ran = false;
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let f: Vec<&str> = line.split_whitespace().collect();
-        let (Some(lsha), rsha) = (f.get(1).copied(), f.get(3).copied().unwrap_or("")) else { continue };
-        if zero(lsha) {
-            continue; // 지우는 push는 검사할 것이 없다
-        }
+        let (Some(lsha), rref, rsha) =
+            (f.get(1).copied(), f.get(2).copied().unwrap_or(""), f.get(3).copied().unwrap_or(""))
+        else {
+            continue;
+        };
         let base = if !rsha.is_empty() && !zero(rsha) { rsha.to_string() } else { "origin/main".to_string() };
-        println!("push 전 관문(가볍게): 기준 {base}");
-        fail |= order_check(repo, &base, lsha);
-        let args = Args::new(vec!["--affected".into(), "--light".into(), "--base".into(), base.clone()]);
-        if verify::run(repo, args) != 0 {
-            fail = true;
+        match push_kind(rref, lsha, &heavy_list) {
+            Push::Skip => {}
+            Push::Heavy => {
+                println!("push 전 관문(무겁게 — 무거운 가지 {rref}): 기준 {base}");
+                heavy_ran = true;
+                fail |= heavy(repo, Some(&base), lsha);
+            }
+            Push::Light => {
+                println!("push 전 관문(가볍게 — {rref}): 기준 {base}");
+                fail |= order_check(repo, &base, lsha);
+                let args = Args::new(vec!["--affected".into(), "--light".into(), "--base".into(), base.clone()]);
+                if verify::run(repo, args) != 0 {
+                    fail = true;
+                }
+                fail |= lock_checks(repo, &base, lsha);
+            }
         }
-        fail |= lock_checks(repo, &base, lsha);
     }
     if fail {
         println!();
         println!("push 전 관문 실패 — push를 막았다. 위 ✗ 안내대로 고치고 다시 push한다.");
         return 1;
     }
-    println!("push 전 관문 통과 — 시험 · e2e · red 증명은 배포 전 관문(cargo pi gate pre-release)이 돌린다");
+    if heavy_ran {
+        println!("push 전 관문 통과(무겁게 — 시험 · e2e · red 증명까지)");
+    } else {
+        println!(
+            "push 전 관문 통과 — clippy · 시험 · e2e는 무거운 가지({})에 push할 때와 배포 전 관문이 돌린다",
+            heavy_list.join(" · ")
+        );
+    }
     0
 }
 
-/// 배포 전: 무겁게. 자체 시험 도장(낡았으면 바로 돌린다) → 순서 판정 → 영향 범위 전체 verify → red 증명 → lock 검사.
+/// 배포 전: 무겁게. 무거운 가지 push와 같은 검사.
 /// `base`가 없으면(첫 릴리스) 전체 verify를 돌리고 순서 판정 · red 증명 · lock 검사는 견줄 기준이 없어 건너뛴다.
 fn pre_release(repo: &Repo, base: Option<&str>) -> i32 {
     println!(
         "배포 전 관문(무겁게): {}",
         base.map_or_else(|| "전체 — 직전 릴리스 태그 없음".to_string(), |b| format!("기준 {b}"))
     );
-    if !verify::selftest_stamped(repo) {
-        println!("검사기 자체 시험 도장이 없거나 낡아 지금 돌린다(cargo pi selftest)");
-        if crate::flow::selftest::run(repo, Args::new(Vec::new())) != 0 {
-            println!("배포 전 관문 실패 — 검사기 자체 시험이 통과하지 않았다.");
-            return 1;
-        }
-    }
-    let mut fail = false;
-    if let Some(b) = base {
-        fail |= order_check(repo, b, "HEAD");
-    }
-    if verify::run(repo, Args::new(release_verify_args(base))) != 0 {
-        fail = true;
-    }
-    if let Some(b) = base {
-        // red 증명(결정 23)은 기준 커밋을 따로 빌드해 무겁다 — 앞 검사가 통과했을 때만 돈다.
-        if !fail {
-            fail |= crate::flow::red::prove(repo, b, "HEAD");
-        }
-        fail |= lock_checks(repo, b, "HEAD");
-    }
+    let fail = heavy(repo, base, "HEAD");
     println!();
     if fail {
         println!("배포 전 관문 실패 — 릴리스를 멈췄다. 위 ✗ 안내대로 고치고 다시 돌린다.");
@@ -139,6 +165,33 @@ fn pre_release(repo: &Repo, base: Option<&str>) -> i32 {
     }
     println!("배포 전 관문 통과");
     0
+}
+
+/// 무거운 검사: 자체 시험 도장(낡았으면 바로 돌린다) → 순서 판정 → 영향 범위 전체 verify(clippy · 시험 · e2e) →
+/// red 증명 → lock 검사. 실패면 true.
+fn heavy(repo: &Repo, base: Option<&str>, head: &str) -> bool {
+    if !verify::selftest_stamped(repo) {
+        println!("검사기 자체 시험 도장이 없거나 낡아 지금 돌린다(cargo pi selftest)");
+        if crate::flow::selftest::run(repo, Args::new(Vec::new())) != 0 {
+            println!("✗ 검사기 자체 시험이 통과하지 않았다.");
+            return true;
+        }
+    }
+    let mut fail = false;
+    if let Some(b) = base {
+        fail |= order_check(repo, b, head);
+    }
+    if verify::run(repo, Args::new(release_verify_args(base))) != 0 {
+        fail = true;
+    }
+    if let Some(b) = base {
+        // red 증명(결정 23)은 기준 커밋을 따로 빌드해 무겁다 — 앞 검사가 통과했을 때만 돈다.
+        if !fail {
+            fail |= crate::flow::red::prove(repo, b, head);
+        }
+        fail |= lock_checks(repo, b, head);
+    }
+    fail
 }
 
 /// 배포 전 관문이 부르는 verify 인자: 기준이 있으면 그 뒤로 바뀐 것의 영향 범위 전체(시험 포함), 없으면 전체.
@@ -221,7 +274,18 @@ fn lock_checks(repo: &Repo, base: &str, lsha: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::release_verify_args;
+    use super::{Push, push_kind, release_verify_args};
+
+    #[test]
+    fn push_weight_follows_remote_branch() {
+        let h: Vec<String> = ["main", "develop", "stage"].iter().map(|s| (*s).to_string()).collect();
+        let sha = "1c4d117aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        assert_eq!(push_kind("refs/heads/main", sha, &h), Push::Heavy);
+        assert_eq!(push_kind("refs/heads/develop", sha, &h), Push::Heavy);
+        assert_eq!(push_kind("refs/heads/feat/light", sha, &h), Push::Light);
+        assert_eq!(push_kind("refs/tags/v1.0.0", sha, &h), Push::Skip, "태그 push는 볼 코드가 없다");
+        assert_eq!(push_kind("refs/heads/main", &"0".repeat(40), &h), Push::Skip, "지우는 push");
+    }
 
     #[test]
     fn release_runs_whole_affected_scope_or_everything() {

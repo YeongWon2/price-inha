@@ -4,8 +4,8 @@
 //!   cargo pi verify <모듈>…           그 모듈만(다른 모듈이 아직 red일 때)
 //!   cargo pi verify --affected [--base R] [--focus a,b] [--wip c,d]   영향 범위만
 //!   --no-cache                        통과 캐시를 쓰지 않는다
-//!   --light                           가볍게: 모양 · clippy · tsc · 린트 · 규칙만(push 전 관문). 시험 · 화면 빌드 ·
-//!                                     e2e · 저장소 검사 · cargo-deny · 자체 시험 도장은 배포 전 관문이 본다
+//!   --light                           가볍게: 모양 · tsc · 린트 · 규칙만(보통 가지 push 전 관문). clippy · 시험 · 화면 빌드 ·
+//!                                     e2e · 저장소 검사 · cargo-deny · 자체 시험 도장은 무거운 가지 push · 배포 전 관문이 본다
 //!
 //! 계획은 `affected::plan`을 구조체로 받는다(옛 `eval`한 셸 대입문 대신, cli.md 2장).
 
@@ -32,7 +32,7 @@ pub struct Run<'a> {
     pub plan_tree: String,
     /// 앞 줄을 찍은 때 — 줄마다 그 사이에 걸린 시간을 붙인다.
     pub mark: Cell<Instant>,
-    /// 가벼운 검사(`--light`, push 전 관문): 시험 · 빌드 · e2e처럼 오래 걸리는 단계를 건너뛴다.
+    /// 가벼운 검사(`--light`, 보통 가지 push 전 관문): clippy · 시험 · 빌드 · e2e처럼 오래 걸리는 단계를 건너뛴다.
     pub light: bool,
 }
 
@@ -92,7 +92,7 @@ impl Run<'_> {
 
     /// 가벼운 검사에서 건너뛴 단계를 밝힌다.
     pub fn skip_light(&self, what: &str) {
-        println!("건너뜀: {what} — 까닭(가벼운 검사: 배포 전 관문이 돌린다)");
+        println!("건너뜀: {what} — 까닭(가벼운 검사: 무거운 가지 push · 배포 전 관문이 돌린다)");
         self.reset_lap();
     }
 
@@ -151,7 +151,7 @@ fn go(repo: &Repo, a: &mut Args) -> Result<i32, (i32, String)> {
         // 가벼운 검사는 시험을 돌리지 않아 시험 대상 고르기가 막혀도 상관없다 — 정적 검사를 전부 돈다(캐시는 쓴다).
         Err(e) if light && affected_mode => {
             println!("- 영향 범위를 정하지 못했다({e})");
-            println!("  가벼운 검사는 시험을 돌리지 않으니 정적 검사(fmt · clippy · tsc · 린트 · 규칙)를 전부 돈다");
+            println!("  가벼운 검사는 시험을 돌리지 않으니 정적 검사(fmt · tsc · 린트 · 규칙)를 전부 돈다");
             o.full = true;
             affected::plan(repo, &o).map_err(|e| (2, format!("✗ 범위 계산 실패: {e}")))?
         }

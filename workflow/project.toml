@@ -13,3 +13,9 @@ name = "11 설치 스크립트 시험"
 run = ["cargo", "rel", "test-install"]
 inputs = ["install.sh", "install.ps1", "tools/release"]
 fix = "아래 ✗ 줄의 동작을 install.sh · install.ps1 에서 고친다(sha256 확인 · https 만 · sudo 없음)"
+
+# push 전 관문의 무게(결정 46): 이 가지로 가는 push는 배포 전 관문과 같은 무거운 검사(clippy · 시험 · 화면 시험 · e2e ·
+# red 증명)를 돌린다. 그 밖의 가지(feat/* · fix/* …)는 가볍게(fmt · tsc · 린트 · 규칙). 끝이 `*`이면 앞머리로 본다.
+# 보호 가지가 없어 이 push가 e2e를 돌리는 자리다.
+[gate]
+heavy_branches = ["main", "develop", "stage"]

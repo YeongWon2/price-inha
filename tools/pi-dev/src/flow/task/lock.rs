@@ -69,14 +69,14 @@ pub(super) fn test_cmd(root: &std::path::Path, file: &str, module: &str) -> Resu
     let base = format!("{}/tests/", proj.module_dir(module));
     let rest = file.strip_prefix(&base).ok_or_else(|| format!("시험 파일은 {base} 아래여야 해요 — {file}"))?;
     if rest.starts_with("e2e/") && rest.ends_with(".spec.ts") {
-        let web = web_of(root, module)?;
+        let web = web_of(root, module);
         return Ok(Cmd::new("npm")
             .cwd(&root.join(&web))
             .args(["exec", "--", "playwright", "test", "-c", "playwright.config.mjs"])
             .arg(rest));
     }
     if rest.starts_with("web/") && rest.ends_with(".test.ts") {
-        let web = web_of(root, module)?;
+        let web = web_of(root, module);
         return Ok(Cmd::new("npm")
             .cwd(&root.join(&web))
             .args(["exec", "--", "vitest", "run"])
@@ -102,7 +102,7 @@ pub(super) fn prepare_e2e(root: &std::path::Path, file: &str, module: &str) -> R
     if !file.ends_with(".spec.ts") {
         return Ok(());
     }
-    let web = root.join(web_of(root, module)?);
+    let web = root.join(web_of(root, module));
     let ui = Cmd::new("npm").cwd(&web).args(["run", "build"]).run();
     if !ui.ok() {
         return Err(format!(
@@ -121,6 +121,11 @@ pub(super) fn prepare_e2e(root: &std::path::Path, file: &str, module: &str) -> R
         ));
     }
     Ok(())
+}
+
+/// 모듈의 화면 프로젝트 폴더(감지, 결정 40). 못 찾으면 실행기 기본값 `<모듈>/web`.
+fn web_of(root: &std::path::Path, module: &str) -> String {
+    crate::core::wdir(root, module)
 }
 
 #[cfg(test)]
@@ -152,9 +157,4 @@ mod tests {
         assert!(shape_hash(one).starts_with("ws:"));
         assert_ne!(shape_hash(one), shape_hash("assert!(text.contains(\"b\"), \"msg\");\n"));
     }
-}
-
-/// 모듈의 화면 프로젝트 폴더(감지, 결정 40). 못 찾으면 실행기 기본값 `<모듈>/web`.
-fn web_of(root: &std::path::Path, module: &str) -> Result<String, String> {
-    Ok(crate::core::wdir(root, module))
 }

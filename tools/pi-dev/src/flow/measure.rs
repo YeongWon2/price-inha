@@ -165,7 +165,7 @@ impl Instr<'_> {
                 .env("LLVM_PROFILE_FILE", &prof_dir.join("%p-%m.profraw").to_string_lossy())
                 .run();
             // 환경을 비우고 띄운 자식 프로세스는 기본 이름으로 작업 폴더에 남긴다 — 이 대상의 것으로 옮긴다.
-            adopt_default_profiles(&self.root.join(crate::core::project::of(&self.root).module_dir(m)), prof_dir);
+            adopt_default_profiles(&self.root.join(crate::core::project::of(self.root).module_dir(m)), prof_dir);
             if ran.ok() {
                 return Some(ran.stdout);
             }

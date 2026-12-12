@@ -28,6 +28,22 @@ struct File {
     project: Section,
     #[serde(default)]
     check: Vec<RepoCheck>,
+    #[serde(default)]
+    gate: GateSection,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct GateSection {
+    heavy_branches: Option<Vec<String>>,
+}
+
+/// `[gate] heavy_branches`가 없을 때 무겁게 검사하는 가지.
+pub const DEFAULT_HEAVY: [&str; 1] = ["main"];
+
+/// 가지 이름이 무거운 가지 목록에 드는가. 목록 항목은 이름 그대로이거나 `release/*`처럼 끝이 `*`인 앞머리다.
+#[must_use]
+pub fn heavy_branch(list: &[String], branch: &str) -> bool {
+    list.iter().any(|p| p.strip_suffix('*').map_or(p == branch, |pre| branch.starts_with(pre)))
 }
 
 /// 저장소가 더하는 검사(`[[check]]`): 실행기는 이름 · 명령 · 입력만 안다. 입력이 바뀌었거나 전체 검사일 때만 돌고,
@@ -85,6 +101,8 @@ pub struct Project {
     pub modules: BTreeMap<String, Module>,
     /// 저장소가 더하는 검사.
     pub checks: Vec<RepoCheck>,
+    /// push 전 관문이 무겁게(시험 · e2e 포함) 검사하는 원격 가지(`[gate] heavy_branches`).
+    pub heavy_branches: Vec<String>,
 }
 
 impl Project {
@@ -92,8 +110,11 @@ impl Project {
     #[must_use]
     pub fn load(root: &Path) -> Self {
         let f = std::fs::read_to_string(root.join(PROJECT_TOML)).ok().and_then(|t| toml::from_str::<File>(&t).ok());
-        let (s, checks) = f.map_or_else(Default::default, |f| (f.project, f.check));
+        let (s, checks, gate) = f.map_or_else(Default::default, |f| (f.project, f.check, f.gate));
+        let heavy_branches =
+            gate.heavy_branches.unwrap_or_else(|| DEFAULT_HEAVY.iter().map(|b| (*b).to_string()).collect());
         Self {
+            heavy_branches,
             name: s.name.unwrap_or_else(|| "저장소".into()),
             rules: s.rules.unwrap_or_else(|| DEFAULT_RULES.into()),
             graph: s.graph.unwrap_or_else(|| DEFAULT_GRAPH.into()),
@@ -246,5 +267,18 @@ mod tests {
             got,
             vec![("a".into(), "libs/a".into(), "x-a".into()), ("app".into(), "app".into(), "the-app".into()),]
         );
+        assert_eq!(p.heavy_branches, vec!["main".to_string()], "선언이 없으면 main만 무겁게");
+        put(r, "workflow/project.toml", "[gate]\nheavy_branches = [\"develop\", \"release/*\"]\n");
+        assert_eq!(Project::load(r).heavy_branches, vec!["develop".to_string(), "release/*".to_string()]);
+    }
+
+    #[test]
+    fn heavy_branch_matches_name_or_prefix() {
+        let l: Vec<String> = ["main", "stage", "release/*"].iter().map(|s| (*s).to_string()).collect();
+        assert!(super::heavy_branch(&l, "main"));
+        assert!(super::heavy_branch(&l, "release/1.2"));
+        assert!(!super::heavy_branch(&l, "mainline"));
+        assert!(!super::heavy_branch(&l, "feat/x"));
+        assert!(!super::heavy_branch(&[], "main"));
     }
 }

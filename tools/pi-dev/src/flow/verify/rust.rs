@@ -37,7 +37,10 @@ pub fn checks(r: &mut Run<'_>, p: &Plan, picks: &[String]) {
     }
     let clippy = p.list("CLIPPY_MODS");
     let all = p.get("ALL_TEST_MODS");
-    if !clippy.is_empty() {
+    if r.light && !clippy.is_empty() {
+        // 가벼운 검사(보통 가지 push): clippy는 크레이트를 컴파일해 몇 분 걸린다 — 무거운 가지 push · 배포 전이 돌린다.
+        r.skip_light(&format!("2 clippy ({})", clippy.join(" ")));
+    } else if !clippy.is_empty() {
         // 시험 대상만 고른 모듈(코드가 그대로)은 2a를 건너뛰고 2b도 그 대상만 본다. 코드에 닿은 모듈
         // (대상에 lib · bins)은 clippy를 크레이트 전체로 본다 — 시험만 고른 것으로 돈다.
         let (picked, whole): (Vec<String>, Vec<String>) = clippy.iter().cloned().partition(|m| {

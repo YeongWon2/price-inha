@@ -144,7 +144,11 @@ pub fn origins(r: &mut Run<'_>, mods: &[String]) {
 
 /// 6 아키텍처 · 컨벤션(`cargo pi arch`를 같은 실행 파일로 부른다).
 pub fn arch(r: &mut Run<'_>, picks: &[String]) {
-    let only: String = picks.iter().map(|m| format!(",{}", r.repo.module_dir(m))).collect();
+    let only: String = picks.iter().fold(String::new(), |mut acc, m| {
+        acc.push(',');
+        acc.push_str(&r.repo.module_dir(m));
+        acc
+    });
     let exe = self_exe();
     let o = Cmd::new(&exe)
         .cwd(&r.repo.root)
